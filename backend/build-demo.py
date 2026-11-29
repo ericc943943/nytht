@@ -123,7 +123,7 @@ window.DemoBackend = (function () {
     const ku = [
       { contact: { name: "陳惠君", phone: "(718) 555-0418", address: "範例地址" }, ku: [{ pid: "k1", name: "陳惠君", gender: "女", birth: B(1972, 3, 8), bundles: 60 }] },
       { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
-        { pid: "k2", name: "吳淑貞", gender: "女", birth: null, zodiac: "兔", bundles: 6 },
+        { pid: "k2", name: "吳淑貞", gender: "女", birth: B(1975, 6, 1), bundles: 6 },
         { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
     ].map(s => submit_(Object.assign({ form: "huanku", eventId: "2026-dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
     // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費

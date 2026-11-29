@@ -417,7 +417,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <article class="formcard" id="kuCard" hidden>
         <div class="eyebrow" data-en="RETURNING THE TREASURY">還庫</div>
         <h2 data-en="Treasury Return Registration">還庫登記</h2>
-        <p class="desc" data-en="Each person: one Lotus Lamp, plus bundles of treasury money (the number is decided by casting divination blocks at the temple).">每一位點一盞蓮花燈，加上錄庫（捆數在堂裡擲杯決定）。請準備每位的生日或生肖。</p>
+        <p class="desc" data-en="Each person: one Lotus Lamp, plus bundles of treasury money (the number is decided by casting divination blocks at the temple). Please have each person's birthday ready — either the Western or the lunar calendar is fine.">每一位點一盞蓮花燈，加上錄庫（捆數在堂裡擲杯決定）。請準備每位的生日，國曆或農曆都可以。</p>
         <div class="events" id="kuList"></div>
       </article>
     </section>
@@ -757,6 +757,18 @@ function text(path, label, val, o={}){
 }
 
 /* ---------- 各步驟畫面 ---------- */
+// 點燈、還庫共用的每一位：姓名、性別、出生日期（同一套寫法）
+function personBlock(coll, p, i){ return `
+      ${text(`${coll}.${p.id}.name`,t("姓名","Full name"),p.name,{hint:t("","Chinese name if you have one, otherwise English")})}
+      ${i===0&&!p.name&&S.contact.name?`<p style="margin:-10px 0 16px"><button class="fillme" type="button" data-fillp="${coll}:${p.id}">${t("填入聯絡人：","Same as contact: ")}${esc(S.contact.name)}</button></p>`:""}
+      <div class="field" data-err="${coll}.${p.id}.gender"><span class="legend">${t("性別","Gender")}</span>
+        <div class="seg" role="radiogroup" aria-label="${t("性別","Gender")}">
+          <label><input type="radio" name="g-${p.id}" value="男" data-path="${coll}.${p.id}.gender"${p.gender==="男"?" checked":""}>${t("男（信士）","Male")}</label>
+          <label><input type="radio" name="g-${p.id}" value="女" data-path="${coll}.${p.id}.gender"${p.gender==="女"?" checked":""}>${t("女（信女）","Female")}</label>
+        </div></div>
+      ${dateBlock(`${coll}.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{time:true})}
+      <div class="derived" id="dv-${p.id}"></div>`; }
+const BIRTH_NOTE = () => t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。"," The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).");
 const VIEWS = {
   contact(){ const c=S.contact; return `
     <h2>${t("主要聯絡人","Contact person")}</h2><p class="lead">${t("堂裡需要聯絡您時會用到。本表限同一住址使用。","The temple will use this to reach you. One form per household (same address).")}</p>
@@ -775,38 +787,19 @@ const VIEWS = {
 
   lamp(){ const LF=isLampForm(); return `<h2>${t("點燈名單","Who is the lamp for?")}</h2><p class="lead">${LF
       ? t("請填每一位要點燈的人，並勾選要點哪幾盞燈。","Enter each person who will have a lamp, and check which lamps.")
-      : t(`蓮花福慧燈每位 $${CONFIG.prices.lamp}。請填每一位要點燈的人。`,`Lotus Lamp: $${CONFIG.prices.lamp} per person. Enter each person.`)}${t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。",
-      " The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).")}</p>
+      : t(`蓮花福慧燈每位 $${CONFIG.prices.lamp}。請填每一位要點燈的人。`,`Lotus Lamp: $${CONFIG.prices.lamp} per person. Enter each person.`)}${BIRTH_NOTE()}</p>
     ${S.lamps.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.lamps.length>1?`<button class="linkbtn" data-del="lamps:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
-      ${text(`lamps.${p.id}.name`,t("姓名","Full name"),p.name,{hint:t("","Chinese name if you have one, otherwise English")})}
-      ${i===0&&!p.name&&S.contact.name?`<p style="margin:-10px 0 16px"><button class="fillme" type="button" data-fill="${p.id}">${t("填入聯絡人：","Same as contact: ")}${esc(S.contact.name)}</button></p>`:""}
-      <div class="field" data-err="lamps.${p.id}.gender"><span class="legend">${t("性別","Gender")}</span>
-        <div class="seg" role="radiogroup" aria-label="${t("性別","Gender")}">
-          <label><input type="radio" name="g-${p.id}" value="男" data-path="lamps.${p.id}.gender"${p.gender==="男"?" checked":""}>${t("男（信士）","Male")}</label>
-          <label><input type="radio" name="g-${p.id}" value="女" data-path="lamps.${p.id}.gender"${p.gender==="女"?" checked":""}>${t("女（信女）","Female")}</label>
-        </div></div>
-      ${dateBlock(`lamps.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{time:true})}
-      <div class="derived" id="dv-${p.id}"></div>
+      ${personBlock("lamps", p, i)}
       ${LF?`<div class="field" data-err="lamps.${p.id}.types" style="margin:18px 0 0"><span class="legend">${t("要點的燈（可複選）","Lamps (check one or more)")}</span>
         <div class="lamppick">${CONFIG.lampForm.types.map(tp=>`<label class="pickcard"><input type="checkbox" data-path="lamps.${p.id}.types.${tp.k}"${p.types&&p.types[tp.k]?" checked":""}><span><b>${EN()?esc(tp.en):(tp.short||tp.name)}</b>${EN()?`<small>${tp.short||tp.name}・${esc(tp.enDesc||"")}</small>`:""}${tp.price?`<small>$${tp.price}</small>`:""}${SEATS_LEFT[tp.name]===0?`<small class="left">${t("已額滿，可登記候補，由堂裡另外安排","Full — you can join the waiting list; the temple will arrange a spot")}</small>`:""}</span></label>`).join("")}</div></div>`:""}
     </div>`).join("")}
     <button class="btn add" data-add="lamps" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  ku(){ const P=kuPrice(); return `<h2>${t("還庫名單","Who is returning the treasury?")}</h2><p class="lead">${t(`每一位點一盞蓮花燈 $${P.lotus}，錄庫每捆 $${P.bundle}。捆數在堂裡擲杯決定，還沒擲杯的選「待擲杯」。`,`Each person: one Lotus Lamp ($${P.lotus}) plus treasury money at $${P.bundle} per bundle. The number of bundles is decided by casting divination blocks at the temple — choose "Not yet cast" if you haven't.`)}</p>
+  ku(){ const P=kuPrice(); return `<h2>${t("還庫名單","Who is returning the treasury?")}</h2><p class="lead">${t(`每一位點一盞蓮花燈 $${P.lotus}，錄庫每捆 $${P.bundle}。捆數在堂裡擲杯決定，還沒擲杯的選「待擲杯」。`,`Each person: one Lotus Lamp ($${P.lotus}) plus treasury money at $${P.bundle} per bundle. The number of bundles is decided by casting divination blocks at the temple — choose "Not yet cast" if you haven't.`)}${BIRTH_NOTE()}</p>
     ${S.ku.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.ku.length>1?`<button class="linkbtn" data-del="ku:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
-      ${text(`ku.${p.id}.name`,t("姓名","Full name"),p.name,{hint:t("","Chinese name if you have one, otherwise English")})}
-      ${i===0&&!p.name&&S.contact.name?`<p style="margin:-10px 0 16px"><button class="fillme" type="button" data-fillku="${p.id}">${t("填入聯絡人：","Same as contact: ")}${esc(S.contact.name)}</button></p>`:""}
-      <div class="field"><span class="legend">${t("性別","Gender")}<span class="hint">${t("（選填）"," (optional)")}</span></span>
-        <div class="seg" role="radiogroup" aria-label="${t("性別","Gender")}">
-          <label><input type="radio" name="g-${p.id}" value="男" data-path="ku.${p.id}.gender"${p.gender==="男"?" checked":""}>${t("男（信士）","Male")}</label>
-          <label><input type="radio" name="g-${p.id}" value="女" data-path="ku.${p.id}.gender"${p.gender==="女"?" checked":""}>${t("女（信女）","Female")}</label>
-        </div></div>
-      ${dateBlock(`ku.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{optional:true,time:true})}
-      <div class="field kuz" data-err="ku.${p.id}.zodiac"${p.birth.y?" hidden":""}><label for="f-ku.${p.id}.zodiac">${t("不知道生日的話，請選生肖","If you don't know the birthday, choose the zodiac sign")}</label>
-        <select id="f-ku.${p.id}.zodiac" data-path="ku.${p.id}.zodiac"><option value="">${t("生肖","Zodiac sign")}</option>${opt(ZODIAC.map(z=>[z,zText(z)]),p.zodiac)}</select></div>
-      <div class="derived" id="dv-${p.id}"></div>
+      ${personBlock("ku", p, i)}
       <div class="field" data-err="ku.${p.id}.bundles" style="margin:18px 0 0"><span class="legend">${t("捆數","Bundles")}</span>
         <div class="seg" role="radiogroup" aria-label="${t("捆數","Bundles")}">
           <label><input type="radio" name="th-${p.id}" value="yes" data-path="ku.${p.id}.thrown" data-rerender="1"${p.thrown==="yes"?" checked":""}>${t("已擲杯","Already cast")}</label>
@@ -915,7 +908,6 @@ const kuZodiac = p => { const L=toLunar(p.birth); return L ? zodiacOf(L.y) : p.z
 function updDerived(kind,id){
   const el=$("dv-"+id); if(!el) return;
   if(kind==="ku"){ const p=find("ku",id), L=toLunar(p.birth), z=kuZodiac(p);
-    const zb=el.parentNode.querySelector(".kuz"); if(zb) zb.hidden=!!(p.birth.y||p.birth.m||p.birth.d);
     el.innerHTML = (z?`<span>${t("生肖","Zodiac")} <b>${zText(z)}</b></span>`:"") + (L?`<span>${t(`${ganzhi(L.y)}年生`,`Born in the ${ganzhi(L.y)} year`)}</span>`+otherCal(p.birth):"");
     return; }
   if(kind==="lamp"){ const p=find("lamps",id); const L=toLunar(p.birth);
@@ -958,10 +950,9 @@ document.addEventListener("click", e=>{
   if(t.dataset.add){ const k=t.dataset.add; S[k].push(k==="lamps"?newLamp():k==="souls"?newSoul():k==="ku"?newKu():newMeal()); save(); render();
     const entries=document.querySelectorAll(".entry"); entries[entries.length-1]?.scrollIntoView({behavior:"smooth",block:"start"}); }
   if(t.dataset.del){ const [k,id]=t.dataset.del.split(":"); S[k]=S[k].filter(x=>x.id!==id); save(); render(); }
-  if(t.dataset.fill){ find("lamps",t.dataset.fill).name=S.contact.name; save(); render(); }
+  if(t.dataset.fillp){ const [c,id]=t.dataset.fillp.split(":"); find(c,id).name=S.contact.name; save(); render(); }
   if(t.dataset.taisui){ const p=find("lamps",t.dataset.taisui); p.types=p.types||{}; p.types.taisui=true; save(); render(); }
   if(t.dataset.fillsp){ find("souls",t.dataset.fillsp).sponsor=S.contact.name; save(); render(); }
-  if(t.dataset.fillku){ find("ku",t.dataset.fillku).name=S.contact.name; save(); render(); }
   if(t.dataset.fillmeal){ find("meals",t.dataset.fillmeal).name=S.contact.name; save(); render(); }
   if(t.dataset.goto){ S.step=+t.dataset.goto; save(); render(); window.scrollTo({top:0}); }
 });
@@ -984,8 +975,7 @@ function validate(k){
   if(k==="chaodu") S.souls.forEach(p=>{
     if(p.type==="往生者"){ need(`souls.${p.id}.name`,t("請填往生者姓名。","Please enter the name of the deceased."),p.name.trim()); dateOK(`souls.${p.id}.birth`,p.birth,false); dateOK(`souls.${p.id}.death`,p.death,false); }
     need(`souls.${p.id}.sponsor`,t("請填陽世報恩人。","Please enter who is registering this tablet."),p.sponsor.trim()); });
-  if(k==="ku") S.ku.forEach(p=>{ need(`ku.${p.id}.name`,t("請填姓名。","Please enter the name."),p.name.trim()); dateOK(`ku.${p.id}.birth`,p.birth,false);
-    if(!(p.birth.y||p.birth.m||p.birth.d)) need(`ku.${p.id}.zodiac`,t("請填生日或選生肖。","Please enter the birthday or choose the zodiac sign."),p.zodiac);
+  if(k==="ku") S.ku.forEach(p=>{ need(`ku.${p.id}.name`,t("請填姓名。","Please enter the name."),p.name.trim()); need(`ku.${p.id}.gender`,t("請選性別。","Please choose a gender."),p.gender); dateOK(`ku.${p.id}.birth`,p.birth,true);
     if(p.thrown==="yes") need(`ku.${p.id}.bundles`,t("請填捆數，還沒擲杯請選「待擲杯」。","Please enter the number of bundles, or choose \"Not yet cast\"."),/^\d+$/.test(String(p.bundles).trim())&&+p.bundles>0&&+p.bundles<10000); });
   if(k==="meal") S.meals.forEach(m=>{ need(`meals.${m.id}.name`,t("請填姓名。","Please enter the name."),m.name.trim()); need(`meals.${m.id}.amount`,t("請填功德金金額。","Please enter the donation amount."),+m.amount>0); });
   return errs;
@@ -993,7 +983,7 @@ function validate(k){
 function showErrors(errs){
   errs.forEach(([path,msg])=>{
     const box=document.querySelector(`[data-err="${CSS.escape(path)}"]`); if(!box) return;
-    box.querySelectorAll("input:not([type=radio]):not([type=checkbox]),select,textarea").forEach(x=>{ if(!x.value) x.classList.add("invalid"); });
+    box.querySelectorAll("input:not([type=radio]):not([type=checkbox]):not([type=time]),select:not([data-path$='.h']),textarea").forEach(x=>{ if(!x.value) x.classList.add("invalid"); });   // 出生時間、時辰是選填，不標紅
     if(!box.querySelector(".errmsg")) box.insertAdjacentHTML("beforeend",`<span class="errmsg" role="alert">${msg}</span>`);
   });
   const first=document.querySelector(".errmsg"); first?.closest("[data-err]")?.scrollIntoView({behavior:"smooth",block:"center"});
@@ -1011,7 +1001,7 @@ function payload(){
     lamps: !isKu() && (isLampForm()||S.want.lamp) ? S.lamps.map(p=>{const L=toLunar(p.birth); return {pid:p.id, name:p.name.trim(), gender:p.gender, birth:dateOut(p.birth), zodiac:L?zodiacOf(L.y):"", age_xu:L?ageFor(L):null, lampTypes: isLampForm()?lampTypeNames(p):["蓮花福慧燈"]};}) : [],
     chaodu: isLampForm() || isKu() ? [] : S.want.chaodu ? S.souls.map(p=>({type:p.type, name:p.name.trim(), title:p.title.trim(), birth:dateOut(p.birth), death:dateOut(p.death), age:p.age?+p.age:null, sponsor:p.sponsor.trim()})) : [],
     meals: !isLampForm() && !isKu() && S.want.meal ? S.meals.map(m=>({name:m.name.trim(), amount:+m.amount})) : [],
-    ...(isKu() ? {ku: S.ku.map(p=>{ const any=p.birth.y||p.birth.m||p.birth.d; return {pid:p.id, name:p.name.trim(), gender:p.gender, birth:any?dateOut(p.birth):null, zodiac:kuZodiac(p)||"", bundles:p.thrown==="yes"?+p.bundles:null}; })} : {}),
+    ...(isKu() ? {ku: S.ku.map(p=>({pid:p.id, name:p.name.trim(), gender:p.gender, birth:dateOut(p.birth), zodiac:kuZodiac(p)||"", bundles:p.thrown==="yes"?+p.bundles:null}))} : {}),
   };
 }
 const ERR_MSG = code => ({
