@@ -771,7 +771,7 @@ function cardHTML(r, m){
       const L=p.birth&&p.birth.lunar;
       return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}
         <div class="chips kub">${ed ? `<input class="kuin" id="kuIn" value="${esc(p.bundles??"")}" inputmode="numeric" aria-label="${t("捆數","Bundles")}"><span>${t("捆","bundles")}</span><button class="btn okb small" type="button" data-kusave="${esc(r.ref)}|${esc(p.pid)}">${t("儲存","Save")}</button>${p.bundles!=null?`<button class="btn ghost small" type="button" data-kupend="${esc(r.ref)}|${esc(p.pid)}">${t("改回待擲杯","Not cast yet")}</button>`:""}<button class="btn ghost small" type="button" data-kucancel="1">${t("取消","Cancel")}</button><span class="kumsg" id="kuMsg"></span>`
-          : `${p.bundles==null?`<span class="chip wl">${t("待擲杯","Not yet cast")}</span>`:`<span class="chip">${t("錄庫","Bundles")} <b>${p.bundles}</b> ${t("捆","")}</span>`}${void_?"":`<button class="linkbtn" type="button" data-kued="${esc(r.ref)}|${esc(p.pid)}">${p.bundles==null?t("填捆數","Enter bundles"):t("改捆數","Change")}</button>`}`}</div></div>`; }).join("")}</div>` : "";
+          : `${p.bundles==null?`<span class="chip wl">${t("待擲杯","Not yet cast")}</span>`:`<span class="chip">${t("庫錢","Bundles")} <b>${p.bundles}</b> ${t("捆","")}</span>`}${void_?"":`<button class="linkbtn" type="button" data-kued="${esc(r.ref)}|${esc(p.pid)}">${p.bundles==null?t("填捆數","Enter bundles"):t("改捆數","Change")}</button>`}`}</div></div>`; }).join("")}</div>` : "";
   const mealSec = (r.meals||[]).length ? `<div class="sec${secDim("供齋")}"><h3>${lampDisp("供齋")}</h3>${r.meals.map(x=>`
       <div class="person"><span class="nm">${hl(x.name,q)}</span><span class="info">${money(x.amount)}</span></div>`).join("")}</div>` : "";
   const total = r.totals ? r.totals.all : null;
@@ -1163,7 +1163,7 @@ function renderItems(){
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}">
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b> <span class="hint">${t("（一天的不用填）","(leave blank for one day)")}</span><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
-      ${ku?`<div class="evprice"><label>${t("錄庫每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`:""}
+      ${ku?`<div class="evprice"><label>${t("庫錢每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`:""}
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
       ${e.status==="open"?winHTML(i, e):""}
     </div>`; }).join("");
@@ -1418,7 +1418,7 @@ function sheetMeal(rs){
 // 某一群報名的項目明細：[項目, 數量, 單價, 金額]
 function itemLines(rs, isLamp){
   if(rs.length && rs.every(r=>r.form==="huanku")){ const nP=rs.reduce((a,r)=>a+(r.ku||[]).length,0), nB=rs.reduce((a,r)=>a+(r.totals?.bundles||0),0), aL=rs.reduce((a,r)=>a+(r.totals?.lotus||0),0), aB=rs.reduce((a,r)=>a+(r.totals?.bundleAmt||0),0), pr=rs[0].kuPrice||{bundle:8,lotus:80};
-    return [[t("蓮花燈","Lotus Lamp"),[nP+t(" 位",""),"num"],[money(pr.lotus),"num"],[money(aL),"num"], aL],[t("錄庫","Treasury money"),[nB+t(" 捆",""),"num"],[money(pr.bundle),"num"],[money(aB),"num"], aB]]; }
+    return [[t("蓮花燈","Lotus Lamp"),[nP+t(" 位",""),"num"],[money(pr.lotus),"num"],[money(aL),"num"], aL],[t("庫錢","Treasury money"),[nB+t(" 捆",""),"num"],[money(pr.bundle),"num"],[money(aB),"num"], aB]]; }
   if(isLamp) return LAMP_TYPES.map(tp=>{ const n=itemUnits(rs,tp); return [lampDisp(tp),[n+t(" 盞",""),"num"],[money(PRICE.lamp),"num"],[money(n*PRICE.lamp),"num"], n*PRICE.lamp]; });
   const nC=itemUnits(rs,"超渡牌位"), nL=itemUnits(rs,"蓮花福慧燈"), meals=rs.flatMap(r=>r.meals||[]), mSum=meals.reduce((a,m)=>a+(+m.amount||0),0);
   return [[lampDisp("超渡牌位"),[nC+t(" 個",""),"num"],[money(PRICE.chaodu),"num"],[money(nC*PRICE.chaodu),"num"], nC*PRICE.chaodu],
@@ -1438,9 +1438,9 @@ function sheetHuanku(rs){
   const recv=rs.reduce((a,r)=>a+recvOf(r),0), due=rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), pend=rs.reduce((a,r)=>a+kuPendN(r),0);
   const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),[t("捆數","Bundles"),"num"],[t("＋蓮花燈","+ Lotus Lamp"),"num"],[t("合計","Total"),"num"],[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
   const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td><td class="num">${sumB}</td><td></td><td class="num">${money(sumAmt)}</td><td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
-  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span><span>錄庫 <b>${sumB}</b> 捆</span>${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt)}</b></span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
+  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span><span>庫錢 <b>${sumB}</b> 捆</span>${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt)}</b></span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
     `<span><b>${n}</b> people · ${rs.length} forms</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt)}</b></span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
-  return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上錄庫。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
+  return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上庫錢。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
 }
 // 收款總表：以「每一次收款」為單位（一份報名可以分好幾次收）
 function sheetMoney(rs){

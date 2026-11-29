@@ -39,7 +39,7 @@ const DEFAULT_SETTINGS = {
     { id: "2026-dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
   ],
 };
-// 還庫（地母、禮斗、天赦日、開天門用的表）：每捆錄庫、每位蓮花燈的預設價格；每一場可以在後台各自設定
+// 還庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
 const KU_PRICE = { bundle: 8, lotus: 80 };
 const ZODIAC_ = "鼠牛虎兔龍蛇馬羊猴雞狗豬";
 const FIRST_ADMIN = { name: "管理員", pin: "8888" };   // 第一次登入會被要求改 PIN
