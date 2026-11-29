@@ -132,7 +132,7 @@ const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能�
 const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27 };
-const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN"];
+const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email"];
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
 
 /* ================= 身分與權限 =================
@@ -183,7 +183,13 @@ function doGet(e) {
       case "login": {
         if (isLocked_(p.uid)) return out_({ ok: false, error: "locked" });
         const u = checkLogin_(p.uid, p.pin);
-        return out_(u ? { ok: true, user: pub_(u) } : { ok: false, error: "auth" });
+        return out_(u ? { ok: true, user: Object.assign(pub_(u), { email: u.email }) } : { ok: false, error: "auth" });
+      }
+      case "accounts": {   // 帳號管理用：含 Email（只給能管帳號的人）
+        const me = checkLogin_(p.uid, p.pin);
+        if (!me) return out_({ ok: false, error: "auth" });
+        if (!canAccounts_(me)) return out_({ ok: false, error: "auth" });
+        return out_({ ok: true, users: readUsers_().map(u => Object.assign(pub_(u), { email: u.email })) });
       }
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
@@ -780,15 +786,17 @@ function readUsers_() {
   if (n < 1) return [];
   return sh.getRange(2, 1, n, USER_HEAD.length).getValues().map((r, i) => ({
     row: i + 2, id: String(r[0]), name: String(r[1]), role: ROLES.includes(String(r[2])) ? String(r[2]) : "volunteer",
-    pin: String(r[3]), active: r[4] === true, mustChange: r[5] === true,
+    pin: String(r[3]), active: r[4] === true, mustChange: r[5] === true, email: String(r[6] || "").trim(),
   }));
 }
 function writeUser_(u) {
-  const vals = [[u.id, u.name, u.role, u.pin, !!u.active, !!u.mustChange]];
+  const vals = [[u.id, u.name, u.role, u.pin, !!u.active, !!u.mustChange, u.email || ""]];
   const sh = sheet_(SHEET.users);
+  if (sh.getRange(1, 7).getValue() !== "Email") sh.getRange(1, 7).setValue("Email").setFontWeight("bold");   // 舊試算表補上 Email 欄標題
   if (u.row) sh.getRange(u.row, 1, 1, USER_HEAD.length).setValues(vals); else sh.appendRow(vals[0]);
 }
-const pub_ = u => ({ id: u.id, name: u.name, role: u.role, active: u.active, mustChange: u.mustChange });
+const pub_ = u => ({ id: u.id, name: u.name, role: u.role, active: u.active, mustChange: u.mustChange });   // 登入名單公開，不含 Email
+const emailOK_ = e => e === "" || (e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
 // 跟後台網頁用同一種加密方式：SHA-256("tsuhui:" + PIN)
 function hashPin_(pin) {
@@ -813,12 +821,19 @@ function checkLogin_(uid, pin) {
 function userOp_(me, b) {
   const list = readUsers_(), meU = list.find(x => x.id === me.id);
   const pinOK = p => /^\d{4,8}$/.test(String(p || ""));
-  if (b.op === "changeMyPin") {
+  const em = v => String(v == null ? "" : v).trim();
+  if (b.op === "changeMyPin") {   // 第一次登入時連 Email 一起填（b.email；沒有 Email 就送空的）
     if (meU.pin !== hashPin_(b.cur)) return { ok: false, error: "cur" };
     if (!pinOK(b.newPin)) return { ok: false, error: "pin" };
     if (hashPin_(b.newPin) === meU.pin) return { ok: false, error: "same" };
-    meU.pin = hashPin_(b.newPin); meU.mustChange = false; writeUser_(meU);
-    audit_(me, "改自己的 PIN", me.name, "");
+    if (b.email !== undefined && !emailOK_(em(b.email))) return { ok: false, error: "email" };
+    meU.pin = hashPin_(b.newPin); meU.mustChange = false; if (b.email !== undefined) meU.email = em(b.email); writeUser_(meU);
+    audit_(me, "改自己的 PIN", me.name, b.email !== undefined ? (meU.email ? "Email：" + meU.email : "沒有 Email") : "");
+    return { ok: true };
+  }
+  if (b.op === "setMyEmail") {
+    const e = em(b.email); if (!emailOK_(e)) return { ok: false, error: "email" };
+    if (e !== meU.email) { const old = meU.email; meU.email = e; writeUser_(meU); audit_(me, "改自己的 Email", me.name, (old || "（無）") + " → " + (e || "（無）")); }
     return { ok: true };
   }
   if (!canAccounts_(me)) return { ok: false, error: "auth" };
@@ -832,12 +847,13 @@ function userOp_(me, b) {
   if (b.op === "add") {
     const name = String(b.name || "").trim(), role = String(b.role || "volunteer");
     if (!name || !pinOK(b.newPin)) return { ok: false, error: "bad-data" };
+    if (!emailOK_(em(b.email))) return { ok: false, error: "email" };
     if (!roleOK(role)) return { ok: false, error: "role-auth" };
     if (list.some(x => x.name === name)) return { ok: false, error: "dup" };
     const cur = role === "owner" ? ownerNow("") : null;
     if (cur && cur.id !== me.id) return { ok: false, error: "one-owner", owner: cur.name };
     if (role === "deputy" && deputyNow("")) return { ok: false, error: "one-deputy" };
-    writeUser_({ id: "u-" + Date.now().toString(36), name: name, role: role, pin: hashPin_(b.newPin), active: true, mustChange: true });
+    writeUser_({ id: "u-" + Date.now().toString(36), name: name, role: role, pin: hashPin_(b.newPin), active: true, mustChange: true, email: em(b.email) });
     audit_(me, "新增帳號", name, ROLE_ZH[role]);
     if (cur) { handOver(name); return { ok: true, handedOver: true }; }
     return { ok: true };
@@ -880,6 +896,11 @@ function userOp_(me, b) {
     if (cur && cur.id !== me.id) return { ok: false, error: "one-owner", owner: cur.name };
     if (role === "deputy" && u.role !== "deputy" && deputyNow(u.id)) return { ok: false, error: "one-deputy" };
     if (name !== u.name) changes.push("姓名：" + u.name + " → " + name);
+    if (b.email !== undefined) {
+      const e = em(b.email); if (!emailOK_(e)) return { ok: false, error: "email" };
+      if (e !== u.email) changes.push("Email：" + (u.email || "（無）") + " → " + (e || "（無）"));
+      u.email = e;
+    }
     const oldName = u.name;
     u.name = name; u.role = role; writeUser_(u);
     if (changes.length) audit_(me, "修改帳號", oldName, changes.join("；"));

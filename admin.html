@@ -57,7 +57,7 @@ input[type=search]::-webkit-search-cancel-button{display:none}
 .login{max-width:420px;margin:48px auto;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:26px 22px;display:grid;gap:14px}
 .login h2{font-size:1.4rem;color:#356D82}
 .login p{margin:0;color:var(--muted);font-size:.92rem}
-input[type=password],input[type=search],select{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}
+input[type=password],input[type=search],input[type=email],select{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:3rem;padding:0 22px;border-radius:12px;border:2px solid transparent;cursor:pointer;font-weight:700;font-size:1rem}
 .btn.primary{background:#356D82;color:#fff}
 .btn.okb{background:var(--ok);color:var(--surface)}
@@ -190,6 +190,8 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .rtag{font-size:.78rem;border-radius:999px;padding:2px 10px;background:var(--line)}
 .rtag.adm{background:#356D82;color:#fff}
 .urow .reset{display:flex;gap:6px;width:100%}
+.nomail{display:flex;gap:8px;align-items:center;font-weight:400}.nomail input{width:20px;height:20px;min-height:0}
+.urow .umail{width:100%;color:var(--muted);font-size:.9rem;margin-top:-4px}
 .urow .uedit{width:100%;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .urow .uedit input{min-height:2.8rem;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:1rem}
 .urow .uedit .row2{display:flex;gap:8px;flex-wrap:wrap}
@@ -342,7 +344,10 @@ details.log li{margin:2px 0}
       <input type="password" id="fpNew" inputmode="numeric" autocomplete="new-password">
       <label for="fpNew2"><b data-en="Enter it again">再輸入一次</b></label>
       <input type="password" id="fpNew2" inputmode="numeric" autocomplete="new-password">
-      <button class="btn primary" id="fpSave" type="button" data-en="Change PIN and continue">更改 PIN 碼並進入</button>
+      <label for="fpEmail"><b data-en="Your email">您的 Email</b></label>
+      <input type="email" id="fpEmail" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <label class="nomail"><input type="checkbox" id="fpNoEmail"> <span data-en="I don't have email">我沒有 Email</span></label>
+      <button class="btn primary" id="fpSave" type="button" data-en="Save and continue">儲存並進入</button>
     </div>
     <div class="err" id="loginErr" role="alert"></div>
     <p id="demoLoginNote" hidden data-en="Demo PINs: Admin 8888; temple head 堂主 6666; deputy 副堂主 7777; volunteers 王師姐 1234, 李師兄 5678; finance 陳師姐 2468; site admin 林網管 1357.">示範版 PIN：管理員 8888；堂主 6666；副堂主 7777；義工 王師姐 1234、李師兄 5678；財務 陳師姐 2468；網站管理員 林網管 1357。</p>
@@ -389,12 +394,19 @@ details.log li{margin:2px 0}
         <label data-en="Role">身分</label>
         <div class="seg roleseg" id="nuRole" role="group" aria-label="身分"></div>
         <label for="nuPin" data-en="PIN (4–8 digits)">PIN 碼（4～8 位數字）</label><input id="nuPin" type="password" inputmode="numeric" autocomplete="new-password">
+        <label for="nuEmail" data-en="Email (optional — they'll be asked at first login)">Email（可以不填，本人第一次登入時會請他填）</label><input id="nuEmail" type="email" inputmode="email" autocomplete="off">
         <button class="btn primary" id="nuAdd" type="button" data-en="Add">新增</button>
       </div>
       <hr style="border:none;border-top:1px solid var(--line);width:100%;margin:8px 0">
      </div>
     </div>
     <div class="settings" style="margin-top:0">
+      <h2 data-en="My email">我的 Email</h2>
+      <div class="pwcard">
+        <label for="myEmail" data-en="Email (leave blank if you don't have one)">Email（沒有可以留空）</label><input type="email" id="myEmail" inputmode="email" autocomplete="email">
+        <button class="btn ghost" id="myEmailSave" type="button" data-en="Save my email">儲存我的 Email</button>
+        <p class="pwmsg" id="myEmailMsg" role="status"></p>
+      </div>
       <h2 data-en="My PIN">我的 PIN 碼</h2>
       <div class="pwcard">
         <label for="myCur" data-en="Current PIN">目前的 PIN 碼</label><input type="password" id="myCur" inputmode="numeric" autocomplete="current-password">
@@ -557,7 +569,8 @@ const API = {
   async setCard(ref, given){ return okOrThrow(await apiPost({action:"setCard", ...auth(), ref, given})).record; },
   async setCancelled(ref, cancelled){ return okOrThrow(await apiPost({action:"setCancelled", ...auth(), ref, cancelled})).record; },
   async assignSeats(ref){ return okOrThrow(await apiPost({action:"assignSeats", ...auth(), ref})).record; },
-  async users(){ return (await apiGet({action:"users"})).users; },   // 登入名單：只有名字，不含 PIN
+  async users(){ return (await apiGet({action:"users"})).users; },   // 登入名單：只有名字，不含 PIN、Email
+  async accounts(){ try{ const j=await apiGet({action:"accounts", ...auth()}); if(j && j.ok && j.users) return j.users; }catch(e){} return this.users(); },   // 帳號管理：含 Email（舊後端沒有就退回登入名單）
   async login(uid, pin){ const j=await apiGet({action:"login", uid, pin}); if(j.error==="locked") throw new Error("locked"); return j.ok?j.user:null; },
   // 帳號管理（管理員）：add / edit / delete / resetPin / setActive；個人：changeMyPin。新的 PIN 用 newPin 傳，避免跟登入用的 pin 撞名
   async userOp(op, data){ const d={...data}; if("pin" in d){ d.newPin=d.pin; delete d.pin; } return okOrThrow(await apiPost({action:"userOp", op, ...d, ...auth()})); },
@@ -1004,16 +1017,21 @@ $("loginBtn").addEventListener("click", async ()=>{
   const pin=$("pw").value.trim(); if(!pin){ $("loginErr").textContent=t("請輸入 PIN 碼。","Please enter your PIN."); return; }
   let u=null; try{ u=await API.login(PICK.uid, pin); }catch(e){ $("loginErr").textContent = e.message==="locked" ? t("PIN 碼打錯太多次，請 15 分鐘後再試，或請管理員幫您重設 PIN 碼。","Too many wrong PINs. Please try again in 15 minutes, or ask an admin to reset your PIN.") : t("網路有問題，請稍後再試。","Network problem. Please try again later."); return; }
   if(!u){ $("loginErr").textContent=t("PIN 碼不正確，請再試一次。","Wrong PIN. Please try again."); $("pw").value=""; return; }
-  setSess({uid:u.id, pin, role:u.role, name:u.name}); sessChecks(null);
+  setSess({uid:u.id, pin, role:u.role, name:u.name, email:u.email||""}); sessChecks(null);
   if(u.mustChange){ $("pinStep").hidden=true; $("forceStep").hidden=false; $("forceName").textContent=u.name; $("loginErr").textContent=""; $("fpNew").focus(); return; }
   enter();
 });
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+$("fpNoEmail").addEventListener("change", ()=>{ $("fpEmail").disabled=$("fpNoEmail").checked; if($("fpNoEmail").checked) $("fpEmail").value=""; });
 $("fpSave").addEventListener("click", async ()=>{
   const a=$("fpNew").value.trim(), b=$("fpNew2").value.trim();
   if(!/^\d{4,8}$/.test(a)){ $("loginErr").textContent=t("PIN 碼要 4～8 位數字。","The PIN must be 4–8 digits."); return; }
   if(a!==b){ $("loginErr").textContent=t("兩次輸入的 PIN 碼不一樣，請再輸入一次。","The two PINs don't match. Please enter them again."); return; }
-  try{ await API.userOp("changeMyPin",{cur:sess().pin, pin:a}); setSess({...sess(), pin:a}); $("forceStep").hidden=true; enter(); }
-  catch(err){ $("loginErr").textContent = err.message==="same" ? t("請換一組和管理員設定的不一樣的 PIN 碼。","Please choose a PIN different from the one the admin set.") : t("更改失敗，請稍後再試。","Couldn't change it. Please try again later."); }
+  // 第一次登入要填 Email（交款等通知、紀錄用）；真的沒有就勾「我沒有 Email」
+  const mail=$("fpNoEmail").checked?"":$("fpEmail").value.trim();
+  if(!$("fpNoEmail").checked && !EMAIL_RE.test(mail)){ $("loginErr").textContent=t("請填您的 Email；沒有的話請勾「我沒有 Email」。","Please enter your email, or tick \"I don't have email\"."); $("fpEmail").focus(); return; }
+  try{ await API.userOp("changeMyPin",{cur:sess().pin, pin:a, email:mail}); setSess({...sess(), pin:a, email:mail}); $("forceStep").hidden=true; enter(); }
+  catch(err){ $("loginErr").textContent = err.message==="same" ? t("請換一組和管理員設定的不一樣的 PIN 碼。","Please choose a PIN different from the one the admin set.") : err.message==="email" ? t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it.") : t("更改失敗，請稍後再試。","Couldn't change it. Please try again later."); }
 });
 $("pw").addEventListener("keydown", e=>{ if(e.key==="Enter") $("loginBtn").click(); });
 $("logoutBtn").addEventListener("click", ()=>{ setSess(null); sessChecks(null); location.reload(); });
@@ -1064,7 +1082,8 @@ async function openSettings(){
   if(st){ await API.getSettings(); DRAFT=JSON.parse(JSON.stringify(SETTINGS)); renderItems(); $("itemsMsg").textContent=""; }
   if(ac){ NU_ROLE="volunteer"; renderRoleSeg($("nuRole"), NU_ROLE); await renderUsers(); }
   $("mainView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("settingsView").hidden=false; pwMsg("",true); $("usersMsg").textContent="";
-  ["myCur","myNew","myNew2","nuName","nuPin"].forEach(id=>$(id).value="");
+  ["myCur","myNew","myNew2","nuName","nuPin","nuEmail"].forEach(id=>$(id).value="");
+  $("myEmail").value=sess()?.email||""; $("myEmailMsg").textContent="";
 }
 $("settingsBtn").addEventListener("click", openSettings);
 $("backBtn").addEventListener("click", ()=>{ $("settingsView").hidden=true; $("mainView").hidden=false; });
@@ -1091,17 +1110,19 @@ const handOverOK = (toName, role) => role!=="owner" || myRole()!=="owner" || con
 async function afterHandOver(){ alert(t("已移交堂主。您現在是義工。","The temple head role has been handed over. You are now a volunteer.")); try{ ROWS=await API.list(); }catch(e){} openSettings(); }
 const uErr = err => err.message==="one-deputy" ? t("已經有一位副堂主。要換人請先把他改成其他身分。","There is already a deputy. To replace them, change their role first.") : err.message==="one-owner" ? t(`已經有一位堂主（${ownerName()}）。要換人請先把他改成其他身分。`,`There is already a temple head (${ownerName()}). To replace them, change their role first.`) : (EN()?U_ERR_EN:U_ERR)[err.message] || t("操作失敗，請重新登入後再試。","Something went wrong. Please log in again and try again.");
 async function renderUsers(){
-  U_LIST=await API.users(); const me=sess();
+  U_LIST=await API.accounts(); const me=sess();
   if(U_OPEN && !U_LIST.some(u=>u.id===U_OPEN)) U_OPEN=null;
   $("userRows").innerHTML=U_LIST.map(u=>{ const mine=u.id===me.uid, open=u.id===U_OPEN;
     const locked = !mine && ((!canAssign() && u.role!=="volunteer") || (myRole()==="deputy" && ["owner","deputy","admin"].includes(u.role)));   // 網站管理員不能動堂主、財務等帳號；副堂主不能動堂主
     return `<div class="urow ${u.active?"":"off"}">
       <b>${esc(u.name)}</b><span class="rtag ${ROLE_CLS(u.role)}">${ROLE_NAME(u.role)}</span>${u.active?"":`<span class="rtag">${t("已停用","Disabled")}</span>`}${u.active&&u.mustChange?`<span class="rtag">${t("待本人改 PIN","Must change PIN")}</span>`:""}
       ${mine?`<span class="hint">${t("（您自己）","(you)")}</span>`:""}
+      ${"email" in u&&!open?`<div class="umail">${u.email?esc(u.email):t("（沒有 Email）","(no email)")}</div>`:""}
       ${open||locked?"":`<button class="btn ghost small" data-act="edit" data-id="${esc(u.id)}" type="button">${t("修改","Edit")}</button>`}
       ${mine||open||locked?"":`<button class="linkbtn" data-act="${u.active?"off":"on"}" data-id="${esc(u.id)}" type="button">${u.active?t("停用","Disable"):t("重新啟用","Re-enable")}</button>`}
       ${open?`<div class="uedit">
         <label for="ueName">${t("姓名","Name")}</label><input id="ueName" value="${esc(u.name)}" autocomplete="off">
+        ${"email" in u?`<label for="ueEmail">Email</label><input id="ueEmail" type="email" inputmode="email" value="${esc(u.email||"")}" autocomplete="off">`:""}
         ${mine?'<p class="hint">'+t("身分：","Role: ")+ROLE_NAME(u.role)+t("（自己的身分要請另一位管理員改）"," (only another admin can change your own role)")+'</p>'
           :`<label>${t("身分","Role")}</label><div class="seg roleseg" id="ueRole" role="group" aria-label="${t("身分","Role")}"></div>`}
         <div class="row2"><button class="btn primary" data-act="save" data-id="${esc(u.id)}" type="button">${t("儲存","Save")}</button><button class="btn ghost" data-act="close" type="button">${t("取消","Cancel")}</button></div>
@@ -1121,7 +1142,9 @@ $("userRows").addEventListener("click", async e=>{
     if(act==="save"){ const name=$("ueName").value.trim(); if(!name) return uMsg(t("請填姓名。","Please enter a name."),false);
       const me=sess(), role=id===me.uid?u.role:U_ROLE;
       if(role!==u.role && !handOverOK(name, role)) return;
-      const res = await API.userOp("edit",{id,name,role});
+      const mailEl=$("ueEmail"), mail=mailEl?mailEl.value.trim():undefined;
+      if(mail && !EMAIL_RE.test(mail)) return uMsg(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
+      const res = await API.userOp("edit",mailEl?{id,name,role,email:mail}:{id,name,role});
       if(res.handedOver){ U_OPEN=null; return afterHandOver(); }
       if(id===me.uid) setSess({...me, name});
       U_OPEN=null; uMsg(t(`已儲存「${name}」。`,`Saved "${name}".`),true); }
@@ -1136,11 +1159,18 @@ $("userRows").addEventListener("click", async e=>{
 let NU_ROLE="volunteer";
 $("nuRole").addEventListener("click", e=>{ const b=e.target.closest("[data-role]"); if(!b) return; NU_ROLE=b.dataset.role; $("nuRole").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b)); });
 $("nuAdd").addEventListener("click", async ()=>{
-  const name=$("nuName").value.trim(), pin=$("nuPin").value.trim();
+  const name=$("nuName").value.trim(), pin=$("nuPin").value.trim(), mail=$("nuEmail").value.trim();
+  if(mail && !EMAIL_RE.test(mail)) return uMsg(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
   if(!name) return uMsg(t("請填姓名。","Please enter a name."),false); if(!pinOK(pin)) return uMsg(t("PIN 碼要 4～8 位數字。","The PIN must be 4–8 digits."),false);
   if(!handOverOK(name, NU_ROLE)) return;
-  try{ const res=await API.userOp("add",{name,role:NU_ROLE,pin}); if(res.handedOver){ $("nuName").value=$("nuPin").value=""; return afterHandOver(); } uMsg(t(`已新增「${name}」。請把 PIN 碼告訴對方，第一次登入要改成自己的。`,`Added "${name}". Please tell them the PIN — they'll set their own at first login.`),true); $("nuName").value=$("nuPin").value=""; renderUsers(); }
+  try{ const res=await API.userOp("add",{name,role:NU_ROLE,pin,email:mail}); if(res.handedOver){ $("nuName").value=$("nuPin").value=""; return afterHandOver(); } uMsg(t(`已新增「${name}」。請把 PIN 碼告訴對方，第一次登入要改成自己的。`,`Added "${name}". Please tell them the PIN — they'll set their own at first login.`),true); $("nuName").value=$("nuPin").value=$("nuEmail").value=""; renderUsers(); }
   catch(err){ uMsg(["dup","role-auth","one-owner","one-deputy"].includes(err.message)?uErr(err):t("新增失敗，請重新登入後再試。","Couldn't add. Please log in again and try again."),false); }
+});
+$("myEmailSave").addEventListener("click", async ()=>{
+  const v=$("myEmail").value.trim(), m=$("myEmailMsg"), say=(x,ok)=>{ m.textContent=x; m.className="pwmsg "+(ok?"ok":"bad"); };
+  if(v && !EMAIL_RE.test(v)) return say(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
+  try{ await API.userOp("setMyEmail",{email:v}); setSess({...sess(), email:v}); say(t("已儲存。","Saved."),true); }
+  catch(err){ say(t("儲存失敗，請稍後再試。","Couldn't save. Please try again later."),false); }
 });
 $("mySave").addEventListener("click", async ()=>{
   const cur=$("myCur").value.trim(), a=$("myNew").value.trim(), b2=$("myNew2").value.trim();
