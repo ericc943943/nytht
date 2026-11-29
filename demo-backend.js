@@ -122,10 +122,10 @@ const DEFAULT_SETTINGS = {
     { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", date: "", status: "hidden" },
     { id: "2027-spring-lidou", name: "春季祈安禮斗法會", date: "", status: "hidden" },
     { id: "2027-autumn-lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
-    { id: "2026-dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", status: "open", price: { bundle: 8, lotus: 80 } },
+    { id: "2026-dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
   ],
 };
-// 還庫（地母、禮斗、天赦日、開天門用的表）：每捆錄庫、每位蓮花燈的預設價格；每一場可以在後台各自設定
+// 補財庫（地母、禮斗、天赦日、開天門用的表）：每捆錄庫、每位蓮花燈的預設價格；每一場可以在後台各自設定
 const KU_PRICE = { bundle: 8, lotus: 80 };
 const ZODIAC_ = "鼠牛虎兔龍蛇馬羊猴雞狗豬";
 const FIRST_ADMIN = { name: "管理員", pin: "8888" };   // 第一次登入會被要求改 PIN
@@ -136,7 +136,7 @@ const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能�
 const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼", "收款明細", "已收"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27, pays: 28, recv: 29 };
-const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫" };
+const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "補財庫" };
 const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email"];
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
 
@@ -277,7 +277,7 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／F（法會）／K（還庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：L（點燈）／F（法會）／K（補財庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
   const prefix = ({ lamp: "L", huanku: "K" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
@@ -318,7 +318,7 @@ function cleanData_(d) {
 }
 
 function calcTotals_(d) {
-  if (d.form === "huanku") {   // 還庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
+  if (d.form === "huanku") {   // 補財庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
     const pr = d.kuPrice || KU_PRICE, ku = d.ku || [];
     const bundles = ku.reduce((a, p) => a + (p.bundles == null ? 0 : p.bundles), 0);
     const lotus = ku.length * pr.lotus, bundleAmt = bundles * pr.bundle;
@@ -339,7 +339,7 @@ function calcTotals_(d) {
   return { lamp: lamp, chaodu: chaodu, meal: meal, all: lamp + chaodu + meal };
 }
 
-/* ================= 還庫 ================= */
+/* ================= 補財庫 ================= */
 const evKind_ = ev => ev && ev.kind === "huanku" ? "huanku" : "fahui";
 function kuPriceOf_(ev) {
   const p = (ev && ev.price) || {}, n = (v, def) => { const x = Number(v); return x >= 0 && x <= 100000 ? Math.round(x * 100) / 100 : def; };
@@ -902,9 +902,12 @@ function saveSettings_(s, me) {
   if (me && (me.role === "owner" || me.role === "admin") && s.handover && typeof s.handover === "object") {
     const h = {}; ["deputyConfirm", "deputyHand", "financeConfirm", "financeHand"].forEach(k => h[k] = s.handover[k] === true); s.handover = h;
   } else if (old.handover) s.handover = old.handover; else delete s.handover;
-  // 場次：法會或還庫；還庫各自的價格（每捆、每位蓮花燈）
+  // 場次：法會或補財庫；補財庫各自的價格（每捆、每位蓮花燈）
   s.events = s.events.filter(e => e && e.id && e.name).map(e => {
     const o = { id: String(e.id).slice(0, 60), name: String(e.name).slice(0, 120), date: String(e.date || "").slice(0, 120), status: ["open", "paused", "hidden"].includes(e.status) ? e.status : "hidden" };
+    // 開始、結束日期（YYYY-MM-DD）：報名頁照日期排序、自動寫出國曆和農曆日期
+    const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
+    if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); }
     return o; });
   delete s.seatsLeft;
@@ -924,14 +927,15 @@ function settingsDiff_(a, b) {
   if (at !== bt) out.push(bl.year + " 太歲生肖：" + (((bl.taisui || {})[bl.year]) ? bl.taisui[bl.year].join("") : "恢復預設"));
   const ae = {}; (a.events || []).forEach(e => ae[e.id] = e);
   (b.events || []).forEach(e => { const o = ae[e.id];
-    const kz = evKind_(e) === "huanku" ? "還庫" : "法會";
+    const kz = evKind_(e) === "huanku" ? "補財庫" : "法會";
     if (!o) out.push("新增" + kz + "「" + e.name + "」（" + (ST[e.status] || e.status) + "）");
     else { if (o.name !== e.name) out.push("法會改名：" + o.name + " → " + e.name);
            if (o.status !== e.status) out.push("「" + e.name + "」：" + (ST[o.status] || o.status) + " → " + (ST[e.status] || e.status));
-           if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期：" + (e.date || "（空白）"));
+           if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期說明：" + (e.date || "（空白）"));
+           if ((o.start || "") + (o.end || "") !== (e.start || "") + (e.end || "")) out.push("「" + e.name + "」日期：" + (e.start ? e.start + (e.end ? "～" + e.end : "") : "（空白）"));
            if (evKind_(e) === "huanku" && JSON.stringify(kuPriceOf_(o)) !== JSON.stringify(kuPriceOf_(e))) out.push("「" + e.name + "」價格：每捆 $" + kuPriceOf_(e).bundle + "、蓮花燈 $" + kuPriceOf_(e).lotus); }
     delete ae[e.id]; });
-  Object.keys(ae).forEach(id => out.push("移除" + (evKind_(ae[id]) === "huanku" ? "還庫" : "法會") + "「" + ae[id].name + "」"));
+  Object.keys(ae).forEach(id => out.push("移除" + (evKind_(ae[id]) === "huanku" ? "補財庫" : "法會") + "「" + ae[id].name + "」"));
   const HL = { deputyConfirm: "副堂主可以點收", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以點收", financeHand: "財務收的款要交" };
   const ah = hoPolicyOf_(a), bh = hoPolicyOf_(b);
   Object.keys(HL).forEach(k => { if (ah[k] !== bh[k]) out.push(HL[k] + "：" + (bh[k] ? "是" : "否")); });
@@ -1284,7 +1288,7 @@ function hoSetStatus_(me, id, op, note) {
         { pid: "s8", name: "黃美華", gender: "女", birth: B(1991, 7, 15), zodiac: "羊", age_xu: 37, lampTypes: ["太歲燈", "光明燈"] }] },
     ];
     const refs = samples.map(s => submit_(Object.assign({ form: "lamp", eventId: null, formTitle: "啟點光明燈暨安奉太歲", note: "", lang: "zh", chaodu: [], meals: [] }, s)).ref);
-    // 還庫範例：陳惠君 60 捆（先付支票 $100，還欠 $460）；吳家兩位（一位 6 捆、一位待擲杯）
+    // 補財庫範例：陳惠君 60 捆（先付支票 $100，還欠 $460）；吳家兩位（一位 6 捆、一位待擲杯）
     const ku = [
       { contact: { name: "陳惠君", phone: "(718) 555-0418", address: "範例地址" }, ku: [{ pid: "k1", name: "陳惠君", gender: "女", birth: B(1972, 3, 8), bundles: 60 }] },
       { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
