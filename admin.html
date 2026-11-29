@@ -512,16 +512,17 @@ const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">"
 const digits = s => String(s||"").replace(/\D/g,"");
 const LMONTH = ["正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
 const LDAY = (()=>{const a=[],n="一二三四五六七八九十";for(let d=1;d<=30;d++){a.push(d<=10?"初"+n[d-1]:d<20?"十"+n[d-11]:d===20?"二十":d<30?"廿"+n[d-21]:"三十")}return a})();
-const lunarText = b => { const L=b&&b.lunar; if(!L) return ""; if(EN()) return `${L.year}/${L.leap?"leap ":""}${L.month}/${L.day}${L.hour&&HOURS_EN[L.hour]?" ("+HOURS_EN[L.hour]+")":""}`; return `${L.year}年${L.leap?"閏":""}${LMONTH[L.month-1]}${LDAY[L.day-1]}${L.hour?" "+L.hour+"時":""}（${roc(L.year)}）`; };
+const lunarText = (b, birth) => { const L=b&&b.lunar; if(!L) return ""; if(EN()) return `${L.year}/${L.leap?"leap ":""}${L.month}/${L.day}${L.hour&&HOURS_EN[L.hour]?" ("+HOURS_EN[L.hour]+")":""}`; return `${L.year}年${L.leap?"閏":""}${LMONTH[L.month-1]}${LDAY[L.day-1]}${L.hour?" "+L.hour+"時":birth?" 吉時":""}（${roc(L.year)}）`; };
 const roc = y => y>1911 ? "民國"+(y-1911)+"年" : "民國前"+(1912-y)+"年";
-// 西曆：新報名有存；舊的（用農曆填的）用 lunar.js 換算
-const solarOf = b => { if(!b) return null; if(b.solar) return {y:b.solar.year, m:b.solar.month, d:b.solar.day};
+// 國曆：新報名有存；舊的（用農曆填的）用 lunar.js 換算
+const solarOf = b => { if(!b) return null; if(b.solar) return {y:b.solar.year, m:b.solar.month, d:b.solar.day, tm:b.solar.time||""};
   const L=b.lunar; if(!L||typeof Lunar==="undefined") return null;
   try{ const x=Lunar.fromYmd(+L.year, L.leap?-L.month:+L.month, +L.day).getSolar(); return {y:x.getYear(), m:x.getMonth(), d:x.getDay()}; }catch(e){ return null; } };
-const solarText = S => !S ? "" : EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : `${S.y}年${S.m}月${S.d}日`;
-// 日期一律上下兩行：農曆、西曆
-const dateLines = b => !b||!b.lunar ? [] : [t("農曆 ","Lunar ")+lunarText(b), ...(solarOf(b)?[t("西曆 ","Western ")+solarText(solarOf(b))]:[])];
-const dateCell = b => dateLines(b).map(esc).join("<br>");
+const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${h}:${String(m).padStart(2,"0")}`; };
+const solarText = S => !S ? "" : (EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : `${S.y}年${S.m}月${S.d}日`) + (S.tm?" "+timeText(S.tm):"");
+// 日期一律上下兩行：農曆、國曆（birth：出生日期沒有時辰寫「吉時」）
+const dateLines = (b, birth) => !b||!b.lunar ? [] : [t("農曆 ","Lunar ")+lunarText(b,birth), ...(solarOf(b)?[t("國曆 ","Western ")+solarText(solarOf(b))]:[])];
+const dateCell = (b, birth) => dateLines(b,birth).map(esc).join("<br>");
 const fmtDate = iso => { const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
 const money = n => n==null ? "—" : "$"+Number(n).toLocaleString();
 
@@ -715,10 +716,10 @@ function cardHTML(r, m){
   const seatChip = (p,t) => { const s=p.seats?p.seats[t]:undefined; const isLamp=r.form==="lamp";
     return `<span class="chip${isLamp&&!s?" wl":""}">${esc(lampDisp(t))}${isLamp?`<span class="seat">${s?hl(seatLabel(s),q):EN()?"Waitlist":"候補"}</span>`:""}</span>`; };
   const lampSec = (r.lamps||[]).length ? `<div class="sec${r.form==="lamp"?"":secDim("蓮花福慧燈")}"><h3>${r.form==="lamp"?t("點燈","Lamps"):lampDisp("蓮花福慧燈")}</h3>${r.lamps.map(p=>`
-      <div class="person${LAMP_TYPES.includes(F.item)&&!(p.lampTypes||[]).includes(F.item)?" dim":""}"><span class="nm">${hl(p.name,q)}</span><span class="info">${p.gender?esc(genderText(p.gender))+"・":""}${esc(zText(p.zodiac))}・${t(`${p.age_xu??""} 歲`,`age ${p.age_xu??""}`)}</span><span class="info dates">${dateCell(p.birth)}</span>
+      <div class="person${LAMP_TYPES.includes(F.item)&&!(p.lampTypes||[]).includes(F.item)?" dim":""}"><span class="nm">${hl(p.name,q)}</span><span class="info">${p.gender?esc(genderText(p.gender))+"・":""}${esc(zText(p.zodiac))}・${t(`${p.age_xu??""} 歲`,`age ${p.age_xu??""}`)}</span><span class="info dates">${dateCell(p.birth,true)}</span>
       ${r.form==="lamp"?`<div class="chips">${sortLamps(p.lampTypes).map(t=>seatChip(p,t)).join("")}</div>`:""}</div>`).join("")}</div>` : "";
   const soulSec = (r.chaodu||[]).length ? `<div class="sec${secDim("超渡牌位")}"><h3>${lampDisp("超渡牌位")}</h3>${r.chaodu.map(c=>`
-      <div class="person"><span class="nm">${c.type==="往生者"?`${esc(c.title)} ${hl(c.name,q)}`:(c.name?hl(c.name,q):esc(soulDisp(c.type)))}</span><span class="info">${t("陽世報恩人","Sponsor")} ${hl(c.sponsor,q)}</span>${c.type==="往生者"&&(c.birth||c.death)?`<span class="info dates">${[...dateLines(c.birth).map(x=>t("出生 ","Born · ")+x), ...dateLines(c.death).map(x=>t("往生 ","Passed · ")+x)].map(esc).join("<br>")}</span>`:""}</div>`).join("")}</div>` : "";
+      <div class="person"><span class="nm">${c.type==="往生者"?`${esc(c.title)} ${hl(c.name,q)}`:(c.name?hl(c.name,q):esc(soulDisp(c.type)))}</span><span class="info">${t("陽世報恩人","Sponsor")} ${hl(c.sponsor,q)}</span>${c.type==="往生者"&&(c.birth||c.death)?`<span class="info dates">${[...dateLines(c.birth,true).map(x=>t("出生 ","Born · ")+x), ...dateLines(c.death).map(x=>t("往生 ","Passed · ")+x)].map(esc).join("<br>")}</span>`:""}</div>`).join("")}</div>` : "";
   const mealSec = (r.meals||[]).length ? `<div class="sec${secDim("供齋")}"><h3>${lampDisp("供齋")}</h3>${r.meals.map(x=>`
       <div class="person"><span class="nm">${hl(x.name,q)}</span><span class="info">${money(x.amount)}</span></div>`).join("")}</div>` : "";
   const total = r.totals ? r.totals.all : null;
@@ -1251,7 +1252,7 @@ function personTable(list, type){
   const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
   return table(head, list.map(({p,r},i)=>{ const st=type?(p.seats||{})[type]:null;
-    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
+    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
     if(!R.paidOnly) c.push(paidCell(r)); return c; }));
 }
 // 總表：一人一列，每種燈一欄打勾
@@ -1260,7 +1261,7 @@ function lampSummaryTable(rs){
   const short = lampShort;
   const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("生日","Birthday"),...LAMP_TYPES.map(tp=>[lampCol(tp),"c"]),[t("盞數","Lamps"),"num"],[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const rows = list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth),"nw"],
+  const rows = list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth,true),"nw"],
     ...LAMP_TYPES.map(tp=>[(p.lampTypes||[]).includes(tp)?((p.seats||{})[tp]?esc(seatLabel(p.seats[tp])):`<span class="unp">${t("候補","Waitlist")}</span>`):"","c nw"]),[(p.lampTypes||[]).length,"num"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; });
   const n = list.reduce((a,x)=>a+(x.p.lampTypes||[]).length,0);
   const foot = list.length ? `<tfoot><tr><td></td><td colspan="5">${t(`合計 ${list.length} 位`,`Total: ${list.length} ${pl(list.length,"person","people")}`)}</td>${LAMP_TYPES.map(tp=>`<td class="c">${itemUnits(rs,tp)}</td>`).join("")}<td class="num">${n}</td><td colspan="${R.paidOnly?1:2}"></td></tr></tfoot>` : "";
@@ -1294,7 +1295,7 @@ function sheetChaodu(rs){
     if(!R.paidOnly) head.push(t("繳費","Payment"));
     const rows = list.map(({c,r},i)=>{
       const row = dead
-        ? [[i+1,"num"],[`${esc(c.title)} ${esc(c.name)}`.trim(),"nm"],[dateCell(c.birth),"nw"],[dateCell(c.death),"nw"],[c.age!=null?c.age+t(" 歲",""):"","num"],esc(c.sponsor),[esc(r.ref),"mono"]]
+        ? [[i+1,"num"],[`${esc(c.title)} ${esc(c.name)}`.trim(),"nm"],[dateCell(c.birth,true),"nw"],[dateCell(c.death),"nw"],[c.age!=null?c.age+t(" 歲",""):"","num"],esc(c.sponsor),[esc(r.ref),"mono"]]
         : [[i+1,"num"],[c.name?esc(c.name):`<span style="font-weight:400;color:var(--muted)">${t("（由堂裡統一書寫）","(written by the temple)")}</span>`,"nm"],esc(c.sponsor),[esc(r.ref),"mono"]];
       if(!R.paidOnly) row.push(paidCell(r)); return row;
     });

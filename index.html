@@ -148,6 +148,8 @@ textarea{min-height:5rem;resize:vertical}
 .errmsg{color:var(--err);font-size:.9rem;font-weight:500}
 .row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
 .row .wide{grid-column:span 2}
+input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;color:inherit}
+.mini{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:400}
 
 /* 選項目卡 */
 .pick{display:grid;gap:12px}
@@ -598,7 +600,7 @@ const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">"
 const uid = () => Math.random().toString(36).slice(2,9);
 
 /* ================= 狀態 ================= */
-const blankDate = (cal="solar") => ({cal, y:"", m:"", leap:false, d:"", h:""});
+const blankDate = (cal="solar") => ({cal, y:"", m:"", leap:false, d:"", h:"", tm:""});
 const newLamp = () => ({id:uid(), name:"", gender:"", birth:blankDate(), types:{}});
 const newSoul = () => ({id:uid(), type:"往生者", name:"", title:"", birth:blankDate(), death:blankDate(), age:"", sponsor:""});
 const newMeal = () => ({id:uid(), name:"", amount:""});
@@ -650,21 +652,25 @@ function toLunar(b){
   try{ const l=Solar.fromYmd(+b.y,+b.m,+b.d).getLunar(); const mm=l.getMonth();
        return {y:l.getYear(), m:Math.abs(mm), leap:mm<0, d:l.getDay(), h:b.h}; }catch(e){ return null; }
 }
-function lunarText(L){ if(!L) return "";
+function lunarText(L, birth){ if(!L) return "";
   if(EN()) return `${L.y}, ${L.leap?"leap ":""}${ord(L.m)} lunar month, day ${L.d}${L.h&&HOURS_EN[L.h]?`, ${HOURS_EN[L.h][1]}`:""}`;
-  return `${L.y}年${L.leap?"閏":""}${LMONTH[L.m-1]}${LDAY[L.d-1]}${L.h?" "+L.h+"時":""}（${roc(L.y)}）`; }
+  return `${L.y}年${L.leap?"閏":""}${LMONTH[L.m-1]}${LDAY[L.d-1]}${L.h?" "+L.h+"時":birth?" 吉時":""}（${roc(L.y)}）`; }
 function lunarValid(b){
   if(b.cal!=="lunar"||!hasLunar) return true;
   try{ const L=Lunar.fromYmd(+b.y, b.leap?-b.m:+b.m, +b.d); return L.getDay()===+b.d; }catch(e){ return false; }
 }
-function solarText(b){ return EN() ? `${MONTH_EN[b.m-1]} ${b.d}, ${b.y}` : `${b.y}年${b.m}月${b.d}日`; }
-// 農曆換西曆 {y,m,d}
+function solarText(b){ const tm=b.tm?" "+timeText(b.tm):""; return EN() ? `${MONTH_EN[b.m-1]} ${b.d}, ${b.y}${tm}` : `${b.y}年${b.m}月${b.d}日${tm}`; }
+// 幾點幾分 → 時辰（23 點起算子時）
+const hourOfTime = tm => { const h=parseInt(String(tm||"").split(":")[0],10); return isNaN(h) ? "" : HOURS[Math.floor((h+1)/2)%12][0]; };
+const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${h}:${String(m).padStart(2,"0")}`; };
+// 農曆換國曆 {y,m,d}
 function lunarToSolar(L){ if(!L||!hasLunar) return null;
   try{ const s=Lunar.fromYmd(+L.y, L.leap?-L.m:+L.m, +L.d).getSolar(); return {y:s.getYear(), m:s.getMonth(), d:s.getDay()}; }catch(e){ return null; } }
-// 輸入中的日期 → 西曆 {y,m,d}
-function toSolar(b){ if(!b||!b.y||!b.m||!b.d) return null; return b.cal==="solar" ? {y:+b.y, m:+b.m, d:+b.d} : lunarToSolar(toLunar(b)); }
-// 日期一律上下兩行：農曆、西曆
-const dateLines = (L, S) => [L?t("農曆 ","Lunar: ")+lunarText(L):"", S?t("西曆 ","Western: ")+solarText(S):""].filter(Boolean);
+// 輸入中的日期 → 國曆 {y,m,d}
+function toSolar(b){ if(!b||!b.y||!b.m||!b.d) return null; return b.cal==="solar" ? {y:+b.y, m:+b.m, d:+b.d, tm:b.tm||""} : lunarToSolar(toLunar(b)); }
+// 日期一律上下兩行：農曆、國曆
+// birth：出生日期沒有時辰就寫「吉時」
+const dateLines = (L, S, birth) => [L?t("農曆 ","Lunar: ")+lunarText(L,birth):"", S?t("國曆 ","Western: ")+solarText(S):""].filter(Boolean);
 
 /* ================= 步驟 ================= */
 function steps(){
@@ -714,8 +720,12 @@ function dateBlock(path, b, label, opts={}){
       <select class="wide" data-path="${path}.y" aria-label="${label} ${t("年","year")}"><option value="">${t("年","Year")}</option>${opt(yrs,b.y)}</select>
       <select data-path="${path}.m" aria-label="${label} ${t("月","month")}"><option value="">${t("月","Month")}</option>${opt(months,b.m)}</select>
       <select data-path="${path}.d" aria-label="${label} ${t("日","day")}"><option value="">${t("日","Day")}</option>${opt(days,b.d)}</select>
-      <select class="wide" data-path="${path}.h" aria-label="${label} ${t("時辰","birth hour")}"><option value="">${t("時辰（不知道可空白）","Birth hour (optional)")}</option>${opt(hours,b.h)}</select>
+      ${opts.time&&b.cal==="solar"
+        ? `<label class="mini">${t("出生時間","Time of birth")}<input type="time" data-path="${path}.tm" value="${esc(b.tm||"")}"></label>
+           <label class="mini">${t("或 時辰","or Chinese hour")}<select data-path="${path}.h"><option value="">${t("不知道","Not sure")}</option>${opt(hours,b.h)}</select></label>`
+        : `<select class="wide" data-path="${path}.h" aria-label="${label} ${t("時辰","birth hour")}"><option value="">${t("時辰（不知道可空白）","Birth hour (optional)")}</option>${opt(hours,b.h)}</select>`}
     </div>
+    ${opts.time&&b.cal==="solar"?`<span class="hint">${t("填時間會自動帶出時辰；都不知道可空白。","Enter the time and the Chinese hour fills in. Leave blank if unsure.")}</span>`:""}
     ${b.cal==="lunar"?`<label class="check"><input type="checkbox" data-path="${path}.leap"${b.leap?" checked":""}>${t("是閏月","Leap month")}</label>`:""}
   </div>`;
 }
@@ -755,7 +765,7 @@ const VIEWS = {
           <label><input type="radio" name="g-${p.id}" value="男" data-path="lamps.${p.id}.gender"${p.gender==="男"?" checked":""}>${t("男（信士）","Male")}</label>
           <label><input type="radio" name="g-${p.id}" value="女" data-path="lamps.${p.id}.gender"${p.gender==="女"?" checked":""}>${t("女（信女）","Female")}</label>
         </div></div>
-      ${dateBlock(`lamps.${p.id}.birth`, p.birth, t("出生日期","Date of birth"))}
+      ${dateBlock(`lamps.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{time:true})}
       <div class="derived" id="dv-${p.id}"></div>
       ${LF?`<div class="field" data-err="lamps.${p.id}.types" style="margin:18px 0 0"><span class="legend">${t("要點的燈（可複選）","Lamps (check one or more)")}</span>
         <div class="lamppick">${CONFIG.lampForm.types.map(tp=>`<label class="pickcard"><input type="checkbox" data-path="lamps.${p.id}.types.${tp.k}"${p.types&&p.types[tp.k]?" checked":""}><span><b>${EN()?esc(tp.en):(tp.short||tp.name)}</b>${EN()?`<small>${tp.short||tp.name}・${esc(tp.enDesc||"")}</small>`:""}${tp.price?`<small>$${tp.price}</small>`:""}${SEATS_LEFT[tp.name]===0?`<small class="left">${t("已額滿，可登記候補，由堂裡另外安排","Full — you can join the waiting list; the temple will arrange a spot")}</small>`:""}</span></label>`).join("")}</div></div>`:""}
@@ -770,7 +780,7 @@ const VIEWS = {
       ${dead
         ? text(`souls.${p.id}.name`,t("往生者姓名","Name of the deceased"),p.name) + text(`souls.${p.id}.title`,t("稱謂","Relationship to you"),p.title,{hint:t("例：先父、先母、祖父、祖母","e.g. father, mother, grandfather")})
         : text(`souls.${p.id}.name`,t("牌位寫法","How to write the tablet"),p.name,{optional:true,hint: p.type==="歷代祖先"?t("例：陳氏歷代祖先","e.g. Chen family ancestors"):p.type==="地基主"?t("可填地址，例：本宅地基主","You may enter the home address"):t("空白則由堂裡統一書寫","Leave blank and the temple will write it")})}
-      ${dead ? dateBlock(`souls.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{optional:true}) + dateBlock(`souls.${p.id}.death`, p.death, t("往生日期","Date of passing"),{optional:true})
+      ${dead ? dateBlock(`souls.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{optional:true,time:true}) + dateBlock(`souls.${p.id}.death`, p.death, t("往生日期","Date of passing"),{optional:true})
              + text(`souls.${p.id}.age`,t("享年歲數","Age at passing"),p.age,{type:"number",optional:true,attrs:'inputmode="numeric" min="0" max="130"',hint:t("填好出生和往生年份會自動算出，可自行修改","Filled in automatically from the two dates; you can change it")}) : ""}
       ${text(`souls.${p.id}.sponsor`,t("陽世報恩人","Registered by (living family member)"),p.sponsor,{hint:t("為這個牌位報名的家人姓名","Name of the family member registering this tablet")})}
       ${!p.sponsor&&S.contact.name?`<p style="margin:-10px 0 4px"><button class="fillme" type="button" data-fillsp="${p.id}">${t("填入聯絡人：","Same as contact: ")}${esc(S.contact.name)}</button></p>`:""}
@@ -807,7 +817,7 @@ function totals(){
 function summaryHTML(editable){
   const T=totals(); const st=steps(); const go=k=>editable?`<button class="linkbtn" type="button" data-goto="${st.findIndex(x=>x.k===k)}">${t("修改","Edit")}</button>`:"";
   const usd = n => "$"+n.toLocaleString();
-  const birthLine = p => dateLines(toLunar(p.birth), toSolar(p.birth)).map(x=>`<span class="sub">${x}</span>`).join("");
+  const birthLine = p => dateLines(toLunar(p.birth), toSolar(p.birth), true).map(x=>`<span class="sub">${x}</span>`).join("");
   const personLine = p => { const L=toLunar(p.birth); return EN()
       ? `${esc(p.name)} (${genderText(p.gender)}) · ${L?zText(zodiacOf(L.y)):""} · age ${ageFor(L)}`
       : `${esc(p.name)}（${p.gender}）・生肖${L?zodiacOf(L.y):""}・${ageFor(L)} 歲`; };
@@ -838,12 +848,12 @@ function summaryHTML(editable){
 }
 
 /* ---------- 自動顯示生肖、年齡、享年 ---------- */
-// 填國曆就顯示換算的農曆，填農曆就顯示換算的西曆
+// 填國曆就顯示換算的農曆，填農曆就顯示換算的國曆
 function otherCal(b, pre){ const L=toLunar(b); if(!L) return "";
-  const x = b.cal==="solar" ? t("農曆 ","Lunar: ")+lunarText(L) : (()=>{ const S=toSolar(b); return S?t("西曆 ","Western: ")+solarText(S):""; })();
+  const x = b.cal==="solar" ? t("農曆 ","Lunar: ")+lunarText(L) : (()=>{ const S=toSolar(b); return S?t("國曆 ","Western: ")+solarText(S):""; })();
   return x ? `<span>${pre?pre+" ":""}${x}</span>` : ""; }
 // 往生者：出生、往生各兩行
-const soulDateLines = (b, bs, d, ds) => [...(b?dateLines(b,bs).map(x=>t("出生 ","Born · ")+x):[]), ...(d?dateLines(d,ds).map(x=>t("往生 ","Passed · ")+x):[])];
+const soulDateLines = (b, bs, d, ds) => [...(b?dateLines(b,bs,true).map(x=>t("出生 ","Born · ")+x):[]), ...(d?dateLines(d,ds).map(x=>t("往生 ","Passed · ")+x):[])];
 function find(coll,id){ return S[coll].find(x=>x.id===id); }
 function updDerived(kind,id){
   const el=$("dv-"+id); if(!el) return;
@@ -873,7 +883,11 @@ document.addEventListener("input", e=>{
   if(/\.age$/.test(p)){ const id=p.split(".")[1]; find("souls",id)._autoAge=false; }
   e.target.classList.remove("invalid");
   const box=e.target.closest("[data-err]"); if(box){ const m=box.querySelector(".errmsg"); if(m) m.remove(); }
-  if(/\.cal$/.test(p)){ const b=p.replace(/\.cal$/,""); setPath(b+".y",""); setPath(b+".m",""); setPath(b+".d",""); setPath(b+".leap",false); save(); render(); return; }
+  if(/\.cal$/.test(p)){ const b=p.replace(/\.cal$/,""); setPath(b+".y",""); setPath(b+".m",""); setPath(b+".d",""); setPath(b+".leap",false); setPath(b+".tm",""); save(); render(); return; }
+  // 填了出生時間就自動帶出時辰；改選別的時辰就把時間清掉
+  if(/\.tm$/.test(p)){ const b=p.replace(/\.tm$/,""), z=hourOfTime(v); if(z){ setPath(b+".h",z); const sel=document.querySelector(`select[data-path="${b}.h"]`); if(sel) sel.value=z; } }
+  if(/\.h$/.test(p)){ const b=p.replace(/\.h$/,""), tmEl=document.querySelector(`input[data-path="${b}.tm"]`);
+    if(tmEl&&tmEl.value&&hourOfTime(tmEl.value)!==v){ setPath(b+".tm",""); tmEl.value=""; } }
   if(e.target.dataset.rerender){ save(); render(); return; }
   const m=p.match(/^(lamps|souls)\.([^.]+)\./); if(m) updDerived(m[1]==="lamps"?"lamp":"soul", m[2]);
   save();
@@ -923,7 +937,7 @@ function showErrors(errs){
 /* ---------- 送出 ---------- */
 // 報名編號、金額、燈號都由後端決定
 function payload(){
-  const dateOut=b=>{ const L=toLunar(b); return L?{lunar:{year:L.y,month:L.m,leap:L.leap,day:L.d,hour:L.h||""}, solar: (S=>S?{year:S.y,month:S.m,day:S.d}:null)(toSolar(b)), entered:b.cal}:null; };
+  const dateOut=b=>{ const L=toLunar(b); return L?{lunar:{year:L.y,month:L.m,leap:L.leap,day:L.d,hour:L.h||""}, solar: (S=>S?{year:S.y,month:S.m,day:S.d,time:S.tm||""}:null)(toSolar(b)), entered:b.cal}:null; };
   return {
     form:S.form, eventId:S.eventId, formTitle:formTitleZh(), lang:LANG,
     contact:{name:S.contact.name.trim(), phone:S.contact.phone.trim(), address:S.contact.address.trim()}, note:S.note,
@@ -976,9 +990,9 @@ const SEAT_LABEL = {G:"G", W:"W", T:"T", C:"C"};
 const seatLabel = s => s ? (SEAT_LABEL[s[0]]||s[0]) + s.slice(1) : "";
 const seatHTML = s => s ? `<span class="seat">${esc(seatLabel(s))}</span>` : `<span class="wait">${t("候補","Waitlist")}</span>`;
 const recLunar = b => b&&b.lunar ? {y:b.lunar.year, m:b.lunar.month, leap:!!b.lunar.leap, d:b.lunar.day, h:b.lunar.hour||""} : null;
-const recSolar = b => b&&b.solar ? {y:b.solar.year, m:b.solar.month, d:b.solar.day} : lunarToSolar(recLunar(b));
-// 報名資料的日期 → 上下兩行（農曆、西曆）
-const recDateLines = b => dateLines(recLunar(b), recSolar(b));
+const recSolar = b => b&&b.solar ? {y:b.solar.year, m:b.solar.month, d:b.solar.day, tm:b.solar.time||""} : lunarToSolar(recLunar(b));
+// 報名資料的日期 → 上下兩行（農曆、國曆）
+const recDateLines = (b, birth) => dateLines(recLunar(b), recSolar(b), birth);
 const recYear = r => Number(r.lampYear || lampYear());
 // 農曆正月初一（國曆月/日）
 const CNY = {2025:"1/29",2026:"2/17",2027:"2/6",2028:"1/26",2029:"2/13",2030:"2/3",2031:"1/23",2032:"2/11",2033:"1/31",2034:"2/19",2035:"2/8",2036:"1/28",2037:"2/15",2038:"2/4",2039:"1/24",2040:"2/12",
@@ -1010,7 +1024,7 @@ function formHTML(r){
   const isLamp = r.form==="lamp";
   const persons = (r.lamps||[]).map(p=>`<div class="f-person">
       <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), zText(p.zodiac), p.age_xu!=null?t(`${p.age_xu} 歲`,`age ${p.age_xu}`):""].filter(Boolean).join("・")}</span></div>
-      ${recDateLines(p.birth).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
+      ${recDateLines(p.birth,true).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
       ${isLamp?`<div class="f-pl">${sortLamps(p.lampTypes).map(tn=>`<span>${esc(lampShort(tn))} ${seatHTML(p.seats&&p.seats[tn])}</span>`).join("")}</div>`:""}
     </div>`).join("");
   const souls = (r.chaodu||[]).map(c=>`<div class="f-person"><div class="f-pn"><b>${c.type==="往生者"?`${esc(c.title)} ${esc(c.name)}`:esc(c.name||soulText(c.type))}</b>　<span class="f-sub">${esc(soulText(c.type))}</span></div>
@@ -1270,7 +1284,7 @@ function recordToState(r){ normRec(r);
   const st=freshState(r.form==="lamp"?"lamp":"fahui", r.eventId);
   st.contact={name:r.contact.name||"", phone:r.contact.phone||"", address:r.contact.address||""}; st.note=r.note||""; if(r.addTo) st.addTo=r.addTo;
   const dIn = b => { if(!b||!b.lunar) return blankDate();
-    if(b.entered==="solar"&&b.solar) return {cal:"solar", y:String(b.solar.year), m:String(b.solar.month), leap:false, d:String(b.solar.day), h:b.lunar.hour||""};
+    if(b.entered==="solar"&&b.solar) return {cal:"solar", y:String(b.solar.year), m:String(b.solar.month), leap:false, d:String(b.solar.day), h:b.lunar.hour||"", tm:b.solar.time||""};
     return {cal:"lunar", y:String(b.lunar.year), m:String(b.lunar.month), leap:!!b.lunar.leap, d:String(b.lunar.day), h:b.lunar.hour||""}; };
   if((r.lamps||[]).length){ st.lamps=r.lamps.map(p=>({id:p.pid||uid(), name:p.name||"", gender:p.gender||"", birth:dIn(p.birth),
       types:Object.fromEntries(CONFIG.lampForm.types.filter(x=>(p.lampTypes||[]).includes(x.name)).map(x=>[x.k,true]))})); st.want.lamp=true; }
