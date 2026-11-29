@@ -659,10 +659,10 @@ function lunarValid(b){
   if(b.cal!=="lunar"||!hasLunar) return true;
   try{ const L=Lunar.fromYmd(+b.y, b.leap?-b.m:+b.m, +b.d); return L.getDay()===+b.d; }catch(e){ return false; }
 }
-function solarText(b){ const tm=b.tm?" "+timeText(b.tm):""; return EN() ? `${MONTH_EN[b.m-1]} ${b.d}, ${b.y}${tm}` : `${b.y}年${b.m}月${b.d}日${tm}`; }
+function solarText(b){ const tm=b.tm?" "+timeText(b.tm):""; return EN() ? `${MONTH_EN[b.m-1]} ${b.d}, ${b.y}${tm}` : `${b.y}年${String(b.m).padStart(2,"0")}月${String(b.d).padStart(2,"0")}日${tm}`; }
 // 幾點幾分 → 時辰（23 點起算子時）
 const hourOfTime = tm => { const h=parseInt(String(tm||"").split(":")[0],10); return isNaN(h) ? "" : HOURS[Math.floor((h+1)/2)%12][0]; };
-const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${h}:${String(m).padStart(2,"0")}`; };
+const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`; };
 // 農曆換國曆 {y,m,d}
 function lunarToSolar(L){ if(!L||!hasLunar) return null;
   try{ const s=Lunar.fromYmd(+L.y, L.leap?-L.m:+L.m, +L.d).getSolar(); return {y:s.getYear(), m:s.getMonth(), d:s.getDay()}; }catch(e){ return null; } }

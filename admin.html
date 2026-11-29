@@ -518,8 +518,8 @@ const roc = y => y>1911 ? "民國"+(y-1911)+"年" : "民國前"+(1912-y)+"年";
 const solarOf = b => { if(!b) return null; if(b.solar) return {y:b.solar.year, m:b.solar.month, d:b.solar.day, tm:b.solar.time||""};
   const L=b.lunar; if(!L||typeof Lunar==="undefined") return null;
   try{ const x=Lunar.fromYmd(+L.year, L.leap?-L.month:+L.month, +L.day).getSolar(); return {y:x.getYear(), m:x.getMonth(), d:x.getDay()}; }catch(e){ return null; } };
-const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${h}:${String(m).padStart(2,"0")}`; };
-const solarText = S => !S ? "" : (EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : `${S.y}年${S.m}月${S.d}日`) + (S.tm?" "+timeText(S.tm):"");
+const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number); return EN() ? `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}` : `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}`; };
+const solarText = S => !S ? "" : (EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : `${S.y}年${String(S.m).padStart(2,"0")}月${String(S.d).padStart(2,"0")}日`) + (S.tm?" "+timeText(S.tm):"");
 // 日期一律上下兩行：農曆、國曆（birth：出生日期沒有時辰寫「吉時」）
 const dateLines = (b, birth) => !b||!b.lunar ? [] : [t("農曆 ","Lunar ")+lunarText(b,birth), ...(solarOf(b)?[t("國曆 ","Western ")+solarText(solarOf(b))]:[])];
 const dateCell = (b, birth) => dateLines(b,birth).map(esc).join("<br>");
