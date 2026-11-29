@@ -87,8 +87,9 @@ window.DemoBackend = (function () {
     computeDigest: (alg, str) => sha256Bytes(str),
     getUuid: () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)),
     formatDate: (d, tz, fmt) => {
-      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "2-digit", month: "2-digit", day: "2-digit" }).formatToParts(d);
-      const g = t => p.find(x => x.type === t).value; return g("year") + g("month") + g("day");
+      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+      const g = t => p.find(x => x.type === t).value, y = g("year");
+      return String(fmt).replace("yyyy", y).replace("yy", y.slice(2)).replace("MM", g("month")).replace("dd", g("day"));
     },
   };
 

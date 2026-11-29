@@ -112,6 +112,7 @@ html.big .tsgrid{grid-template-columns:1fr}
 .lamppick .pickcard{padding:12px 14px}
 .lamppick .pickcard b{font-size:1rem}
 .events{display:grid;gap:12px}
+.when.win,.event .when.win{color:var(--red);font-weight:700;margin-top:0}
 .event{border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .event b{font-family:var(--serif);font-size:1.12rem;line-height:1.4}
 .event .when{color:var(--muted);font-size:.92rem;margin-top:-6px}
@@ -397,6 +398,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
         <div class="lampprice" id="lampPrice"></div>
         <ul class="chips row" id="lampChips"></ul>
         <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，國曆或農曆都可以。</p>
+        <div class="when win" id="lampWin" hidden></div>
         <button class="btn primary block" data-start="lamp" id="lampBtn" type="button">點燈報名</button>
         <p class="note" data-resume="lamp" hidden><span data-en="Your unfinished form has been saved. Press the button above to continue. ">您上次填到一半的資料還在，按上面的按鈕會接著填。</span><button class="linkbtn" data-clear="lamp" type="button" data-en="Start over">清除重填</button></p>
       </article>
@@ -649,7 +651,12 @@ async function loadSettings(){
   try{ const st=await apiGet({action:"settings"}); if(st && st.events){ SETTINGS=st; SEATS_LEFT=st.seatsLeft||{}; } }catch(e){}
 }
 const evKind = e => e && e.kind==="huanku" ? "huanku" : "fahui";
-const isOpen = key => { if(key==="lamp") return SETTINGS.lamp.status==="open"; const [f,id]=keyToForm(key), e=EVENTS().find(x=>x.id===id); return !!e && e.status==="open" && evKind(e)===f; };
+// 開放期間（openFrom～openTo）：還沒到＝soon（顯示「幾月幾日起開放」）、已經過了＝ended
+const ymdNow = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const effState = it => !it || it.status!=="open" ? (it&&it.status)||"hidden" : it.openFrom && ymdNow()<it.openFrom ? "soon" : it.openTo && ymdNow()>it.openTo ? "ended" : "open";
+const mdW = v => { const d=evDay(v); return d ? t(`${d.getMonth()+1}/${d.getDate()}（週${"日一二三四五六"[d.getDay()]}）`, d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) : ""; };
+const winText = it => effState(it)==="soon" ? t(`${mdW(it.openFrom)}起開放報名`,`Opens ${mdW(it.openFrom)}`) : effState(it)==="open" && it.openTo ? t(`報名到 ${mdW(it.openTo)}`,`Register by ${mdW(it.openTo)}`) : "";
+const isOpen = key => { if(key==="lamp") return effState(SETTINGS.lamp)==="open"; const [f,id]=keyToForm(key), e=EVENTS().find(x=>x.id===id); return !!e && effState(e)==="open" && evKind(e)===f; };
 const curEvent = () => EVENTS().find(e=>e.id===S.eventId) || {name:"法會", date:""};
 const isLampForm = () => S.form==="lamp";
 const isKu = () => S.form==="huanku";
@@ -1412,35 +1419,38 @@ function evWhen(e){
   return txt + (e.date ? t(`・${e.date}`,` · ${e.date}`) : "");
 }
 function renderEvents(){
-  const kus=EVENTS().filter(e=>e.status!=="hidden"&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
+  const shownState = e => !["hidden","ended"].includes(effState(e));
+  const kus=EVENTS().filter(e=>shownState(e)&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   $("kuCard").hidden = !kus.length;
-  $("kuList").innerHTML = kus.map(e=>{ const open=e.status==="open", P=kuPrice(e); return `<div class="event">
-      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}
+  $("kuList").innerHTML = kus.map(e=>{ const open=effState(e)==="open", P=kuPrice(e); return `<div class="event">
+      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       <ul class="items"><li><span>${t("錄庫","Treasury money")}</span><span>${t(`每捆 $${P.bundle}`,`$${P.bundle} per bundle`)}</span></li><li><span>${t("蓮花燈","Lotus Lamp")}</span><span>${t(`每位 $${P.lotus}`,`$${P.lotus} per person`)}</span></li></ul>
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${t("登記補財庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${t("目前未開放登記","Not open")}</button>`}
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放登記","Not open")}</button>`}
     </div>`; }).join("");
-  const shown=EVENTS().filter(e=>e.status!=="hidden"&&evKind(e)==="fahui").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
+  const shown=EVENTS().filter(e=>shownState(e)&&evKind(e)==="fahui").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   // 首頁卡片：照「最近要到的場次」排（點燈用點燈年度的正月初九；過了就當作一直開放）
-  const lampD=cardDay(lampYear()), lampRank = !lampD ? [1,0] : lampD>=today0() ? [0,lampD.getTime()] : [1,0];
+  // 點燈：天公生（正月初九）以前固定排最上面；之後跟其他沒有日期的一起排
+  const lampD=cardDay(lampYear()), lampRank = lampD && lampD>=today0() && !["hidden","ended"].includes(effState(SETTINGS.lamp)) ? [-1,0] : [1,0];
   const best = list => list.map(evRank).sort(cmpRank)[0] || [9,0];
   const box=$("lampCard").parentNode;
   [["lampCard",lampRank],["kuCard",best(kus)],["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>box.appendChild($(id)));
   // 所有法會都設為「不顯示」時，整張法會卡片收起來，首頁只剩點燈
   $("fahuiCard").hidden = !shown.length;
   $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
-  $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=e.status==="open"; return `<div class="event">
-      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}
+  $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open"; return `<div class="event">
+      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${t("報名這場法會","Register for this ceremony")}</button>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${t("目前未開放報名","Registration not open")}</button>`}
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
     </div>`}).join("") : `<p class="desc">${t("目前沒有法會開放報名。請洽堂裡：","No ceremonies are open for registration. Please call the temple: ")}<span>${CONFIG.phone}</span></p>`;
 }
 function renderLampBtn(){
-  const open=SETTINGS.lamp.status==="open", b=$("lampBtn");
+  const st=effState(SETTINGS.lamp), open=st==="open", b=$("lampBtn");
   b.disabled=!open; b.classList.toggle("closed",!open); b.classList.toggle("primary",open);
-  b.setAttribute("aria-disabled", String(!open)); b.textContent = open ? t("點燈報名","Register for lamps") : t("目前未開放報名","Registration not open");
+  b.setAttribute("aria-disabled", String(!open)); b.textContent = open ? t("點燈報名","Register for lamps") : st==="soon" ? winText(SETTINGS.lamp) : st==="ended" ? t("報名已截止","Registration closed") : t("目前未開放報名","Registration not open");
+  $("lampWin").textContent = open ? winText(SETTINGS.lamp) : ""; $("lampWin").hidden = !$("lampWin").textContent;
   if(!open) document.querySelector('[data-resume="lamp"]').hidden=true;
 }
 document.addEventListener("click", e=>{
@@ -1587,7 +1597,7 @@ function renderHelper(){
     rec = `<div class="rec"><div class="hint" style="margin-bottom:4px">${t(`農曆 ${LY} 年生，屬${z}`,`Lunar year ${LY}: ${ZODIAC_EN[z]}`)}${born}</div><b>${t(`屬${z}的您，建議點：`,`For you (${ZODIAC_EN[z]}), we suggest:`)}</b><ul>${items.map(([n,why])=>`<li><b>${esc(n)}</b>${t("：",": ")}${why}</li>`).join("")}</ul>
       ${tsNeed(Y,z)?"":`<div class="hint">${t(`屬${z}今年不在建議點太歲燈的生肖裡，不一定要點。`,`Your sign is not on this year's Taisui list, so the Taisui lamp is optional.`)}</div>`}
       <div class="hint">${t("以上僅供參考，可以依自己的心意多點或少點。每位家人可以分別看。","This is only a suggestion — choose whatever feels right. You can check for each family member.")}</div></div>
-      ${SETTINGS.lamp.status==="open"?`<button class="btn primary block" id="hpStart" type="button">${t("開始點燈報名","Start lamp registration")}</button><div class="hint" style="text-align:center;margin-top:-4px">${t("會幫您把這個生日和建議的燈帶進報名表","This birthday and the suggested lamps will be filled in for you")}</div>`:""}`;
+      ${effState(SETTINGS.lamp)==="open"?`<button class="btn primary block" id="hpStart" type="button">${t("開始點燈報名","Start lamp registration")}</button><div class="hint" style="text-align:center;margin-top:-4px">${t("會幫您把這個生日和建議的燈帶進報名表","This birthday and the suggested lamps will be filled in for you")}</div>`:""}`;
   }
   $("helper").innerHTML = `    <div><b>${t("1. 生日","1. Date of birth")}</b></div>
     <div class="seg" role="radiogroup" aria-label="${t("國曆或農曆","Calendar")}">

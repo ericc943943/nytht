@@ -219,6 +219,7 @@ details.log{font-size:.85rem;color:var(--muted)}
 details.log summary{cursor:pointer}
 details.log li{margin:2px 0}
 .rt td.addr{min-width:11em}
+.evdates.win{background:var(--gold-soft);border-radius:10px;padding:8px 10px;margin-top:6px}
 .evdates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px}
 .evdates label{display:flex;flex-direction:column;gap:4px}
 .evdates input{min-height:2.8rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
@@ -383,6 +384,7 @@ details.log li{margin:2px 0}
         <div class="seg" id="lampSeg" role="group" aria-label="點燈報名狀態">
           <button type="button" data-ls="open" data-en="Open">開放報名</button><button type="button" data-ls="paused" data-en="Paused">暫停</button>
         </div>
+        <div id="lampWin"></div>
         <label for="lampYear" style="margin-top:8px" data-en="Lamp year">點燈年度</label>
         <input id="lampYear" type="number" inputmode="numeric" min="2020" max="2100">
         <p class="hint" id="lampYearHint" data-en="Ages are counted for this year. When the year changes, lamp numbers start over; earlier records are kept.">歲數照這一年算。換年度後燈號從頭排，舊資料會保留。</p>
@@ -723,7 +725,7 @@ function formName(r){ return r.form==="lamp" ? yearTitle(recYear(r)) : evName(SE
 // 報名頁的網址（預覽檔是「預覽_報名頁.html」）
 const idxBase = () => /\.html$/.test(location.pathname) ? (decodeURIComponent(location.pathname).includes("預覽") ? "預覽_報名頁.html" : "index.html") : "./";
 // 開放中的補財庫場次
-const KU_OPEN = () => SETTINGS.events.filter(e=>e.kind==="huanku" && e.status==="open");
+const KU_OPEN = () => SETTINGS.events.filter(e=>e.kind==="huanku" && e.status==="open" && !(e.openFrom && ymd(new Date())<e.openFrom) && !(e.openTo && ymd(new Date())>e.openTo));
 // 用這筆報名的人（點燈、法會的蓮花燈、補財庫）在報名頁開一份補財庫登記：資料放在這台裝置上，報名頁讀完就刪
 function kuPrefill(r){
   if(!r) return; const evs=KU_OPEN(); if(!evs.length) return;
@@ -1142,11 +1144,20 @@ $("tsPick").addEventListener("click", e=>{ const b=e.target.closest("[data-tz]")
   DRAFT.lamp.taisui=DRAFT.lamp.taisui||{}; DRAFT.lamp.taisui[Y]=[...ZODIACS].filter(x=>x===z ? !cur.includes(z) : cur.includes(x));
   renderTsPick(); });
 $("tsReset").addEventListener("click", ()=>{ const Y=Number(DRAFT.lamp.year)||curYear(); if(DRAFT.lamp.taisui) delete DRAFT.lamp.taisui[Y]; renderTsPick(); });
+// 開放報名一定要設開放起迄日：報名頁在這段期間才能報名（之前顯示「幾月幾日起開放」，過了就自動收起來）
+const todayYmd = () => ymd(new Date());
+function winHTML(k, it){ return `<div class="evdates win"><label><b>${t("開放日","Open from")}</b><input type="date" data-win="${k}" data-wf="openFrom" value="${esc(it.openFrom||"")}"></label><span>～</span><label><b>${t("截止日","Until")}</b><input type="date" data-win="${k}" data-wf="openTo" value="${esc(it.openTo||"")}"></label></div>`; }
+// 按「開放報名」時先帶建議日期：從今天起；點燈到點燈年度的天公生（正月初九），場次到活動那天
+function winDefault(it, kind){
+  if(!it.openFrom) it.openFrom = todayYmd();
+  if(!it.openTo){ const d = kind==="lamp" ? cardDay(Number(it.year)||curYear()) : null; it.openTo = d ? ymd(d) : (it.end||it.start||""); }
+}
 function renderItems(){
   $("lampName").textContent=t(CONFIG.lampTitle, "Lamp Lighting & Tai Sui Blessing ("+CONFIG.lampTitle+")");
   $("lampYear").value = DRAFT.lamp.year || "";
   renderTsPick();
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
+  $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? winHTML("lamp", DRAFT.lamp) : "";
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
       <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("補財庫","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${used&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}">
@@ -1154,15 +1165,17 @@ function renderItems(){
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
       ${ku?`<div class="evprice"><label>${t("錄庫每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`:""}
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
+      ${e.status==="open"?winHTML(i, e):""}
     </div>`; }).join("");
 }
 $("lampYear").addEventListener("input", e=>{ DRAFT.lamp.year = Number(e.target.value)||""; if(DRAFT.lamp.year>=2020) renderTsPick(); });
-$("lampSeg").addEventListener("click", e=>{ const b=e.target.closest("[data-ls]"); if(!b) return; DRAFT.lamp.status=b.dataset.ls; renderItems(); });
+$("lampSeg").addEventListener("click", e=>{ const b=e.target.closest("[data-ls]"); if(!b) return; DRAFT.lamp.status=b.dataset.ls; if(b.dataset.ls==="open") winDefault(DRAFT.lamp,"lamp"); renderItems(); if(b.dataset.ls==="open") document.querySelector('#lampWin input')?.focus(); });
+$("lampWin").addEventListener("input", e=>{ const x=e.target; if(x.dataset.wf) DRAFT.lamp[x.dataset.wf]=x.value; });
 $("evRows").addEventListener("click", e=>{ const k=e.target.closest("[data-kind]"); if(k){ const ev=DRAFT.events[+k.dataset.ev];
     if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price=ev.price||{bundle:8,lotus:80}; } else { delete ev.kind; delete ev.price; } renderItems(); return; }
-  const b=e.target.closest("[data-st]"); if(!b) return; DRAFT.events[+b.dataset.ev].status=b.dataset.st; renderItems(); });
+  const b=e.target.closest("[data-st]"); if(!b) return; const ev=DRAFT.events[+b.dataset.ev]; ev.status=b.dataset.st; if(b.dataset.st==="open") winDefault(ev,"ev"); renderItems(); });
 $("evRows").addEventListener("input", e=>{ const t=e.target; if(t.dataset.ev==null) return; const ev=DRAFT.events[+t.dataset.ev];
-  if(t.dataset.pf){ ev.price=ev.price||{}; ev.price[t.dataset.pf]=t.value; return; } ev[t.dataset.f]=t.value; });
+  if(t.dataset.pf){ ev.price=ev.price||{}; ev.price[t.dataset.pf]=t.value; return; } if(t.dataset.wf){ ev[t.dataset.wf]=t.value; return; } ev[t.dataset.f]=t.value; });
 $("evAdd").addEventListener("click", ()=>{ DRAFT.events.push({id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused"}); renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
 $("itemsSave").addEventListener("click", async ()=>{
   const m=$("itemsMsg");
@@ -1170,6 +1183,8 @@ $("itemsSave").addEventListener("click", async ()=>{
   if(DRAFT.events.some(e=>e.kind==="huanku" && ["bundle","lotus"].some(k=>!(Number(e.price?.[k])>=0) || String(e.price?.[k]??"").trim()===""))){ m.textContent=t("補財庫的價格請填數字。","Please enter numbers for the prices."); m.className="pwmsg bad"; return; }
   DRAFT.events.forEach(e=>{ if(e.kind==="huanku") e.price={bundle:Number(e.price.bundle), lotus:Number(e.price.lotus)}; });
   const y=Number(DRAFT.lamp.year); if(!(y>=2020&&y<=2100)){ m.textContent=t("請填正確的點燈年度，例如 2027。","Please enter a valid lamp year, e.g. 2027."); m.className="pwmsg bad"; return; }
+  const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
+  if(badWin(DRAFT.lamp) || DRAFT.events.some(badWin)){ m.textContent=t("開放報名的項目，請設定開放和截止日期（截止要在開放之後）。","For anything open, please set the open and closing dates (closing after opening)."); m.className="pwmsg bad"; return; }
   if(DRAFT.events.some(e=>e.end && (!e.start || e.end<e.start))){ m.textContent=t("結束日期要在開始日期之後。","The end date must be after the start date."); m.className="pwmsg bad"; return; }
   DRAFT.events.forEach(e=>{ e.name=e.name.trim(); e.date=(e.date||"").trim(); if(!e.start) delete e.start; if(!e.end||e.end===e.start) delete e.end; });
   try{ await API.saveSettings(JSON.parse(JSON.stringify(DRAFT))); m.textContent=t("已儲存。報名頁重新整理後就會套用。","Saved. The signup page will use it after it is reloaded."); m.className="pwmsg ok"; buildFormFilter(); }

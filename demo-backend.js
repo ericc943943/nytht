@@ -78,8 +78,9 @@ window.DemoBackend = (function () {
     computeDigest: (alg, str) => sha256Bytes(str),
     getUuid: () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)),
     formatDate: (d, tz, fmt) => {
-      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "2-digit", month: "2-digit", day: "2-digit" }).formatToParts(d);
-      const g = t => p.find(x => x.type === t).value; return g("year") + g("month") + g("day");
+      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+      const g = t => p.find(x => x.type === t).value, y = g("year");
+      return String(fmt).replace("yyyy", y).replace("yy", y.slice(2)).replace("MM", g("month")).replace("dd", g("day"));
     },
   };
 
@@ -263,8 +264,8 @@ function doPost(e) {
 function submit_(d) {
   if (!d || !d.contact || !d.form) return { ok: false, error: "bad-data" };
   const st = getSettings_();
-  if (d.form === "lamp" && st.lamp.status !== "open") return { ok: false, error: "closed" };
-  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || ev.status !== "open" || evKind_(ev) !== (d.form === "huanku" ? "huanku" : "fahui")) return { ok: false, error: "closed" };
+  if (d.form === "lamp" && !inWindow_(st.lamp)) return { ok: false, error: "closed" };
+  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || !inWindow_(ev) || evKind_(ev) !== (d.form === "huanku" ? "huanku" : "fahui")) return { ok: false, error: "closed" };
     if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else d.form = "fahui"; }
 
   const sh = sheet_(SHEET.reg);
@@ -338,6 +339,16 @@ function calcTotals_(d) {
   const meal = (d.meals || []).reduce((a, m) => a + Math.max(0, Number(m.amount) || 0), 0);
   return { lamp: lamp, chaodu: chaodu, meal: meal, all: lamp + chaodu + meal };
 }
+
+/* ================= 開放期間 ================= */
+// 開放報名＋開放起迄日（openFrom～openTo，YYYY-MM-DD，紐約時間）：還沒到、已經過了都不能報名
+function inWindow_(it) {
+  if (!it || it.status !== "open") return false;
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/New_York", "yyyy-MM-dd");
+  return !(it.openFrom && today < it.openFrom) && !(it.openTo && today > it.openTo);
+}
+const ymd_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
+function cleanWindow_(o, e) { const f = ymd_(e.openFrom), t = ymd_(e.openTo); if (f) o.openFrom = f; else delete o.openFrom; if (t && (!f || t >= f)) o.openTo = t; else delete o.openTo; return o; }
 
 /* ================= 補財庫 ================= */
 const evKind_ = ev => ev && ev.kind === "huanku" ? "huanku" : "fahui";
@@ -892,6 +903,7 @@ function saveSettings_(s, me) {
   const y = Number(s.lamp.year);
   if (!(y >= 2020 && y <= 2100)) return { ok: false, error: "year" };
   s.lamp.year = y;
+  cleanWindow_(s.lamp, s.lamp);
   // 每年建議點太歲燈的生肖（後台勾選；沒設定就用預設規則）：只留合法的生肖
   if (s.lamp.taisui && typeof s.lamp.taisui === "object") {
     const Z = "鼠牛虎兔龍蛇馬羊猴雞狗豬", t = {};
@@ -908,6 +920,7 @@ function saveSettings_(s, me) {
     // 開始、結束日期（YYYY-MM-DD）：報名頁照日期排序、自動寫出國曆和農曆日期
     const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
+    cleanWindow_(o, e);
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); }
     return o; });
   delete s.seatsLeft;
@@ -922,6 +935,8 @@ function settingsDiff_(a, b) {
   const ST = { open: "開放報名", paused: "暫停", hidden: "不顯示" }, out = [];
   const al = a.lamp || {}, bl = b.lamp || {};
   if (al.status !== bl.status) out.push("點燈報名：" + (ST[al.status] || al.status || "—") + " → " + (ST[bl.status] || bl.status));
+  const win = x => x.openFrom || x.openTo ? (x.openFrom || "") + "～" + (x.openTo || "") : "（不限）";
+  if (win(al) !== win(bl)) out.push("點燈開放期間：" + win(bl));
   if (Number(al.year) !== Number(bl.year)) out.push("點燈年度：" + (al.year || "—") + " → " + bl.year);
   const at = JSON.stringify((al.taisui || {})[bl.year] || null), bt = JSON.stringify((bl.taisui || {})[bl.year] || null);
   if (at !== bt) out.push(bl.year + " 太歲生肖：" + (((bl.taisui || {})[bl.year]) ? bl.taisui[bl.year].join("") : "恢復預設"));
@@ -932,6 +947,7 @@ function settingsDiff_(a, b) {
     else { if (o.name !== e.name) out.push("法會改名：" + o.name + " → " + e.name);
            if (o.status !== e.status) out.push("「" + e.name + "」：" + (ST[o.status] || o.status) + " → " + (ST[e.status] || e.status));
            if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期說明：" + (e.date || "（空白）"));
+           if (win(o) !== win(e)) out.push("「" + e.name + "」開放期間：" + win(e));
            if ((o.start || "") + (o.end || "") !== (e.start || "") + (e.end || "")) out.push("「" + e.name + "」日期：" + (e.start ? e.start + (e.end ? "～" + e.end : "") : "（空白）"));
            if (evKind_(e) === "huanku" && JSON.stringify(kuPriceOf_(o)) !== JSON.stringify(kuPriceOf_(e))) out.push("「" + e.name + "」價格：每捆 $" + kuPriceOf_(e).bundle + "、蓮花燈 $" + kuPriceOf_(e).lotus); }
     delete ae[e.id]; });
