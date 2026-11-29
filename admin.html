@@ -394,9 +394,9 @@ details.log li{margin:2px 0}
         <button class="btn ghost small" id="tsReset" type="button" data-en="Restore default">恢復預設</button>
       </div>
       <div class="pwcard">
-        <h3 data-en="Ceremonies and treasury returns">法會、補財庫場次</h3>
+        <h3 data-en="Ceremonies and treasury returns">法會、還庫場次</h3>
         <div id="evRows" class="evrows"></div>
-        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury return">＋ 新增場次（法會或補財庫）</button>
+        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury return">＋ 新增場次（法會或還庫）</button>
       </div>
       <button class="btn primary" id="itemsSave" type="button" data-en="Save registration settings">儲存報名項目</button>
       <p class="pwmsg" id="itemsMsg" role="status"></p>
@@ -724,9 +724,9 @@ const tsRelText = r => EN() ? (r.includes("值") ? "Own Tai Sui year" + (r.inclu
 function formName(r){ return r.form==="lamp" ? yearTitle(recYear(r)) : evName(SETTINGS.events.find(e=>e.id===r.eventId)||{name:r.formTitle||t("法會","Ceremony")}); }
 // 報名頁的網址（預覽檔是「預覽_報名頁.html」）
 const idxBase = () => /\.html$/.test(location.pathname) ? (decodeURIComponent(location.pathname).includes("預覽") ? "預覽_報名頁.html" : "index.html") : "./";
-// 開放中的補財庫場次
+// 開放中的還庫場次
 const KU_OPEN = () => SETTINGS.events.filter(e=>e.kind==="huanku" && e.status==="open" && !(e.openFrom && ymd(new Date())<e.openFrom) && !(e.openTo && ymd(new Date())>e.openTo));
-// 用這筆報名的人（點燈、法會的蓮花燈、補財庫）在報名頁開一份補財庫登記：資料放在這台裝置上，報名頁讀完就刪
+// 用這筆報名的人（點燈、法會的蓮花燈、還庫）在報名頁開一份還庫登記：資料放在這台裝置上，報名頁讀完就刪
 function kuPrefill(r){
   if(!r) return; const evs=KU_OPEN(); if(!evs.length) return;
   let ev=evs[0];
@@ -766,7 +766,7 @@ function cardHTML(r, m){
       ${r.form==="lamp"?`<div class="chips">${sortLamps(p.lampTypes).map(t=>seatChip(p,t)).join("")}</div>`:""}</div>`).join("")}</div>` : "";
   const soulSec = (r.chaodu||[]).length ? `<div class="sec${secDim("超渡牌位")}"><h3>${lampDisp("超渡牌位")}</h3>${r.chaodu.map(c=>`
       <div class="person"><span class="nm">${c.type==="往生者"?`${esc(c.title)} ${hl(c.name,q)}`:(c.name?hl(c.name,q):esc(soulDisp(c.type)))}</span><span class="info">${t("陽世報恩人","Sponsor")} ${hl(c.sponsor,q)}</span>${c.type==="往生者"&&(c.birth||c.death)?`<span class="info dates">${[...dateLines(c.birth,true).map(x=>t("出生 ","Born · ")+x), ...dateLines(c.death).map(x=>t("往生 ","Passed · ")+x)].map(esc).join("<br>")}</span>`:""}</div>`).join("")}</div>` : "";
-  const kuSec = (r.ku||[]).length ? `<div class="sec"><h3>${t("補財庫","Treasury return")}${r.kuPrice?`<small>${t(`每捆 ${money(r.kuPrice.bundle)}・蓮花燈 ${money(r.kuPrice.lotus)}`,`${money(r.kuPrice.bundle)} per bundle · Lotus Lamp ${money(r.kuPrice.lotus)}`)}</small>`:""}</h3>${r.ku.map(p=>{
+  const kuSec = (r.ku||[]).length ? `<div class="sec"><h3>${t("還庫","Treasury return")}${r.kuPrice?`<small>${t(`每捆 ${money(r.kuPrice.bundle)}・蓮花燈 ${money(r.kuPrice.lotus)}`,`${money(r.kuPrice.bundle)} per bundle · Lotus Lamp ${money(r.kuPrice.lotus)}`)}</small>`:""}</h3>${r.ku.map(p=>{
       const ed = KUED && KUED.ref===r.ref && KUED.pid===p.pid;
       const L=p.birth&&p.birth.lunar;
       return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}
@@ -811,7 +811,7 @@ function cardHTML(r, m){
   const tools = `<div class="tools">
       <a class="linkbtn" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>
       ${!void_&&r.form==="lamp"&&hasWait(r)?`<button class="linkbtn" data-seat="${esc(r.ref)}" type="button">${t("分配候補燈位","Assign waitlisted lamps")}</button>`:""}
-      ${!void_&&KU_OPEN().length&&(r.lamps||r.ku||[]).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-kupre="${esc(r.ref)}" type="button">${t("用這些資料登記補財庫","Use these people for a treasury return")}</button>`:""}
+      ${!void_&&KU_OPEN().length&&(r.lamps||r.ku||[]).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-kupre="${esc(r.ref)}" type="button">${t("用這些資料登記還庫","Use these people for a treasury return")}</button>`:""}
       ${!void_&&!paid&&!paysOf(r).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="void" data-ref="${esc(r.ref)}" type="button">${t("取消報名","Cancel registration")}</button>`:""}
       ${paid&&!void_&&r.form==="lamp"&&!r.cardAt&&!cardTime(r)&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="card" data-ref="${esc(r.ref)}" type="button">${t("交點燈卡給信眾","Give lamp card to devotee")}</button>`:""}
       ${paid&&!void_&&r.form==="lamp"&&r.cardAt&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="uncard" data-ref="${esc(r.ref)}" type="button">${t("改回未領點燈卡","Change back to card not collected")}</button>`:""}
@@ -912,7 +912,7 @@ $("segPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-paid
 $("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.item="all"; confirming=null; render(); });
 $("subtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-item]"); if(!b) return; F.item=b.dataset.item; confirming=null; render(); });
 $("list").addEventListener("click", async e=>{
-  // 補財庫：填（改）捆數
+  // 還庫：填（改）捆數
   const ke=e.target.closest("[data-kued]"); if(ke){ const [ref,pid]=ke.dataset.kued.split("|"); KUED={ref,pid}; confirming=null; render(); $("kuIn")?.focus(); $("kuIn")?.select(); return; }
   if(e.target.closest("[data-kucancel]")){ KUED=null; render(); return; }
   const ks=e.target.closest("[data-kusave],[data-kupend]"); if(ks){ const [ref,pid]=(ks.dataset.kusave||ks.dataset.kupend).split("|"), pend=!!ks.dataset.kupend;
@@ -1159,7 +1159,7 @@ function renderItems(){
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
   $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? winHTML("lamp", DRAFT.lamp) : "";
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
-      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("補財庫","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${used&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("還庫（補財庫）","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${used&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}">
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b> <span class="hint">${t("（一天的不用填）","(leave blank for one day)")}</span><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
@@ -1180,7 +1180,7 @@ $("evAdd").addEventListener("click", ()=>{ DRAFT.events.push({id:"ev-"+Date.now(
 $("itemsSave").addEventListener("click", async ()=>{
   const m=$("itemsMsg");
   if(DRAFT.events.some(e=>!e.name.trim())){ m.textContent=t("每一場都要填名稱。","Every event needs a name."); m.className="pwmsg bad"; return; }
-  if(DRAFT.events.some(e=>e.kind==="huanku" && ["bundle","lotus"].some(k=>!(Number(e.price?.[k])>=0) || String(e.price?.[k]??"").trim()===""))){ m.textContent=t("補財庫的價格請填數字。","Please enter numbers for the prices."); m.className="pwmsg bad"; return; }
+  if(DRAFT.events.some(e=>e.kind==="huanku" && ["bundle","lotus"].some(k=>!(Number(e.price?.[k])>=0) || String(e.price?.[k]??"").trim()===""))){ m.textContent=t("還庫的價格請填數字。","Please enter numbers for the prices."); m.className="pwmsg bad"; return; }
   DRAFT.events.forEach(e=>{ if(e.kind==="huanku") e.price={bundle:Number(e.price.bundle), lotus:Number(e.price.lotus)}; });
   const y=Number(DRAFT.lamp.year); if(!(y>=2020&&y<=2100)){ m.textContent=t("請填正確的點燈年度，例如 2027。","Please enter a valid lamp year, e.g. 2027."); m.className="pwmsg bad"; return; }
   const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
@@ -1302,7 +1302,7 @@ const RKINDS = [
   ["lotus","蓮花福慧燈名冊","法會的祈福消災點燈"],
   ["chaodu","超渡牌位清單","依超渡對象分類"],
   ["meal","供齋名單","供齋的人和功德金"],
-  ["huanku","補財庫名冊","捆數、應繳、已收、未收"],
+  ["huanku","還庫名冊","捆數、應繳、已收、未收"],
   ["money","收款總表","應收、已收、誰經手"],
   ["taisui","流年太歲表","各生肖犯太歲、制改"],
 ];
@@ -1425,7 +1425,7 @@ function itemLines(rs, isLamp){
           [lampDisp("蓮花福慧燈"),[nL+t(" 位",""),"num"],[money(PRICE.lotus),"num"],[money(nL*PRICE.lotus),"num"], nL*PRICE.lotus],
           [lampDisp("供齋"),[meals.length+t(" 位",""),"num"],[t("隨喜","Any amount"),"num"],[money(mSum),"num"], mSum]];
 }
-// 補財庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
+// 還庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
 function sheetHuanku(rs){
   rs = rs.filter(r=>r.form==="huanku");
   let n=0, sumB=0, sumAmt=0;
@@ -1491,7 +1491,7 @@ function sheetMoney(rs){
   const head = ["",[t("報名編號","Reg. no."),""], ...(multi?[t("項目","Form")]:[]), t("聯絡人","Contact"),t("電話","Phone"),[t("應繳","Due"),"num"],[t("現金","Cash"),"num"],[t("支票","Check"),"num"],[t("未收","Outstanding"),"num"],t("收款日期","Paid on"),t("經手","Handled by")];
   const dRows = list.map((r,i)=>{ const xs=xsOf(r), cash=xs.reduce((a,x)=>a+cashOfP(x),0), ck=xs.reduce((a,x)=>a+ckOfP(x),0), nos=[...new Set(xs.filter(x=>isCkP(x.p)).map(x=>x.p.checkNo))];
     const dates = xs.map(x=>x.p.at?fmtDate(x.p.at):"").filter(Boolean), whos=[...new Set(xs.map(x=>x.p.by).filter(Boolean))];
-    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("補財庫","Treasury"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
+    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("還庫","Treasury"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
      [money(cash),"num"], [`${money(ck)}${nos.length?`<br><small>#${nos.map(esc).join(", #")}</small>`:""}`,"num"],
      [balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:"—","num"],
      dates.length?[dates.join("<br>"),"nw"]:[`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"], [`${whos.map(esc).join("、")}${xs.length&&hoRefTag(r.ref)?`<br><small>${hoRefTag(r.ref)}</small>`:""}`,"nw"]]; });
