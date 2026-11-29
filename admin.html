@@ -1290,10 +1290,14 @@ function sheetMoney(rs){
   // 明細
   const multi = R.scope==="all";
   const list = R.date ? dayPaid : rs;
-  const head = ["",[t("報名編號","Reg. no."),""], ...(multi?[t("項目","Form")]:[]), t("聯絡人","Contact"),t("電話","Phone"),[t("應繳","Due"),"num"],t("繳費","Payment"),t("經手","Handled by")];
+  // 現金、支票分兩欄（加起來＝實收）；支票欄下面小字是支票號碼
+  const head = ["",[t("報名編號","Reg. no."),""], ...(multi?[t("項目","Form")]:[]), t("聯絡人","Contact"),t("電話","Phone"),[t("應繳","Due"),"num"],[t("現金","Cash"),"num"],[t("支票","Check"),"num"],t("繳費日期","Paid on"),t("經手","Handled by")];
+  const pCash = r => r.paid ? cashOf(r) : 0, pCk = r => r.paid ? ckOf(r) : 0;
   const dRows = list.map((r,i)=>[[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[esc(r.form==="lamp"?t("點燈","Lamps"):formName(r))]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
-     r.paid?[`${t("已繳","Paid")} ${r.paidAt?fmtDate(r.paidAt):""}${r.payMethod==="mix"?`<br><small>${t("支票","Check")} #${esc(r.checkNo||"")} ${money(r.checkPart)}＋${t("現金","cash")} ${money(r.cashPart)}</small>`:isCk(r)?`<br><small>${t("支票","Check")} #${esc(r.checkNo||"")}</small>`:""}`,"nw"]:[`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"], [esc(r.paid?(r.paidBy||""):""),"nw"]]);
-  const dFoot = list.length ? `<tfoot><tr><td></td><td colspan="${multi?4:3}">${t(`合計 ${list.length} 筆`,`Total: ${list.length}`)}</td><td class="num">${money(sumAmt(list))}</td><td colspan="2"></td></tr></tfoot>` : "";
+     [money(pCash(r)),"num"],
+     [`${money(pCk(r))}${pCk(r)>0&&r.checkNo?`<br><small>#${esc(r.checkNo)}</small>`:""}`,"num"],
+     r.paid?[r.paidAt?fmtDate(r.paidAt):t("已繳","Paid"),"nw"]:[`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"], [esc(r.paid?(r.paidBy||""):""),"nw"]]);
+  const dFoot = list.length ? `<tfoot><tr><td></td><td colspan="${multi?4:3}">${t(`合計 ${list.length} 筆`,`Total: ${list.length}`)}</td><td class="num">${money(sumAmt(list))}</td><td class="num">${money(list.reduce((x,r)=>x+pCash(r),0))}</td><td class="num">${money(list.reduce((x,r)=>x+pCk(r),0))}</td><td colspan="2"></td></tr></tfoot>` : "";
   const dSec = `<div class="rsec"><h3>${R.date?t(`${mdText(R.date)} 收款明細`,`Payments on ${mdText(R.date)}`):t("報名明細","Registrations")}<small>${t("依報名先後","In signup order")}</small></h3>${table(head, dRows, dFoot)}</div>`;
   if(R.date){
     return {title:`${kindTitle("money")}・${mdText(R.date)}`, sum:t(`<span>${mdText(R.date)} 收款 <b>${dayPaid.length}</b> 筆</span><span>共 <b>${money(sumAmt(dayPaid))}</b></span>`,`<span>Received on ${mdText(R.date)}: <b>${dayPaid.length}</b></span><span>Total <b>${money(sumAmt(dayPaid))}</b></span>`) + recvTxt, body: bySec + ckSec + oSec + dSec};
