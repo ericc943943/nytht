@@ -12,7 +12,7 @@ shell = r'''/* 自動產生，請勿直接修改：示範模式用的後端。
  * 改了 Code.gs 之後執行 python3 backend/build-demo.py 重新產生。 */
 window.DemoBackend = (function () {
   "use strict";
-  const KEY = "tsuhui-demo-v9";
+  const KEY = "tsuhui-demo-v10";
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!db || !db.sheets) db = { sheets: {}, order: [] };
@@ -119,11 +119,19 @@ window.DemoBackend = (function () {
         { pid: "s8", name: "黃美華", gender: "女", birth: B(1991, 7, 15), zodiac: "羊", age_xu: 37, lampTypes: ["太歲燈", "光明燈"] }] },
     ];
     const refs = samples.map(s => submit_(Object.assign({ form: "lamp", eventId: null, formTitle: "啟點光明燈暨安奉太歲", note: "", lang: "zh", chaodu: [], meals: [] }, s)).ref);
+    // 還庫範例：陳惠君 60 捆（先付支票 $100，還欠 $460）；吳家兩位（一位 6 捆、一位待擲杯）
+    const ku = [
+      { contact: { name: "陳惠君", phone: "(718) 555-0418", address: "範例地址" }, ku: [{ pid: "k1", name: "陳惠君", gender: "女", birth: B(1972, 3, 8), bundles: 60 }] },
+      { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
+        { pid: "k2", name: "吳淑貞", gender: "女", birth: null, zodiac: "兔", bundles: 6 },
+        { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
+    ].map(s => submit_(Object.assign({ form: "huanku", eventId: "2026-dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
     // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
     const sh = sheet_(SHEET.reg);
     for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); d.sample = true; sh.getRange(r, C.json).setValue(JSON.stringify(d)); }
-    setPaid_({ id: "u-admin", name: "管理員" }, refs[0], true);
-    setPaid_({ id: "u-admin", name: "管理員" }, refs[1], true, { method: "check", checkName: "CHANG YA TING", checkNo: "1052", checkAmount: 600 });
+    addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[0], {});
+    addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[1], { method: "check", checkName: "CHANG YA TING", checkNo: "1052", checkAmount: 600 });
+    addPay_({ id: "u-admin", name: "管理員", role: "admin" }, ku[0], { amount: 100, method: "check", checkName: "CHEN HUI CHUN", checkNo: "305", checkAmount: 100 });
     // 示範版的核對碼固定：王秀英 1111、張雅婷 2222、黃志明 3333、黃美華 4444（張雅婷那張支票還有 $120 餘額，可以試核對碼）
     for (let r = 2; r <= sh.getLastRow(); r++) sh.getRange(r, C.code).setValue(String(r - 1).repeat(4));
     db.seeded = true;

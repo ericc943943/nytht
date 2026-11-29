@@ -36,16 +36,21 @@ const DEFAULT_SETTINGS = {
     { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", date: "", status: "hidden" },
     { id: "2027-spring-lidou", name: "春季祈安禮斗法會", date: "", status: "hidden" },
     { id: "2027-autumn-lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
+    { id: "2026-dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", status: "open", price: { bundle: 8, lotus: 80 } },
   ],
 };
+// 還庫（地母、禮斗、天赦日、開天門用的表）：每捆錄庫、每位蓮花燈的預設價格；每一場可以在後台各自設定
+const KU_PRICE = { bundle: 8, lotus: 80 };
+const ZODIAC_ = "鼠牛虎兔龍蛇馬羊猴雞狗豬";
 const FIRST_ADMIN = { name: "管理員", pin: "8888" };   // 第一次登入會被要求改 PIN
 const MAX_FAILS = 8;          // PIN 或查詢連續打錯幾次就暫時鎖住
 const LOCK_MINUTES = 15;
 const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能由堂主、副堂主或財務處理
 
 const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
-const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼"];
-const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27 };
+const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼", "收款明細", "已收"];
+const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27, pays: 28, recv: 29 };
+const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫" };
 const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email"];
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
 
@@ -108,7 +113,7 @@ function doGet(e) {
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
         if (!me) return out_({ ok: false, error: "auth" });
-        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover"], rows: listRows_().map(d => viewFor_(me, d)) });
+        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku"], rows: listRows_().map(d => viewFor_(me, d)) });
       }
       case "findCheck": {  // 收支票時：這張支票是不是已經用在別的報名表
         const me = checkLogin_(p.uid, p.pin);
@@ -143,11 +148,12 @@ function doPost(e) {
     const me = checkLogin_(body.uid, body.pin);
     if (!me) return out_({ ok: false, error: "auth" });
     switch (body.action) {
-      case "setPaid":      return out_(setPaid_(me, body.ref, !!body.paid, body));
+      case "setPaid":      return out_(body.paid ? addPay_(me, body.ref, body) : removePay_(me, body.ref, body.payId));
       case "setCancelled": return out_(setCancelled_(me, body.ref, !!body.cancelled));
       case "assignSeats":  return out_(assignWaitlist_(me, body.ref));
       case "setCard":      return out_(setCard_(me, body.ref, !!body.given));
-      case "editPay":      return out_(setPaid_(me, body.ref, true, body, true));
+      case "editPay":      return out_(editPay_(me, body.ref, body));
+      case "setBundles":   return out_(setBundles_(me, body.ref, body.pid, body.bundles));
       case "setCheckNote": if (!canMoney_(me)) return out_({ ok: false, error: "auth" });
                            return out_(setCheckNote_(me, body.no, body.name, body.note));
       case "saveSettings": if (!canSettings_(me)) return out_({ ok: false, error: "auth" });
@@ -172,7 +178,8 @@ function submit_(d) {
   if (!d || !d.contact || !d.form) return { ok: false, error: "bad-data" };
   const st = getSettings_();
   if (d.form === "lamp" && st.lamp.status !== "open") return { ok: false, error: "closed" };
-  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || ev.status !== "open") return { ok: false, error: "closed" }; }
+  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || ev.status !== "open" || evKind_(ev) !== (d.form === "huanku" ? "huanku" : "fahui")) return { ok: false, error: "closed" };
+    if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else d.form = "fahui"; }
 
   const sh = sheet_(SHEET.reg);
   const last = sh.getLastRow();
@@ -184,9 +191,9 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／F（法會）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：L（點燈）／F（法會）／K（還庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  const prefix = (d.form === "lamp" ? "L" : "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
+  const prefix = ({ lamp: "L", huanku: "K" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
   if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => {
     const v = String(r[0]); if (v.indexOf(prefix) === 0) maxNo = Math.max(maxNo, Number(v.slice(prefix.length)) || 0);
@@ -202,26 +209,35 @@ function submit_(d) {
   }
   d.ref = ref; d.paid = false; d.cancelled = false; d.submittedAt = new Date().toISOString();
   const evName = d.form === "lamp" ? "點燈" : ((st.events.find(x => x.id === d.eventId) || {}).name || d.formTitle || "法會");
-  sh.appendRow([ref, new Date(), d.form === "lamp" ? "點燈" : "法會", evName, d.contact.name || "", d.contact.phone || "", d.contact.address || "",
+  sh.appendRow([ref, new Date(), FORM_ZH[d.form] || "法會", evName, d.contact.name || "", d.contact.phone || "", d.contact.address || "",
                 d.totals.all, false, "", "", d.lang === "en" ? "英文" : "中文", d.note || "", "[]", d.clientId || "", JSON.stringify(d), false, seatText_(d), d.lampYear || ""]);
   // 核對碼：隨機 4 位數，只在這裡回給報名頁一次（印在收執聯上）。後台、查詢、重印都不給
   const code = ("000" + Math.floor(Math.random() * 10000)).slice(-4), row = sh.getLastRow();
   if (sh.getRange(1, C.code).getValue() !== REG_HEAD[C.code - 1]) sh.getRange(1, C.code).setValue(REG_HEAD[C.code - 1]).setFontWeight("bold");
   sh.getRange(row, C.code).setNumberFormat("@");
   sh.getRange(row, C.code).setValue(code);
+  payHead_(sh); sh.getRange(row, C.pays, 1, 2).setValues([["[]", 0]]);
   return { ok: true, ref: ref, record: Object.assign(publicRecord_(d), { code: code }) };
 }
 
 // 只留下報名需要的欄位（金額、燈位、繳費狀態一律由後端決定）
 function cleanData_(d) {
   // 追加報名：記下原本的報名編號（格式不對就不記）
-  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LF]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
+  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFK]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
   normLamps_(d);
+  if (d.form === "huanku") normKu_(d); else delete d.ku;
   delete d.totals; delete d.paid; delete d.paidAt; delete d.paidBy; delete d.payLog; delete d.cancelled; delete d.sample;
+  delete d.payments; delete d.received; delete d.due; delete d.balance; delete d.paidById;
   (d.lamps || []).forEach(p => { delete p.seats; if (!p.pid) p.pid = Utilities.getUuid().slice(0, 8); });
 }
 
 function calcTotals_(d) {
+  if (d.form === "huanku") {   // 還庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
+    const pr = d.kuPrice || KU_PRICE, ku = d.ku || [];
+    const bundles = ku.reduce((a, p) => a + (p.bundles == null ? 0 : p.bundles), 0);
+    const lotus = ku.length * pr.lotus, bundleAmt = bundles * pr.bundle;
+    return { lotus: lotus, bundles: bundles, bundleAmt: bundleAmt, pending: ku.filter(p => p.bundles == null).length, all: lotus + bundleAmt };
+  }
   if (d.form === "lamp") {
     const byType = {}; let all = 0;
     (d.lamps || []).forEach(p => (p.lampTypes || []).forEach(t => {
@@ -235,6 +251,43 @@ function calcTotals_(d) {
   const chaodu = (d.chaodu || []).length * PRICES.chaodu;
   const meal = (d.meals || []).reduce((a, m) => a + Math.max(0, Number(m.amount) || 0), 0);
   return { lamp: lamp, chaodu: chaodu, meal: meal, all: lamp + chaodu + meal };
+}
+
+/* ================= 還庫 ================= */
+const evKind_ = ev => ev && ev.kind === "huanku" ? "huanku" : "fahui";
+function kuPriceOf_(ev) {
+  const p = (ev && ev.price) || {}, n = (v, def) => { const x = Number(v); return x >= 0 && x <= 100000 ? Math.round(x * 100) / 100 : def; };
+  return { bundle: n(p.bundle, KU_PRICE.bundle), lotus: n(p.lotus, KU_PRICE.lotus) };
+}
+// 捆數：0～9999 的整數；空白或「待擲杯」＝ null
+const kuBundles_ = v => { if (v == null || v === "") return null; const x = Math.floor(Number(v)); return x >= 0 && x <= 9999 ? x : null; };
+// 每一位：姓名、性別（選填）、生日（選填）、生肖（有生日就照農曆年算）、捆數
+function normKu_(d) {
+  d.ku = (Array.isArray(d.ku) ? d.ku : []).slice(0, 60).map(p => {
+    const y = p.birth && p.birth.lunar && Number(p.birth.lunar.year);
+    const z = y ? ZODIAC_[((y - 4) % 12 + 12) % 12] : (ZODIAC_.indexOf(p.zodiac) >= 0 && String(p.zodiac).length === 1 ? p.zodiac : "");
+    return { pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
+             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, bundles: kuBundles_(p.bundles) };
+  }).filter(p => p.name);
+}
+// 後台：擲杯後填（或改）捆數。金額重算；已經收過的錢不變，畫面會顯示還差多少
+function setBundles_(me, ref, pid, bundles) {
+  const f = findRow_(ref);
+  if (!f) return { ok: false, error: "not-found" };
+  const d = f.rec;
+  if (d.cancelled) return { ok: false, error: "cancelled" };
+  if (d.form !== "huanku") return { ok: false, error: "bad-data" };
+  const p = (d.ku || []).find(x => x.pid === String(pid || ""));
+  if (!p) return { ok: false, error: "not-found" };
+  const from = p.bundles, to = kuBundles_(bundles);
+  if (bundles != null && bundles !== "" && to == null) return { ok: false, error: "bundles" };
+  if (from === to) return { ok: true, record: viewFor_(me, d) };
+  p.bundles = to;
+  d.totals = calcTotals_(d);
+  writeData_(f, d);
+  writePays_(f, d.payments);
+  addLog_(f, { action: "bundles", by: me.name, byId: me.id, at: new Date().toISOString(), name: p.name, from: from, to: to, amount: d.totals.all });
+  return { ok: true, record: viewFor_(me, readRecord_(f.sh.getRange(f.row, 1, 1, REG_HEAD.length).getValues()[0])) };
 }
 
 /* ================= 點燈年度 ================= */
@@ -332,6 +385,27 @@ function readRecord_(r) {
   d.checkAmt = ck ? (Number(r[C.checkAmt - 1]) || null) : null;
   d.checkNote = ck ? String(r[C.checkNote - 1] || "") : null;
   d.payLog = log;
+  // 收款明細：一份報名可以分好幾次收。以前只收一次（沒有明細）的，從上面的欄位還原成一筆
+  let pays = null; try { const v = r[C.pays - 1]; if (v !== "" && v != null) pays = JSON.parse(v); } catch (e) {}
+  if (!Array.isArray(pays)) {
+    pays = [];
+    if (d.paid) { const lp = log.filter(x => x.action === "paid").pop() || {};
+      pays.push({ id: "1", at: d.paidAt || lp.at || "", by: d.paidBy || lp.by || "", byId: lp.byId || "", cash: d.cashPart || 0,
+        checkName: d.checkName || "", checkNo: d.checkNo || "", checkAmt: d.checkAmt || "", checkPart: d.checkPart || 0, byCode: !!lp.byCode }); }
+  }
+  pays.forEach(p => { p.amount = payAmt_(p); });
+  d.payments = pays;
+  d.received = r2_(pays.reduce((a, p) => a + p.amount, 0));
+  d.due = Number(d.totals && d.totals.all != null ? d.totals.all : r[C.total - 1]) || 0;
+  d.balance = r2_(d.due - d.received);
+  if (pays.length) {   // 給舊畫面用的合計：付款方式、支票（第一張）、現金和支票各付多少、最後一次收款
+    const ck = pays.filter(isCkPay_), c0 = ck[0] || {}, last = pays[pays.length - 1];
+    d.cashPart = r2_(pays.reduce((a, p) => a + (Number(p.cash) || 0), 0)); d.checkPart = r2_(ck.reduce((a, p) => a + (Number(p.checkPart) || 0), 0));
+    d.payMethod = ck.length ? (d.cashPart > 0 ? "mix" : "check") : "cash";
+    d.checkName = ck.length ? c0.checkName : null; d.checkNo = ck.length ? c0.checkNo : null; d.checkAmt = ck.length ? (Number(c0.checkAmt) || null) : null;
+    d.checkNote = ck.length ? (c0.note || String(r[C.checkNote - 1] || "")) : null;
+    d.paidAt = d.paid ? (d.paidAt || last.at) : null; d.paidBy = d.paid ? (d.paidBy || last.by) : null; d.paidById = last.byId || "";
+  } else { d.payMethod = null; d.checkName = d.checkNo = d.checkAmt = d.checkNote = null; d.checkPart = d.cashPart = null; }
   // 點燈卡：看處理紀錄裡最後一次「發點燈卡／改回未領」
   let card = null; log.forEach(l => { if (l.action === "card") card = l; else if (l.action === "uncard") card = null; });
   d.cardAt = card ? card.at : null; d.cardBy = card ? card.by : null;
@@ -349,7 +423,7 @@ function findRow_(ref) {
 }
 // 把修改後的報名內容寫回（繳費、取消、收款紀錄另外處理）
 function writeData_(f, d) {
-  const keep = {}; ["paid", "paidAt", "paidBy", "payLog", "cancelled", "payMethod", "checkName", "checkNo", "checkPart", "cashPart", "checkAmt", "checkNote"].forEach(k => { keep[k] = d[k]; delete d[k]; });
+  const keep = {}; ["paid", "paidAt", "paidBy", "paidById", "payLog", "cancelled", "payMethod", "checkName", "checkNo", "checkPart", "cashPart", "checkAmt", "checkNote", "payments", "received", "due", "balance", "cardAt", "cardBy"].forEach(k => { keep[k] = d[k]; delete d[k]; });
   f.sh.getRange(f.row, C.name, 1, 4).setValues([[d.contact.name || "", d.contact.phone || "", d.contact.address || "", d.totals.all]]);
   f.sh.getRange(f.row, C.note).setValue(d.note || "");
   f.sh.getRange(f.row, C.json).setValue(JSON.stringify(d));
@@ -362,18 +436,16 @@ function addLog_(f, entry) {
   f.sh.getRange(f.row, C.log).setValue(JSON.stringify(log));
   f.rec.payLog = log;
 }
-// 這筆是不是我收的款（看最後一次「標記已繳清」是誰）
-function paidByMe_(me, d) {
-  const last = (d.payLog || []).filter(x => x.action === "paid").pop();
-  return last ? (last.byId ? last.byId === me.id : last.by === me.name) : d.paidBy === me.name;
-}
+// 這一次收款是不是我收的
+const payMine_ = (me, p) => p.byId ? p.byId === me.id : p.by === me.name;
 // 後台清單：看不到總帳的人（網站管理員、義工），別人收的款不給經手人和付款細節
 function viewFor_(me, d) {
   d = Object.assign({}, d); delete d.clientId;   // 送出代碼不給後台（拿它重送會回核對碼）
-  if (canMoney_(me) || !d.paid || paidByMe_(me, d)) return d;
+  if (canMoney_(me) || (d.payments || []).every(p => payMine_(me, p))) return d;
   const o = JSON.parse(JSON.stringify(d));
   delete o.paidBy; delete o.paidById; delete o.payMethod; delete o.checkName; delete o.checkNo;
   delete o.checkPart; delete o.cashPart; delete o.checkAmt; delete o.checkNote;
+  o.payments = o.payments.map(p => payMine_(me, p) ? p : { id: p.id, at: p.at, amount: p.amount, hidden: true });
   o.payLog = (o.payLog || []).map(x => (x.action === "paid" || x.action === "unpaid" || x.action === "editpay") && x.byId !== me.id && x.by !== me.name
     ? { action: x.action, at: x.at, amount: x.amount } : x);
   return o;
@@ -398,7 +470,8 @@ function readAudit_(me) {
 // 給信眾看的資料：不含收款紀錄和內部欄位
 function publicRecord_(d) {
   const o = JSON.parse(JSON.stringify(d));
-  delete o.payLog; delete o.clientId; delete o.paidBy; delete o.cardBy; delete o.checkName;
+  delete o.payLog; delete o.clientId; delete o.paidBy; delete o.paidById; delete o.cardBy; delete o.checkName; delete o.checkNo; delete o.checkNote;
+  if (o.payments) o.payments = o.payments.map(p => ({ id: p.id, at: p.at, amount: p.amount }));
   return o;
 }
 
@@ -438,7 +511,7 @@ function findRefs_(phone, name) {
   if (fails >= MAX_FAILS) return { ok: false, error: "locked" };
   if (digits_(phone).length < 7 || !norm(name)) return { ok: false, error: "not-found" };
   // 姓名：聯絡人、點燈的人、供齋的人、超渡的陽世報恩人，任何一個對上都算（不分大小寫、空格）
-  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
+  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
     .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, formTitle: d.formTitle || "", lampYear: d.lampYear || null,
                  submittedAt: d.submittedAt, paid: !!d.paid, cancelled: !!d.cancelled }))
@@ -453,17 +526,18 @@ function update_(b) {
   if (!look.ok) return look;
   const f = findRow_(b.ref), old = f.rec;
   if (old.cancelled) return { ok: false, error: "cancelled" };
-  if (old.paid) return { ok: false, error: "paid" };
+  if (old.paid || (old.payments || []).length) return { ok: false, error: "paid" };
   const d = b.data || {};
   if (!d.contact) return { ok: false, error: "bad-data" };
+  d.form = old.form;
   cleanData_(d);
   // 不能改的欄位沿用原本的
-  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo"].forEach(k => { d[k] = old[k]; });
+  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice"].forEach(k => { d[k] = old[k]; });
   if (b.data.lang) d.lang = b.data.lang;
   d.updatedAt = new Date().toISOString();
   d.totals = calcTotals_(d);
   if (d.form === "lamp") { applyAges_(d, recYear_(d)); assignSeats_(d, usedSeats_(old.ref, recYear_(d)), old); }
-  Object.assign(d, { paid: old.paid, paidAt: old.paidAt, paidBy: old.paidBy, payLog: old.payLog, cancelled: old.cancelled });
+  Object.assign(d, { paid: old.paid, paidAt: old.paidAt, paidBy: old.paidBy, payLog: old.payLog, cancelled: old.cancelled, payments: [], received: 0, due: d.totals.all, balance: d.totals.all });
   writeData_(f, d);
   addLog_(f, { action: "edit", by: "信眾", at: d.updatedAt, amount: d.totals.all });
   d.payLog = f.rec.payLog;
@@ -474,27 +548,35 @@ function update_(b) {
 // 收款：現金或支票。支票要填支票戶名、號碼、金額；一張支票可以付好幾張報名表（輸入同一個號碼＋戶名）。
 // 支票剩下的錢不夠付這一筆，其餘收現金（付款方式記「支票＋現金」）。寫在「付款方式」到「支票備註」七欄，也記進收款紀錄
 const ckKey_ = (no, name) => String(no || "").trim() + "|" + String(name || "").replace(/\s+/g, "").toLowerCase();
-function findChecks_(no, exceptRef) {
+// 找同一張支票（同號碼）用在哪些報名、哪幾次收款。except：「報名編號」或「報名編號#收款id」（修改收款時排除自己那一次）
+function findChecks_(no, except) {
   no = String(no || "").trim(); if (!no) return [];
+  const ex = String(except || ""), exRef = ex.split("#")[0], exPay = ex.indexOf("#") > 0 ? ex.split("#")[1] : null;
   const sh = sheet_(SHEET.reg), n = sh.getLastRow() - 1; if (n < 1) return [];
   const map = {};
   sh.getRange(2, 1, n, REG_HEAD.length).getValues().forEach(r => {
-    if (r[C.paid - 1] !== true || r[C.cancelled - 1] === true || String(r[C.checkNo - 1]).trim() !== no) return;
-    if (exceptRef && String(r[C.ref - 1]) === exceptRef) return;
-    const d = readRecord_(r); if (d.payMethod !== "check" && d.payMethod !== "mix") return;
-    const k = ckKey_(d.checkNo, d.checkName);
-    const c = map[k] = map[k] || { no: d.checkNo, name: d.checkName, amount: 0, used: 0, refs: [], note: "" };
-    c.used += d.checkPart || 0; c.amount = Math.max(c.amount, d.checkAmt || 0); c.refs.push({ ref: d.ref, part: d.checkPart }); if (d.checkNote) c.note = d.checkNote;
-    c.recs = (c.recs || []).concat([d]);
-    c.codes = (c.codes || []).concat(r[C.code - 1] === "" ? [] : [pad4_(r[C.code - 1])]);
+    if (r[C.cancelled - 1] === true) return;
+    if (String(r[C.checkNo - 1]).trim() !== no && String(r[C.pays - 1] || "").indexOf(no) < 0) return;   // 先粗篩，省得每一列都解析
+    const d = readRecord_(r);
+    d.payments.forEach((p, i) => {
+      if (!isCkPay_(p) || String(p.checkNo).trim() !== no) return;
+      if (exRef && d.ref === exRef && (exPay == null || exPay === p.id)) return;
+      const k = ckKey_(p.checkNo, p.checkName);
+      const c = map[k] = map[k] || { no: p.checkNo, name: p.checkName, amount: 0, used: 0, refs: [], note: "", recs: [], codes: [] };
+      c.used += Number(p.checkPart) || 0; c.amount = Math.max(c.amount, Number(p.checkAmt) || 0); c.refs.push({ ref: d.ref, part: Number(p.checkPart) || 0 });
+      const note = p.note || (d.payments.filter(isCkPay_)[0] === p ? String(r[C.checkNote - 1] || "") : "");
+      if (note) c.note = note;
+      c.recs.push({ d: d, p: p });
+      if (r[C.code - 1] !== "" && !c.codes.includes(pad4_(r[C.code - 1]))) c.codes.push(pad4_(r[C.code - 1]));
+    });
   });
   return Object.keys(map).map(k => { const c = map[k]; if (!c.amount) c.amount = c.used; c.left = Math.round((c.amount - c.used) * 100) / 100; return c; });
 }
-// 這張支票是不是我今天自己收的（每一筆都是我經手、第一筆是今天）：義工只能用自己剛收的支票餘額
+// 這張支票是不是我今天自己收的（每一次都是我經手、第一次是今天）：義工只能用自己剛收的支票餘額
 function checkIsMine_(me, c) {
   const recs = c.recs || []; if (!recs.length) return false;
-  if (!recs.every(d => paidByMe_(me, d))) return false;
-  const first = recs.map(d => d.paidAt).filter(Boolean).sort()[0];
+  if (!recs.every(x => payMine_(me, x.p))) return false;
+  const first = recs.map(x => x.p.at).filter(Boolean).sort()[0];
   return !!first && Utilities.formatDate(new Date(first), Session.getScriptTimeZone() || "America/New_York", "yyyyMMdd") === Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/New_York", "yyyyMMdd");
 }
 const ckLoose_ = x => String(x || "").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]/g, "");
@@ -538,77 +620,146 @@ function checksFor_(me, no, name, exceptRef, code, ref) {
   });
   return out;
 }
-// 付款方式的文字（寫在處理紀錄「修改收款」用）
-function payDesc_(d) {
-  if (d.payMethod === "check" || d.payMethod === "mix") return "支票 #" + d.checkNo + " " + d.checkName + " $" + d.checkPart + (d.payMethod === "mix" ? "＋現金 $" + d.cashPart : "");
-  return "現金";
+/* ================= 收款（可以分次收） =================
+   每一次收款一筆，存在「收款明細」欄（JSON）：{id, at, by, byId, cash, checkName, checkNo, checkAmt, checkPart, note, byCode}
+   已收＝每一次的現金＋支票；收到的≥應繳才算「已繳清」。T～Z 欄是給人看的合計（第一張支票、現金和支票各付多少） */
+const r2_ = x => Math.round((Number(x) || 0) * 100) / 100;
+const payAmt_ = p => r2_((Number(p.cash) || 0) + (Number(p.checkPart) || 0));
+const isCkPay_ = p => !!(p && p.checkNo);
+const payDesc_ = p => isCkPay_(p) ? "支票 #" + p.checkNo + " " + p.checkName + " $" + p.checkPart + (Number(p.cash) > 0 ? "＋現金 $" + p.cash : "") : "現金 $" + p.cash;
+const nextPayId_ = pays => String(pays.reduce((m, p) => Math.max(m, Number(p.id) || 0), 0) + 1);
+// 交款用的「款」：第一次收款的現金沿用舊的 key（cash|編號），之後的加 #id；支票照支票算
+const payCashKey_ = (ref, p) => "cash|" + ref + (p.id === "1" ? "" : "#" + p.id);
+function payHead_(sh) {
+  if (sh.getRange(1, C.recv).getValue() !== REG_HEAD[C.recv - 1]) sh.getRange(1, C.pays, 1, 2).setValues([REG_HEAD.slice(C.pays - 1, C.recv)]).setFontWeight("bold");
+  if (sh.getRange(1, C.checkNote).getValue() !== REG_HEAD[C.checkNote - 1] || sh.getRange(1, C.checkName).getValue() !== REG_HEAD[C.checkName - 1])   // 舊的試算表：補上（或改）付款欄位的標題
+    sh.getRange(1, C.method, 1, 7).setValues([REG_HEAD.slice(C.method - 1, C.method + 6)]).setFontWeight("bold");
 }
-// edit＝修改收款：已繳清的報名只改付款方式和支票資料，收款日期和經手人不變
-function setPaid_(me, ref, paid, pay, edit) {
+// 寫回收款明細，順便更新已繳清、收款時間、經手人（最後一次）、付款方式等合計欄
+function writePays_(f, pays) {
+  const due = Number(f.rec.totals ? f.rec.totals.all : f.sh.getRange(f.row, C.total).getValue()) || 0;
+  pays = pays.map(p => { const o = Object.assign({}, p); delete o.amount; return o; });
+  const recv = r2_(pays.reduce((a, p) => a + payAmt_(p), 0)), full = pays.length > 0 && recv >= due;
+  const last = pays[pays.length - 1] || {}, ck = pays.filter(isCkPay_), c0 = ck[0] || {};
+  const cash = r2_(pays.reduce((a, p) => a + (Number(p.cash) || 0), 0)), ckp = r2_(ck.reduce((a, p) => a + (Number(p.checkPart) || 0), 0));
+  payHead_(f.sh);
+  f.sh.getRange(f.row, C.total).setValue(due);
+  f.sh.getRange(f.row, C.paid, 1, 3).setValues([[full, full && last.at ? new Date(last.at) : "", full ? last.by || "" : ""]]);
+  f.sh.getRange(f.row, C.checkNo).setNumberFormat("@");
+  f.sh.getRange(f.row, C.method, 1, 6).setValues([[!pays.length ? "" : ck.length ? (cash > 0 ? "支票＋現金" : "支票") : "現金", c0.checkName || "", c0.checkNo || "", c0.checkAmt || "", ck.length ? ckp : "", pays.length ? cash : ""]]);
+  f.sh.getRange(f.row, C.pays, 1, 2).setValues([[JSON.stringify(pays), recv]]);
+}
+const recordAt_ = (me, f) => viewFor_(me, readRecord_(f.sh.getRange(f.row, 1, 1, REG_HEAD.length).getValues()[0]));
+// 這一次收款的錢是不是已經送出交款（或更後面）：義工不能再改
+function payLocked_(d, p) {
+  try {
+    const keys = [payCashKey_(d.ref, p)]; if (isCkPay_(p)) keys.push("check|" + ckKey_(p.checkNo, p.checkName));
+    return hoItems_().some(it => keys.includes(it.key) && it.state !== "held");
+  } catch (e) { return false; }
+}
+// 支票：照收款畫面填的資料算出這次用支票付多少、現金付多少。amount＝這次總共收多少；except＝修改收款時排除自己
+function ckApply_(me, d, pay, amount, except) {
+  const name0 = String(pay.checkName || "").trim().slice(0, 60), no = String(pay.checkNo || "").trim().slice(0, 30);
+  if (!name0 || !no) return { ok: false, error: "check" };
+  const same = findChecks_(no, except).find(c => ckKey_(c.no, c.name) === ckKey_(no, name0));
+  let byCode = false;
+  // 別人收的舊支票餘額：要輸入收執聯上的核對碼，或請堂主、副堂主、財務處理
+  if (same && !canMoney_(me) && !checkIsMine_(me, same)) {
+    const r = codeTry_(me, same, pay.code, d.ref);
+    if (r !== "ok") return { ok: false, error: r === "locked" ? "code-locked" : r.indexOf("bad") === 0 ? "code-bad" : "check-finance" };
+    byCode = true;
+  }
+  const name = same ? same.name : name0, ckAmt = same ? same.amount : r2_(pay.checkAmount);
+  if (!same && !(ckAmt > 0)) return { ok: false, error: "check-amount" };
+  const left = same ? same.left : ckAmt;
+  if (!(left > 0)) return { ok: false, error: "check-used" };
+  // 使用金額：這次從支票扣多少（不能超過支票剩下的錢、也不能超過這次收的錢）；沒給就盡量用支票付
+  const want = r2_(pay.checkPart), part = want > 0 ? Math.min(want, left, amount) : Math.min(left, amount);
+  return { ok: true, p: { checkName: name, checkNo: no, checkAmt: ckAmt, checkPart: r2_(part), cash: r2_(amount - part), byCode: byCode }, note: same ? same.note : "" };
+}
+// 支票多出來的錢的用途（收款時勾「不會再用這張支票」才會給）：寫到這張支票的每一筆
+function ckExtraNote_(me, f, p, oldNote, extra) {
+  extra = String(extra || "").trim().slice(0, 100);
+  if (!extra || extra === oldNote) return;
+  setCheckNote_(me, p.checkNo, p.checkName, extra, true);
+  audit_(me, "支票註記", "#" + p.checkNo + " " + p.checkName, oldNote ? oldNote + " → " + extra : extra);
+}
+// 收款：這次收多少（沒給就收剩下的全部），現金或支票
+function addPay_(me, ref, pay) {
+  pay = pay || {};
   const f = findRow_(ref);
   if (!f) return { ok: false, error: "not-found" };
-  if (edit && (!f.rec.paid || f.rec.cancelled)) return { ok: false, error: "unpaid" };
-  if (edit && !canMoney_(me) && !paidByMe_(me, f.rec)) return { ok: false, error: "not-mine" };
-  if (paid && f.rec.cancelled) return { ok: false, error: "cancelled" };
-  if (!paid && f.rec.paid && !canMoney_(me) && !paidByMe_(me, f.rec)) return { ok: false, error: "not-mine" };   // 別人收的款，要堂主或財務才能改回
-  if ((edit || !paid) && f.rec.paid && !canMoney_(me) && hoRefLocked_(f.rec)) return { ok: false, error: "handed" };   // 已送出交款的款，義工不能再改
-  const now = new Date(), amount = f.rec.totals ? f.rec.totals.all : Number(f.sh.getRange(f.row, C.total).getValue()) || 0;
-  const check = paid && pay && pay.method === "check";
-  let ckName = "", ckNo = "", ckAmt = "", ckPart = "", cashPart = "", note = "", byCode = false;
-  if (check) {
-    ckName = String(pay.checkName || "").trim().slice(0, 60); ckNo = String(pay.checkNo || "").trim().slice(0, 30);
-    if (!ckName || !ckNo) return { ok: false, error: "check" };
-    const same = findChecks_(ckNo, f.rec.ref).find(c => ckKey_(c.no, c.name) === ckKey_(ckNo, ckName));
-    // 別人收的舊支票餘額：要輸入收執聯上的核對碼，或請堂主、副堂主、財務處理
-    if (same && !canMoney_(me) && !checkIsMine_(me, same)) {
-      const r = codeTry_(me, same, pay.code, f.rec.ref);
-      if (r !== "ok") return { ok: false, error: r === "locked" ? "code-locked" : r.indexOf("bad") === 0 ? "code-bad" : "check-finance" };
-      byCode = true;
-    }
-    if (same) { ckName = same.name; ckAmt = same.amount; note = same.note; }
-    else { ckAmt = Math.round(Number(pay.checkAmount) * 100) / 100; if (!(ckAmt > 0)) return { ok: false, error: "check-amount" }; }
-    const left = same ? same.left : ckAmt;
-    if (!(left > 0)) return { ok: false, error: "check-used" };
-    // 使用金額：這筆從支票扣多少（不能超過支票剩下的錢、也不能超過應繳）；沒給就盡量用支票付
-    const want = Math.round(Number(pay.checkPart) * 100) / 100;
-    ckPart = want > 0 ? Math.min(want, left, amount) : Math.min(left, amount);
-    cashPart = Math.round((amount - ckPart) * 100) / 100;
-  }
-  const method = !paid ? "" : !check ? "現金" : cashPart > 0 ? "支票＋現金" : "支票";
-  if (!edit) f.sh.getRange(f.row, C.paid, 1, 3).setValues([[paid, paid ? now : "", paid ? me.name : ""]]);
-  if (f.sh.getRange(1, C.checkNote).getValue() !== REG_HEAD[C.checkNote - 1] || f.sh.getRange(1, C.checkName).getValue() !== REG_HEAD[C.checkName - 1])   // 舊的試算表：補上（或改）新欄位的標題
-    f.sh.getRange(1, C.method, 1, 7).setValues([REG_HEAD.slice(C.method - 1, C.method + 6)]).setFontWeight("bold");
-  f.sh.getRange(f.row, C.checkNo).setNumberFormat("@");
-  f.sh.getRange(f.row, C.method, 1, 7).setValues([[method, ckName, ckNo, ckAmt, ckPart, paid && !check ? amount : cashPart, note]]);
-  const entry = { action: edit ? "editpay" : paid ? "paid" : "unpaid", by: me.name, byId: me.id, at: now.toISOString(), amount: amount };
-  if (edit) entry.from = payDesc_(f.rec);
-  if (paid) entry.method = !check ? "cash" : cashPart > 0 ? "mix" : "check";
-  if (check) { entry.checkName = ckName; entry.checkNo = ckNo; entry.checkAmt = ckAmt; entry.checkPart = ckPart; entry.cashPart = cashPart; }
-  if (byCode) entry.byCode = true;   // 憑信眾的核對碼用別人收的支票餘額
+  const d = f.rec;
+  if (d.cancelled) return { ok: false, error: "cancelled" };
+  if (!(d.balance > 0)) return { ok: false, error: "paid" };
+  const amount = pay.amount == null || pay.amount === "" ? d.balance : r2_(pay.amount);
+  if (!(amount > 0)) return { ok: false, error: "amount" };
+  if (amount > d.balance) return { ok: false, error: "over" };
+  const now = new Date().toISOString();
+  const p = { id: nextPayId_(d.payments), at: now, by: me.name, byId: me.id, cash: amount, checkName: "", checkNo: "", checkAmt: "", checkPart: 0 };
+  let ckNote = "";
+  if (pay.method === "check") { const r = ckApply_(me, d, pay, amount, null); if (!r.ok) return r; Object.assign(p, r.p); ckNote = r.note; if (ckNote) p.note = ckNote; }
+  if (!p.byCode) delete p.byCode;
+  const pays = d.payments.concat([p]);
+  writePays_(f, pays);
+  const full = r2_(d.received + amount) >= d.due;
+  const entry = { action: "paid", by: me.name, byId: me.id, at: now, amount: amount, payId: p.id, full: full, method: !isCkPay_(p) ? "cash" : p.cash > 0 ? "mix" : "check" };
+  if (isCkPay_(p)) { entry.checkName = p.checkName; entry.checkNo = p.checkNo; entry.checkAmt = p.checkAmt; entry.checkPart = p.checkPart; entry.cashPart = p.cash; }
+  if (p.byCode) entry.byCode = true;   // 憑信眾的核對碼用別人收的支票餘額
   addLog_(f, entry);
-  // 收款時義工記下支票多出來的錢的用途（寫到這張支票付過的每一筆）
-  const extra = check ? String(pay.checkNote || "").trim().slice(0, 100) : "";
-  if (extra && extra !== note) {
-    const all = f.sh.getRange(2, 1, f.sh.getLastRow() - 1, REG_HEAD.length).getValues();
-    all.forEach((r, i) => { if (String(r[C.checkNo - 1]).trim() === ckNo && ckKey_(ckNo, r[C.checkName - 1]) === ckKey_(ckNo, ckName)) f.sh.getRange(i + 2, C.checkNote).setValue(extra); });
-    audit_(me, "支票註記", "#" + ckNo + " " + ckName, note ? note + " → " + extra : extra);
-  }
-  let rec = readRecord_(f.sh.getRange(f.row, 1, 1, REG_HEAD.length).getValues()[0]);
-  if (edit) {   // 處理紀錄補上「改成什麼」
-    const log = rec.payLog || []; const last = log[log.length - 1]; if (last && last.action === "editpay") { last.to = payDesc_(rec); f.sh.getRange(f.row, C.log).setValue(JSON.stringify(log)); }
-    return { ok: true, record: { payMethod: rec.payMethod, checkName: rec.checkName, checkNo: rec.checkNo, checkAmt: rec.checkAmt, checkPart: rec.checkPart, cashPart: rec.cashPart, checkNote: rec.checkNote, payLog: log } };
-  }
-  return { ok: true, record: { paid: paid, paidAt: paid ? now.toISOString() : null, paidBy: paid ? me.name : null, paidById: paid ? me.id : null,
-    payMethod: rec.payMethod, checkName: rec.checkName, checkNo: rec.checkNo, checkAmt: rec.checkAmt, checkPart: rec.checkPart, cashPart: rec.cashPart, checkNote: rec.checkNote, payLog: rec.payLog } };
+  if (isCkPay_(p)) ckExtraNote_(me, f, p, ckNote, pay.checkNote);
+  return { ok: true, record: recordAt_(me, f) };
+}
+// 修改收款：改付款方式／支票資料。金額、收款時間、經手人不變
+function editPay_(me, ref, pay) {
+  pay = pay || {};
+  const f = findRow_(ref);
+  if (!f) return { ok: false, error: "not-found" };
+  const d = f.rec, i = pay.payId ? d.payments.findIndex(x => x.id === String(pay.payId)) : d.payments.length - 1, old = d.payments[i];
+  if (!old || d.cancelled) return { ok: false, error: "unpaid" };
+  if (!canMoney_(me) && !payMine_(me, old)) return { ok: false, error: "not-mine" };
+  if (!canMoney_(me) && payLocked_(d, old)) return { ok: false, error: "handed" };   // 已送出交款的款，義工不能再改
+  const amount = old.amount, p = Object.assign({}, old, { cash: amount, checkName: "", checkNo: "", checkAmt: "", checkPart: 0 });
+  delete p.note; delete p.byCode; delete p.amount;
+  let ckNote = "";
+  if (pay.method === "check") { const r = ckApply_(me, d, pay, amount, d.ref + "#" + old.id); if (!r.ok) return r; Object.assign(p, r.p); ckNote = r.note; if (ckNote) p.note = ckNote; if (!p.byCode) delete p.byCode; }
+  const pays = d.payments.slice(); pays[i] = p;
+  writePays_(f, pays);
+  addLog_(f, { action: "editpay", by: me.name, byId: me.id, at: new Date().toISOString(), amount: amount, payId: p.id, from: payDesc_(old), to: payDesc_(p) });
+  if (isCkPay_(p)) ckExtraNote_(me, f, p, ckNote, pay.checkNote);
+  return { ok: true, record: recordAt_(me, f) };
+}
+// 撤銷一次收款（改回未收）：自己收的、還沒交款的才行；管錢的人都可以
+function removePay_(me, ref, payId) {
+  const f = findRow_(ref);
+  if (!f) return { ok: false, error: "not-found" };
+  const d = f.rec, i = payId ? d.payments.findIndex(x => x.id === String(payId)) : d.payments.length - 1, p = d.payments[i];
+  if (!p) return { ok: false, error: "unpaid" };
+  if (!canMoney_(me) && !payMine_(me, p)) return { ok: false, error: "not-mine" };   // 別人收的款，要堂主或財務才能改回
+  if (!canMoney_(me) && payLocked_(d, p)) return { ok: false, error: "handed" };
+  const pays = d.payments.slice(); pays.splice(i, 1);
+  writePays_(f, pays);
+  addLog_(f, { action: "unpaid", by: me.name, byId: me.id, at: new Date().toISOString(), amount: p.amount, payId: p.id, from: payDesc_(p) });
+  return { ok: true, record: recordAt_(me, f) };
 }
 // 支票多出來的錢：在支票明細註記用途（寫到這張支票付過的每一筆）
-function setCheckNote_(me, no, name, note) {
+// quiet：收款時順便註記（紀錄由呼叫的人寫）
+function setCheckNote_(me, no, name, note, quiet) {
   no = String(no || "").trim(); note = String(note || "").trim().slice(0, 100);
   const sh = sheet_(SHEET.reg), n = sh.getLastRow() - 1; if (n < 1 || !no) return { ok: false, error: "not-found" };
   const rows = sh.getRange(2, 1, n, REG_HEAD.length).getValues(); let hit = 0, old = "";
-  rows.forEach((r, i) => { if (String(r[C.checkNo - 1]).trim() === no && ckKey_(no, r[C.checkName - 1]) === ckKey_(no, name)) { old = old || String(r[C.checkNote - 1] || ""); sh.getRange(i + 2, C.checkNote).setValue(note); hit++; } });
+  rows.forEach((r, i) => {
+    const d = readRecord_(r); let touched = false;
+    d.payments.forEach((p, j) => {
+      if (!isCkPay_(p) || String(p.checkNo).trim() !== no || ckKey_(no, p.checkName) !== ckKey_(no, name)) return;
+      old = old || p.note || (d.payments.filter(isCkPay_)[0] === p ? String(r[C.checkNote - 1] || "") : "");
+      p.note = note; touched = true; hit++;
+      if (d.payments.filter(isCkPay_)[0] === p) sh.getRange(i + 2, C.checkNote).setValue(note);
+    });
+    if (touched) { payHead_(sh); sh.getRange(i + 2, C.pays).setValue(JSON.stringify(d.payments.map(p => { const o = Object.assign({}, p); delete o.amount; if (!o.note) delete o.note; return o; }))); }
+  });
   if (!hit) return { ok: false, error: "not-found" };
-  if (old !== note) audit_(me, "支票註記", "#" + no + " " + name, !note ? "刪除「" + old + "」" : old ? old + " → " + note : note);
+  if (!quiet && old !== note) audit_(me, "支票註記", "#" + no + " " + name, !note ? "刪除「" + old + "」" : old ? old + " → " + note : note);
   return { ok: true };
 }
 // 發點燈卡：只有已繳清的點燈報名可以標記；紀錄在處理紀錄裡
@@ -624,7 +775,7 @@ function setCard_(me, ref, given) {
 function setCancelled_(me, ref, cancelled) {
   const f = findRow_(ref);
   if (!f) return { ok: false, error: "not-found" };
-  if (cancelled && f.rec.paid) return { ok: false, error: "paid" };
+  if (cancelled && (f.rec.paid || f.rec.payments.length)) return { ok: false, error: "paid" };
   const d = f.rec;
   if (!cancelled && d.form === "lamp") { assignSeats_(d, usedSeats_(d.ref, recYear_(d)), d); writeData_(f, d); }
   f.sh.getRange(f.row, C.cancelled).setValue(cancelled);
@@ -665,6 +816,11 @@ function saveSettings_(s, me) {
   if (me && (me.role === "owner" || me.role === "admin") && s.handover && typeof s.handover === "object") {
     const h = {}; ["deputyConfirm", "deputyHand", "financeConfirm", "financeHand"].forEach(k => h[k] = s.handover[k] === true); s.handover = h;
   } else if (old.handover) s.handover = old.handover; else delete s.handover;
+  // 場次：法會或還庫；還庫各自的價格（每捆、每位蓮花燈）
+  s.events = s.events.filter(e => e && e.id && e.name).map(e => {
+    const o = { id: String(e.id).slice(0, 60), name: String(e.name).slice(0, 120), date: String(e.date || "").slice(0, 120), status: ["open", "paused", "hidden"].includes(e.status) ? e.status : "hidden" };
+    if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); }
+    return o; });
   delete s.seatsLeft;
   s.updatedAt = new Date().toISOString();
   sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(s));
@@ -682,12 +838,14 @@ function settingsDiff_(a, b) {
   if (at !== bt) out.push(bl.year + " 太歲生肖：" + (((bl.taisui || {})[bl.year]) ? bl.taisui[bl.year].join("") : "恢復預設"));
   const ae = {}; (a.events || []).forEach(e => ae[e.id] = e);
   (b.events || []).forEach(e => { const o = ae[e.id];
-    if (!o) out.push("新增法會「" + e.name + "」（" + (ST[e.status] || e.status) + "）");
+    const kz = evKind_(e) === "huanku" ? "還庫" : "法會";
+    if (!o) out.push("新增" + kz + "「" + e.name + "」（" + (ST[e.status] || e.status) + "）");
     else { if (o.name !== e.name) out.push("法會改名：" + o.name + " → " + e.name);
            if (o.status !== e.status) out.push("「" + e.name + "」：" + (ST[o.status] || o.status) + " → " + (ST[e.status] || e.status));
-           if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期：" + (e.date || "（空白）")); }
+           if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期：" + (e.date || "（空白）"));
+           if (evKind_(e) === "huanku" && JSON.stringify(kuPriceOf_(o)) !== JSON.stringify(kuPriceOf_(e))) out.push("「" + e.name + "」價格：每捆 $" + kuPriceOf_(e).bundle + "、蓮花燈 $" + kuPriceOf_(e).lotus); }
     delete ae[e.id]; });
-  Object.keys(ae).forEach(id => out.push("移除法會「" + ae[id].name + "」"));
+  Object.keys(ae).forEach(id => out.push("移除" + (evKind_(ae[id]) === "huanku" ? "還庫" : "法會") + "「" + ae[id].name + "」"));
   const HL = { deputyConfirm: "副堂主可以點收", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以點收", financeHand: "財務收的款要交" };
   const ah = hoPolicyOf_(a), bh = hoPolicyOf_(b);
   Object.keys(HL).forEach(k => { if (ah[k] !== bh[k]) out.push(HL[k] + "：" + (bh[k] ? "是" : "否")); });
@@ -895,22 +1053,21 @@ function hoBatches_() {
 function hoItems_() {
   const users = {}; readUsers_().forEach(u => users[u.id] = u);
   const P = hoPolicyOf_(getSettings_());
-  const who = d => { const last = (d.payLog || []).filter(x => x.action === "paid").pop();
-    const id = last ? (last.byId || "") : (d.paidById || ""), name = last ? last.by : (d.paidBy || "");
-    return { id: id || ("name:" + name), name: name }; };
   const items = [], cks = {};
+  // 一筆「款」：每一次收款的現金，或一整張支票（跟著第一次收它的人）
   listRows_().forEach(d => {
-    if (!d.paid || d.cancelled) return;
-    const w = who(d), isCk = d.payMethod === "check" || d.payMethod === "mix";
-    const cash = isCk ? (Number(d.cashPart) || 0) : (d.cashPart != null && d.cashPart !== "" ? Number(d.cashPart) : Number(d.totals && d.totals.all) || 0);
-    if (cash > 0) items.push({ key: "cash|" + d.ref, kind: "cash", amount: cash, refs: [{ ref: d.ref, name: d.contact && d.contact.name || "" }], by: w, at: d.paidAt || "" });
-    if (isCk) {
-      const k = "check|" + ckKey_(d.checkNo, d.checkName);
-      const c = cks[k] = cks[k] || { key: k, kind: "check", no: d.checkNo, name: d.checkName, amount: 0, used: 0, refs: [], by: w, at: d.paidAt || "" };
-      c.amount = Math.max(c.amount, Number(d.checkAmt) || 0); c.used += Number(d.checkPart) || 0;
-      c.refs.push({ ref: d.ref, name: d.contact && d.contact.name || "" });
-      if (d.paidAt && (!c.at || d.paidAt < c.at)) { c.at = d.paidAt; c.by = w; }   // 支票跟著第一次收它的人
-    }
+    if (d.cancelled) return;
+    d.payments.forEach(p => {
+      const w = { id: p.byId || ("name:" + p.by), name: p.by }, ref = { ref: d.ref, name: d.contact && d.contact.name || "" };
+      if (Number(p.cash) > 0) items.push({ key: payCashKey_(d.ref, p), kind: "cash", amount: Number(p.cash), refs: [ref], by: w, at: p.at || "" });
+      if (isCkPay_(p)) {
+        const k = "check|" + ckKey_(p.checkNo, p.checkName);
+        const c = cks[k] = cks[k] || { key: k, kind: "check", no: p.checkNo, name: p.checkName, amount: 0, used: 0, refs: [], by: w, at: p.at || "" };
+        c.amount = Math.max(c.amount, Number(p.checkAmt) || 0); c.used += Number(p.checkPart) || 0;
+        if (!c.refs.some(x => x.ref === d.ref)) c.refs.push(ref);
+        if (p.at && (!c.at || p.at < c.at)) { c.at = p.at; c.by = w; }   // 支票跟著第一次收它的人
+      }
+    });
   });
   Object.keys(cks).forEach(k => { const c = cks[k]; if (!c.amount) c.amount = c.used; delete c.used; items.push(c); });
   const state = {};
@@ -925,13 +1082,6 @@ function hoItems_() {
     if (st) { it.batch = st.id; it.stAt = st.at; if (st.to) it.to = st.to; }
   });
   return items;
-}
-// 這張報名表的款是不是已經送出交款（或更後面）：義工不能再改
-function hoRefLocked_(d) {
-  try {
-    const keys = ["cash|" + d.ref]; if (d.checkNo) keys.push("check|" + ckKey_(d.checkNo, d.checkName));
-    return hoItems_().some(it => keys.includes(it.key) && it.state !== "held");
-  } catch (e) { return false; }
 }
 const hoSum_ = list => ({ cash: list.filter(i => i.kind === "cash").reduce((s, i) => s + i.amount, 0),
   check: list.filter(i => i.kind === "check").reduce((s, i) => s + i.amount, 0), checks: list.filter(i => i.kind === "check").length });
