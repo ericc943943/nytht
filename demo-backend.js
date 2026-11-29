@@ -129,7 +129,7 @@ const MAX_FAILS = 8;          // PIN 或查詢連續打錯幾次就暫時鎖住
 const LOCK_MINUTES = 15;
 const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能由堂主、副堂主或財務處理
 
-const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄" };
+const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27 };
 const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN"];
@@ -188,7 +188,7 @@ function doGet(e) {
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
         if (!me) return out_({ ok: false, error: "auth" });
-        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles"], rows: listRows_().map(d => viewFor_(me, d)) });
+        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover"], rows: listRows_().map(d => viewFor_(me, d)) });
       }
       case "findCheck": {  // 收支票時：這張支票是不是已經用在別的報名表
         const me = checkLogin_(p.uid, p.pin);
@@ -199,6 +199,11 @@ function doGet(e) {
         const me = checkLogin_(p.uid, p.pin);
         if (!me || me.role === "volunteer") return out_({ ok: false, error: "auth" });
         return out_({ ok: true, rows: readAudit_(me) });
+      }
+      case "handover": {   // 交款：我手上的款、待確認、交款與入帳紀錄
+        const me = checkLogin_(p.uid, p.pin);
+        if (!me) return out_({ ok: false, error: "auth" });
+        return out_(hoView_(me));
       }
       case "lookup": return out_(lookup_(p.ref, p.phone));    // 信眾用編號＋電話查自己的報名
       case "findRefs": return out_(findRefs_(p.phone, p.name)); // 忘記報名編號：電話＋聯絡人姓名找回編號
@@ -228,6 +233,13 @@ function doPost(e) {
       case "saveSettings": if (!canSettings_(me)) return out_({ ok: false, error: "auth" });
                            return out_(saveSettings_(body.settings, me));
       case "userOp":       return out_(userOp_(me, body));
+      case "hoSubmit":     return out_(hoSubmit_(me, body.keys));
+      case "hoCancel":     return out_(hoSetStatus_(me, body.id, "cancel"));
+      case "hoConfirm":    return out_(hoSetStatus_(me, body.id, "confirm"));
+      case "hoReject":     return out_(hoSetStatus_(me, body.id, "reject", body.note));
+      case "hoVoid":       return out_(hoSetStatus_(me, body.id, "void"));
+      case "hoDirect":     return out_(hoDirect_(me, body.fromId, body.keys));
+      case "hoDeposit":    return out_(hoDeposit_(me, body.keys, body.date));
       default:             return out_({ ok: false, error: "unknown-action" });
     }
   } catch (err) {
@@ -454,7 +466,7 @@ function audit_(me, action, target, detail) {
   sh.appendRow([new Date(), me.name, action, target || "", detail || ""]);
 }
 // 支票相關的紀錄（有支票戶名、號碼）只給堂主、副堂主、財務看
-const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤"];
+const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤", "交款送出", "交款撤回", "交款確認", "交款退回", "當面收款", "入帳", "交款作廢", "入帳作廢"];
 function readAudit_(me) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET.audit);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -619,6 +631,7 @@ function setPaid_(me, ref, paid, pay, edit) {
   if (edit && !canMoney_(me) && !paidByMe_(me, f.rec)) return { ok: false, error: "not-mine" };
   if (paid && f.rec.cancelled) return { ok: false, error: "cancelled" };
   if (!paid && f.rec.paid && !canMoney_(me) && !paidByMe_(me, f.rec)) return { ok: false, error: "not-mine" };   // 別人收的款，要堂主或財務才能改回
+  if ((edit || !paid) && f.rec.paid && !canMoney_(me) && hoRefLocked_(f.rec)) return { ok: false, error: "handed" };   // 已送出交款的款，義工不能再改
   const now = new Date(), amount = f.rec.totals ? f.rec.totals.all : Number(f.sh.getRange(f.row, C.total).getValue()) || 0;
   const check = paid && pay && pay.method === "check";
   let ckName = "", ckNo = "", ckAmt = "", ckPart = "", cashPart = "", note = "", byCode = false;
@@ -728,6 +741,10 @@ function saveSettings_(s, me) {
     Object.keys(s.lamp.taisui).forEach(k => { const v = s.lamp.taisui[k]; if (/^\d{4}$/.test(k) && Array.isArray(v)) t[k] = v.filter(z => Z.indexOf(z) >= 0 && String(z).length === 1); });
     s.lamp.taisui = t;
   } else delete s.lamp.taisui;
+  // 交款職責（副堂主、財務能不能確認收款、自己收的款要不要交）：只有堂主和管理員能改
+  if (me && (me.role === "owner" || me.role === "admin") && s.handover && typeof s.handover === "object") {
+    const h = {}; ["deputyConfirm", "deputyHand", "financeConfirm", "financeHand"].forEach(k => h[k] = s.handover[k] === true); s.handover = h;
+  } else if (old.handover) s.handover = old.handover; else delete s.handover;
   delete s.seatsLeft;
   s.updatedAt = new Date().toISOString();
   sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(s));
@@ -751,6 +768,9 @@ function settingsDiff_(a, b) {
            if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期：" + (e.date || "（空白）")); }
     delete ae[e.id]; });
   Object.keys(ae).forEach(id => out.push("移除法會「" + ae[id].name + "」"));
+  const HL = { deputyConfirm: "副堂主可以確認收款", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以確認收款", financeHand: "財務收的款要交" };
+  const ah = hoPolicyOf_(a), bh = hoPolicyOf_(b);
+  Object.keys(HL).forEach(k => { if (ah[k] !== bh[k]) out.push(HL[k] + "：" + (bh[k] ? "是" : "否")); });
   return out.join("；");
 }
 
@@ -898,6 +918,174 @@ function sheet_(name) {
 }
 function out_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+
+/* ================= 交款與入帳 =================
+   錢的流向：經手人收款 →（交款）堂主、副堂主確認收到 →（入帳）存進銀行。
+   一筆「款」是：某一張報名表的現金，或一整張支票（支票跟著第一次收它的人走；別人用它的餘額不算多一張）。
+   「交款」分頁一列一批：H 開頭是交款（待確認／已確認／已退回／已撤回／已作廢），D 開頭是入帳（已入帳／已作廢）。 */
+const HO_HEAD = ["編號", "類型", "狀態", "交款人id", "交款人", "建立時間", "建立者", "確認時間", "確認者", "現金", "支票金額", "支票張數", "明細", "備註"];
+const HO_DEFAULT = { deputyConfirm: true, deputyHand: true, financeConfirm: false, financeHand: true };
+const hoPolicyOf_ = s => Object.assign({}, HO_DEFAULT, (s && s.handover) || {});
+// 能確認收款、按入帳的人：堂主一定可以；副堂主、財務看設定
+function hoCanConfirm_(me) {
+  if (!me || !me.active) return false;
+  const P = hoPolicyOf_(getSettings_());
+  return me.role === "owner" || (me.role === "deputy" && P.deputyConfirm) || (me.role === "finance" && P.financeConfirm);
+}
+// 這個人收的款要不要交：堂主不用；副堂主、財務看設定；其他人（管理員、網站管理員、義工）都要
+function hoMustHand_(role, P) {
+  if (role === "owner") return false;
+  if (role === "deputy") return P.deputyHand;
+  if (role === "finance") return P.financeHand;
+  return true;
+}
+function hoSheet_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(SHEET.handover);
+  if (!sh) { sh = ss.insertSheet(SHEET.handover); sh.getRange(1, 1, 1, HO_HEAD.length).setValues([HO_HEAD]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  return sh;
+}
+function hoBatches_() {
+  const sh = hoSheet_(), n = sh.getLastRow() - 1; if (n < 1) return [];
+  return sh.getRange(2, 1, n, HO_HEAD.length).getValues().map((r, i) => {
+    let items = []; try { items = JSON.parse(r[12] || "[]"); } catch (e) {}
+    const iso = v => v instanceof Date ? v.toISOString() : String(v || "");
+    return { row: i + 2, id: String(r[0]), type: String(r[1]), status: String(r[2]), fromId: String(r[3]), fromName: String(r[4]), createdAt: iso(r[5]), createdBy: String(r[6]),
+             doneAt: iso(r[7]), doneBy: String(r[8]), cash: Number(r[9]) || 0, check: Number(r[10]) || 0, checks: Number(r[11]) || 0, items: items, note: String(r[13] || "") };
+  });
+}
+// 目前所有的「款」和它在哪裡：held（經手人手上）、pending（交款待確認）、boss（堂主手上，未入帳）、banked（已入帳）
+function hoItems_() {
+  const users = {}; readUsers_().forEach(u => users[u.id] = u);
+  const P = hoPolicyOf_(getSettings_());
+  const who = d => { const last = (d.payLog || []).filter(x => x.action === "paid").pop();
+    const id = last ? (last.byId || "") : (d.paidById || ""), name = last ? last.by : (d.paidBy || "");
+    return { id: id || ("name:" + name), name: name }; };
+  const items = [], cks = {};
+  listRows_().forEach(d => {
+    if (!d.paid || d.cancelled) return;
+    const w = who(d), isCk = d.payMethod === "check" || d.payMethod === "mix";
+    const cash = isCk ? (Number(d.cashPart) || 0) : (d.cashPart != null && d.cashPart !== "" ? Number(d.cashPart) : Number(d.totals && d.totals.all) || 0);
+    if (cash > 0) items.push({ key: "cash|" + d.ref, kind: "cash", amount: cash, refs: [{ ref: d.ref, name: d.contact && d.contact.name || "" }], by: w, at: d.paidAt || "" });
+    if (isCk) {
+      const k = "check|" + ckKey_(d.checkNo, d.checkName);
+      const c = cks[k] = cks[k] || { key: k, kind: "check", no: d.checkNo, name: d.checkName, amount: 0, used: 0, refs: [], by: w, at: d.paidAt || "" };
+      c.amount = Math.max(c.amount, Number(d.checkAmt) || 0); c.used += Number(d.checkPart) || 0;
+      c.refs.push({ ref: d.ref, name: d.contact && d.contact.name || "" });
+      if (d.paidAt && (!c.at || d.paidAt < c.at)) { c.at = d.paidAt; c.by = w; }   // 支票跟著第一次收它的人
+    }
+  });
+  Object.keys(cks).forEach(k => { const c = cks[k]; if (!c.amount) c.amount = c.used; delete c.used; items.push(c); });
+  const state = {};
+  hoBatches_().forEach(b => b.items.forEach(it => {
+    if (b.type === "入帳" && b.status === "已入帳") state[it.key] = { s: "banked", id: b.id, at: b.doneAt };
+    else if (b.type === "交款" && (b.status === "已確認" || b.status === "待確認") && !(state[it.key] && state[it.key].s === "banked"))
+      state[it.key] = { s: b.status === "已確認" ? "boss" : "pending", id: b.id, at: b.status === "已確認" ? b.doneAt : b.createdAt, to: b.doneBy };
+  }));
+  items.forEach(it => {
+    const st = state[it.key], u = users[it.by.id];
+    it.state = st ? st.s : (u && !hoMustHand_(u.role, P) ? "boss" : "held");
+    if (st) { it.batch = st.id; it.stAt = st.at; if (st.to) it.to = st.to; }
+  });
+  return items;
+}
+// 這張報名表的款是不是已經送出交款（或更後面）：義工不能再改
+function hoRefLocked_(d) {
+  try {
+    const keys = ["cash|" + d.ref]; if (d.checkNo) keys.push("check|" + ckKey_(d.checkNo, d.checkName));
+    return hoItems_().some(it => keys.includes(it.key) && it.state !== "held");
+  } catch (e) { return false; }
+}
+const hoSum_ = list => ({ cash: list.filter(i => i.kind === "cash").reduce((s, i) => s + i.amount, 0),
+  check: list.filter(i => i.kind === "check").reduce((s, i) => s + i.amount, 0), checks: list.filter(i => i.kind === "check").length });
+function hoView_(me) {
+  const items = hoItems_(), P = hoPolicyOf_(getSettings_()), boss = hoCanConfirm_(me), money = canMoney_(me) || boss;
+  const pub = b => { const o = Object.assign({}, b); delete o.row; return o; };
+  const users = readUsers_();
+  const res = { ok: true, policy: P, canConfirm: boss, mustHand: hoMustHand_(me.role, P), canPolicy: me.role === "owner" || me.role === "admin",
+    mine: items.filter(i => i.by.id === me.id),
+    batches: hoBatches_().filter(b => money || b.fromId === me.id).map(pub).reverse() };
+  if (money) {
+    res.items = items;   // 全部的款（堂主、副堂主、財務看）
+    res.people = users.filter(u => items.some(i => i.by.id === u.id && i.state === "held")).map(u => ({ id: u.id, name: u.name }));
+  }
+  return res;
+}
+function hoNewId_(prefix) {
+  const tz = Session.getScriptTimeZone() || "America/New_York", p = prefix + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
+  const n = hoBatches_().filter(b => b.id.indexOf(p) === 0).length;
+  return p + ("0" + (n + 1)).slice(-2);
+}
+function hoWrite_(b) {
+  const sh = hoSheet_(), s = hoSum_(b.items);
+  const row = [b.id, b.type, b.status, b.fromId, b.fromName, b.createdAt ? new Date(b.createdAt) : new Date(), b.createdBy, b.doneAt ? new Date(b.doneAt) : "", b.doneBy || "", s.cash, s.check, s.checks,
+    JSON.stringify(b.items.map(i => ({ key: i.key, kind: i.kind, amount: i.amount, no: i.no, name: i.name, refs: i.refs }))), b.note || ""];
+  if (b.row) sh.getRange(b.row, 1, 1, HO_HEAD.length).setValues([row]); else sh.appendRow(row);
+  return s;
+}
+const hoMoney_ = s => "現金 $" + s.cash + "、支票 " + s.checks + " 張 $" + s.check;
+// 經手人送出交款（待確認）
+function hoSubmit_(me, keys) {
+  const P = hoPolicyOf_(getSettings_());
+  if (!hoMustHand_(me.role, P)) return { ok: false, error: "auth" };
+  const all = hoItems_(), pick = all.filter(i => (keys || []).includes(i.key));
+  if (!pick.length || pick.length !== (keys || []).length) return { ok: false, error: "stale" };
+  if (pick.some(i => i.by.id !== me.id || i.state !== "held")) return { ok: false, error: "stale" };
+  const b = { id: hoNewId_("H"), type: "交款", status: "待確認", fromId: me.id, fromName: me.name, createdAt: new Date().toISOString(), createdBy: me.name, items: pick };
+  const s = hoWrite_(b); audit_(me, "交款送出", b.id, hoMoney_(s));
+  return { ok: true, id: b.id };
+}
+// 堂主（或副堂主）當面收款：直接記成已確認
+function hoDirect_(me, fromId, keys) {
+  if (!hoCanConfirm_(me)) return { ok: false, error: "auth" };
+  if (!fromId || fromId === me.id) return { ok: false, error: "self" };
+  const all = hoItems_(), pick = all.filter(i => (keys || []).includes(i.key));
+  if (!pick.length || pick.length !== (keys || []).length || pick.some(i => i.by.id !== fromId || i.state !== "held")) return { ok: false, error: "stale" };
+  const now = new Date().toISOString();
+  const b = { id: hoNewId_("H"), type: "交款", status: "已確認", fromId: fromId, fromName: pick[0].by.name, createdAt: now, createdBy: me.name, doneAt: now, doneBy: me.name, items: pick, note: "當面收款" };
+  const s = hoWrite_(b); audit_(me, "當面收款", b.id, pick[0].by.name + "：" + hoMoney_(s));
+  return { ok: true, id: b.id };
+}
+// 入帳：堂主手上（未入帳）的款存進銀行
+function hoDeposit_(me, keys, date) {
+  if (!hoCanConfirm_(me)) return { ok: false, error: "auth" };
+  const all = hoItems_(), pick = all.filter(i => (keys || []).includes(i.key));
+  if (!pick.length || pick.length !== (keys || []).length || pick.some(i => i.state !== "boss")) return { ok: false, error: "stale" };
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) ? new Date(date + "T12:00:00") : new Date();
+  const b = { id: hoNewId_("D"), type: "入帳", status: "已入帳", fromId: me.id, fromName: me.name, createdAt: new Date().toISOString(), createdBy: me.name, doneAt: day.toISOString(), doneBy: me.name, items: pick };
+  const ds = /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) ? String(date) : Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/New_York", "yyyy-MM-dd");
+  const s = hoWrite_(b); audit_(me, "入帳", b.id, ds + "：" + hoMoney_(s));
+  return { ok: true, id: b.id };
+}
+// 撤回（送出的人，待確認時）、確認收到、退回（堂主、副堂主）、作廢（確認錯了；已入帳的款要先作廢那次入帳）
+function hoSetStatus_(me, id, op, note) {
+  const b = hoBatches_().find(x => x.id === String(id || "")); if (!b) return { ok: false, error: "not-found" };
+  const now = new Date().toISOString(), boss = hoCanConfirm_(me);
+  if (op === "cancel") {
+    if (b.type !== "交款" || b.status !== "待確認" || b.fromId !== me.id) return { ok: false, error: "auth" };
+    b.status = "已撤回"; b.doneAt = now; b.doneBy = me.name; hoWrite_(b); audit_(me, "交款撤回", b.id, ""); return { ok: true };
+  }
+  if (!boss) return { ok: false, error: "auth" };
+  if (op === "confirm" || op === "reject") {
+    if (b.type !== "交款" || b.status !== "待確認") return { ok: false, error: "stale" };
+    if (b.fromId === me.id) return { ok: false, error: "self" };
+    b.status = op === "confirm" ? "已確認" : "已退回"; b.doneAt = now; b.doneBy = me.name;
+    if (op === "reject") b.note = String(note || "").trim().slice(0, 200);
+    const s = hoWrite_(b); audit_(me, op === "confirm" ? "交款確認" : "交款退回", b.id, b.fromName + "：" + hoMoney_(s) + (op === "reject" && b.note ? "（" + b.note + "）" : ""));
+    return { ok: true };
+  }
+  if (op === "void") {
+    if (b.type === "交款") {
+      if (b.status !== "已確認") return { ok: false, error: "stale" };
+      const keys = b.items.map(i => i.key);
+      if (hoItems_().some(i => keys.includes(i.key) && i.state === "banked")) return { ok: false, error: "banked" };
+    } else if (b.status !== "已入帳") return { ok: false, error: "stale" };
+    b.status = "已作廢"; b.note = (b.note ? b.note + "；" : "") + "作廢：" + me.name; hoWrite_(b);
+    audit_(me, b.type === "交款" ? "交款作廢" : "入帳作廢", b.id, ""); return { ok: true };
+  }
+  return { ok: false, error: "bad-op" };
 }
 
   /* ================= Code.gs 結束 ================= */
