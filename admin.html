@@ -420,7 +420,7 @@ details.log li{margin:2px 0}
     <div id="logList" class="loglist"></div>
   </section>
 
-  <!-- 交款與入帳：經手人把款交給堂主（堂主、副堂主確認收到），堂主存進銀行（入帳） -->
+  <!-- 交款與入帳：經手人把款交給堂主（堂主、副堂主點收），堂主存進銀行（入帳） -->
   <section id="hoView" hidden>
     <div class="rpt-ctl">
       <h2 data-en="Hand over payments">交款</h2>
@@ -1467,7 +1467,7 @@ $("logList").addEventListener("click", e=>{ const b=e.target.closest("[data-open
 $("rPrint").addEventListener("click", ()=>window.print());
 
 /* ================= 交款與入帳 =================
-   經手人：勾選手上的款 →「送出交款」（待確認）→ 堂主或副堂主「確認收到」才算交接完成（也可以「退回」）。
+   經手人：勾選手上的款 →「送出交款」（待點收）→ 堂主或副堂主「確認點收」才算交接完成（也可以「退回」）。
    堂主、副堂主也可以「當面收款」直接確認；堂主手上的款存銀行時按「已入帳」。誰能確認、誰的款要交，在本頁最下面由堂主設定 */
 let HO=null, HOSEL={}, HOWHO="", HOERR="";
 const hoKindTxt = i => i.kind==="cash" ? t("現金","Cash") : `${t("支票","Check")} #${esc(i.no||"")}`;
@@ -1475,7 +1475,10 @@ const hoDesc = i => [i.kind==="check"?esc(i.name||""):"", (i.refs||[]).map(r=>`$
 const hoSum = list => { const c=list.filter(i=>i.kind==="cash").reduce((s,i)=>s+i.amount,0), ks=list.filter(i=>i.kind==="check"), k=ks.reduce((s,i)=>s+i.amount,0);
   return {cash:c, check:k, n:ks.length, all:c+k}; };
 const hoSumTxt = x => t(`現金 ${money(x.cash)}・支票 ${x.n} 張 ${money(x.check)}・合計 ${money(x.all)}`,`Cash ${money(x.cash)} · ${x.n} ${pl(x.n,"check")} ${money(x.check)} · Total ${money(x.all)}`);
-const hoStatusTxt = s => EN() ? ({"待確認":"Waiting for confirmation","已確認":"Received","已退回":"Returned","已撤回":"Withdrawn","已作廢":"Voided","已入帳":"Deposited"}[s]||s) : s;
+// 用詞：義工手上 → 待點收 →（堂主那邊）已點收／（義工那邊）已交付 → 已入帳
+const hoBossView = () => !!(HO && (HO.canConfirm || HO.items)) || canMoney();
+const hoStatusTxt = s => EN() ? ({"待確認":"Waiting to be checked","已確認":hoBossView()?"Checked in":"Handed over","已退回":"Returned","已撤回":"Withdrawn","已作廢":"Voided","已入帳":"Deposited"}[s]||s)
+  : ({"待確認":"待點收","已確認":hoBossView()?"已點收":"已交付"}[s]||s);
 function hoItemHTML(i, grp){
   const box = grp ? `<input type="checkbox" data-hk="${esc(i.key)}" data-hg="${grp}" ${HOSEL[grp]&&HOSEL[grp].has(i.key)?"checked":""} aria-label="${t("選取","Select")}">` : "";
   return `<label class="hoitem${grp?"":" noin"}">${box}<span class="hk ${i.kind}">${hoKindTxt(i)}</span><span class="hdesc">${hoDesc(i)}</span><span class="hamt">${money(i.amount)}</span></label>`;
@@ -1487,8 +1490,8 @@ function hoWhereTable(items, mineOnly){
   if(mineOnly) rows.push(row(t("還在我手上","Still with me"),items.filter(i=>i.state==="held")));
   else { const by={}; items.filter(i=>i.state==="held").forEach(i=>{ (by[i.by.id]=by[i.by.id]||{name:i.by.name,l:[]}).l.push(i); });
     Object.keys(by).forEach(k=>rows.push(row(esc(by[k].name),by[k].l))); }
-  rows.push(row(t("（交款待確認）","(Waiting for confirmation)"),items.filter(i=>i.state==="pending")));
-  if(mineOnly) rows.push(row(t("已交出","Handed over"),items.filter(i=>i.state==="boss"||i.state==="banked")));
+  rows.push(row(t("（待點收）","(Waiting to be checked)"),items.filter(i=>i.state==="pending")));
+  if(mineOnly) rows.push(row(t("已交付","Handed over"),items.filter(i=>i.state==="boss"||i.state==="banked")));
   else { rows.push(row(`<b>${t("堂主手上（未入帳）","Temple head (not deposited)")}</b>`,items.filter(i=>i.state==="boss")));
     rows.push(row(t("已入帳","Deposited"),items.filter(i=>i.state==="banked"))); }
   return table([t("在誰手上","Held by"),[t("現金","Cash"),"num"],[t("支票","Checks"),"num"],[t("合計","Total"),"num"]], rows);
@@ -1498,13 +1501,13 @@ let HO_RPT=null;
 function hoRefTag(ref){
   const items=HO_RPT?(HO_RPT.items||HO_RPT.mine||[]):[]; const mine=items.filter(i=>(i.refs||[]).some(x=>x.ref===ref)); if(!mine.length) return "";
   const ord={held:0,pending:1,boss:2,banked:3}, st=mine.map(i=>i.state).sort((a,b)=>ord[a]-ord[b])[0];
-  return {pending:t("交款待確認","Pending hand-over"),boss:t("已交堂主","Handed over"),banked:t("已入帳","Deposited")}[st]||"";
+  return {pending:t("待點收","Waiting to be checked"),boss:canMoney()?t("已點收","Checked in"):t("已交付","Handed over"),banked:t("已入帳","Deposited")}[st]||"";
 }
 function hoPick(grp, list){ if(!HOSEL[grp]) HOSEL[grp]=new Set(list.map(i=>i.key)); return list.filter(i=>HOSEL[grp].has(i.key)); }
 function hoBatchItems(b){ return `<div class="holist">${(b.items||[]).map(i=>hoItemHTML(i)).join("")}</div>`; }
 function renderHO(){
   const me=sess()||{}, body=$("hoBody");
-  $("hoHint").textContent = t("義工收的款交給堂主，堂主確認收到後，責任就轉到堂主。","Volunteers hand their collections to the temple head; once confirmed, responsibility passes to the temple head.");
+  $("hoHint").textContent = t("義工收的款交給堂主，堂主點收後，責任就轉到堂主。","Volunteers hand their collections to the temple head; once checked in, responsibility passes to the temple head.");
   if(HOERR){ body.innerHTML=`<div class="hocard"><p class="homsg err">${esc(HOERR)}</p></div>`; return; }
   if(!HO){ body.innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`; return; }
   const H=HO, out=[], mine=(H.mine||[]).filter(i=>i.state==="held");
@@ -1515,9 +1518,9 @@ function renderHO(){
       ${mine.length?`<div class="holist">${mine.map(i=>hoItemHTML(i,"mine")).join("")}</div><div class="hosum" data-hsum="mine">${hoSumTxt(hoSum(pk))}</div>
       <div class="hoact"><button class="btn primary" type="button" data-hdo="submit">${t("送出交款","Hand over")}</button><span class="homsg" data-hmsg="mine"></span></div>`
       :`<p>${t("目前手上沒有款。","Nothing to hand over right now.")}</p>`}</div>`);
-    (H.batches||[]).filter(b=>b.type==="交款"&&b.status==="待確認"&&b.fromId===me.uid).forEach(b=>out.push(`<div class="hocard pend"><h3>${t("已送出，等堂主確認","Sent — waiting for confirmation")}<small>${esc(b.id)}・${fmtDate(b.createdAt)}</small></h3>
+    (H.batches||[]).filter(b=>b.type==="交款"&&b.status==="待確認"&&b.fromId===me.uid).forEach(b=>out.push(`<div class="hocard pend"><h3>${t("已送出，等堂主點收","Sent — waiting to be checked in")}<small>${esc(b.id)}・${fmtDate(b.createdAt)}</small></h3>
       ${hoBatchItems(b)}<div class="hosum">${hoSumTxt({cash:b.cash,check:b.check,n:b.checks,all:b.cash+b.check})}</div>
-      <p class="hint">${t("堂主確認收到以前，這些款還算在您手上。","Until confirmed, these still count as yours.")}</p>
+      <p class="hint">${t("堂主點收以前，這些款還算在您手上。","Until checked in, these still count as yours.")}</p>
       <div class="hoact"><button class="btn ghost" type="button" data-hdo="cancel" data-hid="${esc(b.id)}">${t("撤回","Withdraw")}</button></div></div>`));
   } else if((H.mine||[]).length) out.push(`<div class="hocard"><p>${t("您收的款直接算堂主手上，不用交款。","Payments you take count as the temple head's directly; no hand-over needed.")}</p></div>`);
   if(H.canConfirm){
@@ -1525,10 +1528,10 @@ function renderHO(){
     const pend=(H.batches||[]).filter(b=>b.type==="交款"&&b.status==="待確認"&&b.fromId!==me.uid);
     pend.forEach(b=>out.push(`<div class="hocard pend"><h3>${t(`${esc(b.fromName)} 的交款`,`From ${esc(b.fromName)}`)}<small>${esc(b.id)}・${fmtDate(b.createdAt)}</small></h3>
       ${hoBatchItems(b)}<div class="hosum">${hoSumTxt({cash:b.cash,check:b.check,n:b.checks,all:b.cash+b.check})}</div>
-      <div class="hoact"><button class="btn primary" type="button" data-hdo="confirm" data-hid="${esc(b.id)}">${t("確認收到","Confirm received")}</button>
+      <div class="hoact"><button class="btn primary" type="button" data-hdo="confirm" data-hid="${esc(b.id)}">${t("確認點收","Check in")}</button>
         <input type="text" data-hnote="${esc(b.id)}" placeholder="${t("退回原因，例：少一張支票 #221","Reason, e.g. missing check #221")}" maxlength="200"><button class="btn ghost" type="button" data-hdo="reject" data-hid="${esc(b.id)}">${t("退回","Return")}</button></div>
       <span class="homsg" data-hmsg="${esc(b.id)}"></span></div>`));
-    if(!pend.length) out.push(`<div class="hocard"><h3>${t("待確認的交款","Hand-overs to confirm")}</h3><p>${t("目前沒有。","None right now.")}</p></div>`);
+    if(!pend.length) out.push(`<div class="hocard"><h3>${t("待點收的交款","Hand-overs to check in")}</h3><p>${t("目前沒有。","None right now.")}</p></div>`);
     // 3. 當面收款
     const people=(H.people||[]).filter(u=>u.id!==me.uid);
     if(people.length){
@@ -1537,7 +1540,7 @@ function renderHO(){
       out.push(`<div class="hocard"><h3>${t("當面收款","Receive in person")}<small>${t("經手人當面交給您時","When someone hands it to you directly")}</small></h3>
         <div class="hochips">${people.map(u=>`<button class="pillbtn" type="button" data-hwho="${esc(u.id)}" aria-pressed="${u.id===HOWHO}">${esc(u.name)}</button>`).join("")}</div>
         ${HOWHO?`<div class="holist">${theirs.map(i=>hoItemHTML(i,"direct:"+HOWHO)).join("")}</div><div class="hosum" data-hsum="direct:${esc(HOWHO)}">${hoSumTxt(hoSum(pk))}</div>
-        <div class="hoact"><button class="btn primary" type="button" data-hdo="direct">${t("確認收到","Confirm received")}</button><span class="homsg" data-hmsg="direct"></span></div>`:`<p class="hint">${t("先點經手人的名字。","Tap a name first.")}</p>`}</div>`);
+        <div class="hoact"><button class="btn primary" type="button" data-hdo="direct">${t("確認點收","Check in")}</button><span class="homsg" data-hmsg="direct"></span></div>`:`<p class="hint">${t("先點經手人的名字。","Tap a name first.")}</p>`}</div>`);
     }
     // 4. 堂主手上（還沒入帳）→ 入帳
     const boss=(H.items||[]).filter(i=>i.state==="boss"), pk=hoPick("dep", boss);
@@ -1560,9 +1563,9 @@ function renderHO(){
   // 7. 交款職責（堂主、管理員）
   if(H.canPolicy){ const P=H.policy||{};
     const cb=(k,zh,en)=>`<label><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""}> ${t(zh,en)}</label>`;
-    out.push(`<div class="hocard hopol"><h3>${t("交款職責","Hand-over roles")}<small>${t("堂主一定可以確認收款，自己收的款不用交","The temple head can always confirm and never hands over")}</small></h3>
-      ${cb("deputyConfirm","副堂主可以確認收款、入帳","Deputy can confirm and deposit")}${cb("deputyHand","副堂主自己收的款要交給堂主","Deputy hands over their own payments")}
-      ${cb("financeConfirm","財務可以確認收款、入帳","Finance can confirm and deposit")}${cb("financeHand","財務自己收的款要交給堂主","Finance hands over their own payments")}
+    out.push(`<div class="hocard hopol"><h3>${t("交款職責","Hand-over roles")}<small>${t("堂主一定可以點收，自己收的款不用交","The temple head can always check in and never hands over")}</small></h3>
+      ${cb("deputyConfirm","副堂主可以點收、入帳","Deputy can check in and deposit")}${cb("deputyHand","副堂主自己收的款要交給堂主","Deputy hands over their own payments")}
+      ${cb("financeConfirm","財務可以點收、入帳","Finance can check in and deposit")}${cb("financeHand","財務自己收的款要交給堂主","Finance hands over their own payments")}
       <div class="hoact"><button class="btn ghost" type="button" data-hdo="policy">${t("儲存","Save")}</button><span class="homsg" data-hmsg="policy"></span></div></div>`);
   }
   body.innerHTML=out.join("");
@@ -1579,7 +1582,7 @@ $("hoBody").addEventListener("change", e=>{
   c.checked?HOSEL[g].add(c.dataset.hk):HOSEL[g].delete(c.dataset.hk);
   const list=(g==="mine"?(HO.mine||[]):(HO.items||[])).filter(i=>HOSEL[g].has(i.key)); const el=document.querySelector(`[data-hsum="${g}"]`); if(el) el.textContent=hoSumTxt(hoSum(list));
 });
-const HO_ERR = e => ({stale:t("資料已經變動，請重新整理再試。","Things have changed — please try again."),self:t("不能確認自己的交款。","You can't confirm your own hand-over."),
+const HO_ERR = e => ({stale:t("資料已經變動，請重新整理再試。","Things have changed — please try again."),self:t("不能點收自己的交款。","You can't check in your own hand-over."),
   banked:t("這批款已經入帳，要先作廢那次入帳。","Already deposited — void that deposit first."),auth:t("沒有權限。","Not allowed.")}[e]||t("失敗了，請再試一次。","Failed — please try again."));
 $("hoBody").addEventListener("click", async e=>{
   const w=e.target.closest("[data-hwho]"); if(w){ HOWHO=w.dataset.hwho===HOWHO?"":w.dataset.hwho; renderHO(); return; }
@@ -1591,11 +1594,11 @@ $("hoBody").addEventListener("click", async e=>{
     if(op==="submit"){ if(!keys("mine").length) return say("mine",t("請先勾選。","Tick something first.")); if(!confirm(t(`送出交款：${hoSumTxt(hoSum((HO.mine||[]).filter(i=>HOSEL.mine.has(i.key))))}？`,`Hand over ${hoSumTxt(hoSum((HO.mine||[]).filter(i=>HOSEL.mine.has(i.key))))}?`))) return;
       b.disabled=true; await API.ho("hoSubmit",{keys:keys("mine")}); }
     else if(op==="cancel"){ if(!confirm(t("撤回這次交款？","Withdraw this hand-over?"))) return; b.disabled=true; await API.ho("hoCancel",{id}); }
-    else if(op==="confirm"){ if(!confirm(t("點清現金和支票了嗎？確認收到後，責任就轉到您身上。","Have you counted the cash and checks? Once confirmed, you're responsible for them."))) return; b.disabled=true; await API.ho("hoConfirm",{id}); }
+    else if(op==="confirm"){ if(!confirm(t("點清現金和支票了嗎？點收後，責任就轉到您身上。","Have you counted the cash and checks? Once checked in, you're responsible for them."))) return; b.disabled=true; await API.ho("hoConfirm",{id}); }
     else if(op==="reject"){ const n=(document.querySelector(`[data-hnote="${id}"]`)?.value||"").trim(); if(!n) return say(id,t("請寫退回原因。","Please write a reason."));
       b.disabled=true; await API.ho("hoReject",{id,note:n}); }
     else if(op==="direct"){ const g="direct:"+HOWHO; if(!keys(g).length) return say("direct",t("請先勾選。","Tick something first."));
-      if(!confirm(t("點清現金和支票了嗎？確認收到後，責任就轉到您身上。","Have you counted the cash and checks? Once confirmed, you're responsible for them."))) return; b.disabled=true; await API.ho("hoDirect",{fromId:HOWHO,keys:keys(g)}); HOWHO=""; }
+      if(!confirm(t("點清現金和支票了嗎？點收後，責任就轉到您身上。","Have you counted the cash and checks? Once checked in, you're responsible for them."))) return; b.disabled=true; await API.ho("hoDirect",{fromId:HOWHO,keys:keys(g)}); HOWHO=""; }
     else if(op==="deposit"){ if(!keys("dep").length) return say("dep",t("請先勾選。","Tick something first."));
       if(!confirm(t("這些款已經存進銀行了嗎？","Have these been deposited?"))) return; b.disabled=true; await API.ho("hoDeposit",{keys:keys("dep"),date:$("hoDate").value}); }
     else if(op==="void"){ if(!confirm(t(`作廢 ${id}？這些款會回到前一個狀態。`,`Void ${id}? The payments go back to their previous state.`))) return; await API.ho("hoVoid",{id}); }

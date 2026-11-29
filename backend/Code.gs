@@ -380,7 +380,7 @@ function audit_(me, action, target, detail) {
   sh.appendRow([new Date(), me.name, action, target || "", detail || ""]);
 }
 // 支票相關的紀錄（有支票戶名、號碼）只給堂主、副堂主、財務看
-const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤", "交款送出", "交款撤回", "交款確認", "交款退回", "當面收款", "入帳", "交款作廢", "入帳作廢"];
+const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤", "交款送出", "交款撤回", "交款點收", "交款退回", "當面收款", "入帳", "交款作廢", "入帳作廢"];
 function readAudit_(me) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET.audit);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -682,7 +682,7 @@ function settingsDiff_(a, b) {
            if ((o.date || "") !== (e.date || "")) out.push("「" + e.name + "」日期：" + (e.date || "（空白）")); }
     delete ae[e.id]; });
   Object.keys(ae).forEach(id => out.push("移除法會「" + ae[id].name + "」"));
-  const HL = { deputyConfirm: "副堂主可以確認收款", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以確認收款", financeHand: "財務收的款要交" };
+  const HL = { deputyConfirm: "副堂主可以點收", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以點收", financeHand: "財務收的款要交" };
   const ah = hoPolicyOf_(a), bh = hoPolicyOf_(b);
   Object.keys(HL).forEach(k => { if (ah[k] !== bh[k]) out.push(HL[k] + "：" + (bh[k] ? "是" : "否")); });
   return out.join("；");
@@ -987,7 +987,7 @@ function hoSetStatus_(me, id, op, note) {
     if (b.fromId === me.id) return { ok: false, error: "self" };
     b.status = op === "confirm" ? "已確認" : "已退回"; b.doneAt = now; b.doneBy = me.name;
     if (op === "reject") b.note = String(note || "").trim().slice(0, 200);
-    const s = hoWrite_(b); audit_(me, op === "confirm" ? "交款確認" : "交款退回", b.id, b.fromName + "：" + hoMoney_(s) + (op === "reject" && b.note ? "（" + b.note + "）" : ""));
+    const s = hoWrite_(b); audit_(me, op === "confirm" ? "交款點收" : "交款退回", b.id, b.fromName + "：" + hoMoney_(s) + (op === "reject" && b.note ? "（" + b.note + "）" : ""));
     return { ok: true };
   }
   if (op === "void") {
