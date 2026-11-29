@@ -424,7 +424,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       </article>
     </section>
 
-    <section class="formcard helpcard" id="helpCard" style="margin-bottom:14px">
+    <section class="formcard helpcard" id="helpCard">
       <h2 data-en="Which lamps should I light?">我需要點什麼燈？</h2>
       <div class="tsbar" id="tsBar"></div>
       <details class="tsinfo" id="tsInfo"></details>
@@ -1435,7 +1435,8 @@ function renderEvents(){
   const lampD=cardDay(lampYear()), lampRank = lampD && lampD>=today0() && !["hidden","ended"].includes(effState(SETTINGS.lamp)) ? [-1,0] : [1,0];
   const best = list => list.map(evRank).sort(cmpRank)[0] || [9,0];
   const box=$("lampCard").parentNode;
-  [["lampCard",lampRank],["kuCard",best(kus)],["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>box.appendChild($(id)));
+  // 「我需要點什麼燈？」一律緊接在點燈卡片後面
+  [["lampCard",lampRank],["kuCard",best(kus)],["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>{ box.appendChild($(id)); if(id==="lampCard") box.appendChild($("helpCard")); });
   // 所有法會都設為「不顯示」時，整張法會卡片收起來，首頁只剩點燈
   $("fahuiCard").hidden = !shown.length;
   $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
