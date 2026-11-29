@@ -389,7 +389,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
         <h2 id="lampTitle"></h2>
         <div class="lampprice" id="lampPrice"></div>
         <ul class="chips row" id="lampChips"></ul>
-        <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — either the lunar or the Western calendar is fine.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，農曆或國曆都可以。</p>
+        <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，國曆或農曆都可以。</p>
         <button class="btn primary block" data-start="lamp" id="lampBtn" type="button">點燈報名</button>
         <p class="note" data-resume="lamp" hidden><span data-en="Your unfinished form has been saved. Press the button above to continue. ">您上次填到一半的資料還在，按上面的按鈕會接著填。</span><button class="linkbtn" data-clear="lamp" type="button" data-en="Start over">清除重填</button></p>
       </article>
@@ -598,7 +598,7 @@ const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">"
 const uid = () => Math.random().toString(36).slice(2,9);
 
 /* ================= 狀態 ================= */
-const blankDate = () => ({cal:"lunar", y:"", m:"", leap:false, d:"", h:""});
+const blankDate = (cal="solar") => ({cal, y:"", m:"", leap:false, d:"", h:""});
 const newLamp = () => ({id:uid(), name:"", gender:"", birth:blankDate(), types:{}});
 const newSoul = () => ({id:uid(), type:"往生者", name:"", title:"", birth:blankDate(), death:blankDate(), age:"", sponsor:""});
 const newMeal = () => ({id:uid(), name:"", amount:""});
@@ -737,8 +737,8 @@ const VIEWS = {
 
   lamp(){ const LF=isLampForm(); return `<h2>${t("點燈名單","Who is the lamp for?")}</h2><p class="lead">${LF
       ? t("請填每一位要點燈的人，並勾選要點哪幾盞燈。","Enter each person who will have a lamp, and check which lamps.")
-      : t(`蓮花福慧燈每位 $${CONFIG.prices.lamp}。請填每一位要點燈的人。`,`Lotus Lamp: $${CONFIG.prices.lamp} per person. Enter each person.`)}${t("生日用農曆或國曆都可以，堂裡會依生肖與年紀辦理制改。",
-      " The birthday can be on the lunar or the Western calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).")}</p>
+      : t(`蓮花福慧燈每位 $${CONFIG.prices.lamp}。請填每一位要點燈的人。`,`Lotus Lamp: $${CONFIG.prices.lamp} per person. Enter each person.`)}${t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。",
+      " The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).")}</p>
     ${S.lamps.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.lamps.length>1?`<button class="linkbtn" data-del="lamps:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${text(`lamps.${p.id}.name`,t("姓名","Full name"),p.name,{hint:t("","Chinese name if you have one, otherwise English")})}
@@ -1321,10 +1321,10 @@ function nextPerson(){ S=freshState("lamp"); CUR=null; LOOKUP_PHONE=""; $("slip"
   ["lkRef","lkPhone"].forEach(id=>{ if($(id)) $(id).value=""; });
   if(EN()){ LANG="zh"; try{ localStorage.setItem("tsuhui-lang","zh"); }catch(e){} applyLang(); }   // 下一位從中文開始
   refreshResume(); renderMySlips(); show("home"); }
-// 共用裝置放著不動：完成畫面 3 分鐘、填到一半 15 分鐘，就清掉回首頁
+// 共用裝置放著不動：完成畫面 3 分鐘、填到一半 30 分鐘，就清掉回首頁
 let idleT=null;
 function kioskIdle(){ if(!KIOSK) return; clearTimeout(idleT); if(!$("home").hidden) return;
-  idleT=setTimeout(nextPerson, (!$("done").hidden ? 3 : 15)*60*1000); }
+  idleT=setTimeout(nextPerson, (!$("done").hidden ? 3 : 30)*60*1000); }
 if(KIOSK){ ["click","keydown","input","touchstart","scroll"].forEach(ev=>document.addEventListener(ev, kioskIdle, {passive:true, capture:true}));
   new MutationObserver(kioskIdle).observe(document.body, {subtree:true, attributes:true, attributeFilter:["hidden"]}); }
 // 首頁最下面：把這台裝置設成（或取消）堂裡的共用裝置
