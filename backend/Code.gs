@@ -34,14 +34,24 @@ const DEFAULT_SETTINGS = {
   lamp: { status: "open", year: DEFAULT_LAMP_YEAR, prices: { "光明燈": 120, "文昌燈": 120, "太歲燈": 120, "財神燈": 120 } },
   events: [
     { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
-    { id: "2027-spring-lidou", name: "春季祈安禮斗法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
-    { id: "2027-autumn-lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
+    { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", date: "", status: "hidden" },
+    { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
     { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
   ],
 };
 // 還庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
 // 內建場次：每年固定辦，不能改名稱和種類、不能移除；日期、價格、開放與否在後台設定
+// 禮斗：預設的斗和價格（每一場可以在後台改、增減）
+const DOU_DEFAULT = [
+  ["三清道祖斗", 1300], ["虛空地母斗", 1300], ["瑤池金母斗", 1300], ["玉皇大天尊斗", 1300], ["斗姆斗", 1300],
+  ["太乙救苦天尊斗", 1200], ["趙公明斗", 1200], ["華佗斗", 1200], ["文昌帝君斗", 1200],
+  ["東斗", 900], ["西斗", 900], ["南斗", 900], ["北斗", 900], ["中斗", 900], ["五路財神斗", 880],
+  ["天上聖母斗", 420], ["觀世音菩薩斗", 420], ["王三娘斗", 420], ["二郎神斗", 420], ["齊天大聖斗", 420], ["地藏王斗", 420],
+  ["土地正神斗", 420], ["靖姑斗", 420], ["濟公活佛斗", 420], ["關聖帝君斗", 420], ["平安斗", 260],
+].map(([name, price]) => ({ name: name, price: price }));
 const BUILTIN_EVENTS = [
+  { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
+  { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", price: { chaodu: 160, lotus: 60 } },
   { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
 ];
@@ -52,6 +62,7 @@ function applyBuiltins_(s) {
     e.builtin = true; e.name = b.name;
     if (b.kind) e.kind = b.kind; else delete e.kind;
     if (b.price.mode) e.price = Object.assign({}, b.price, e.price || {}, { mode: b.price.mode });   // 地母一定是擲杯計價
+    if (b.kind === "lidou" && !(e.price && Array.isArray(e.price.dou) && e.price.dou.length)) e.price = { dou: JSON.parse(JSON.stringify(DOU_DEFAULT)) };
   });
   return s;
 }
@@ -66,7 +77,7 @@ const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能�
 const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼", "收款明細", "已收"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27, pays: 28, recv: 29 };
-const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫" };
+const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫", lidou: "禮斗" };
 const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email"];
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
 
@@ -129,7 +140,7 @@ function doGet(e) {
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
         if (!me) return out_({ ok: false, error: "auth" });
-        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku"], rows: listRows_().map(d => viewFor_(me, d)) });
+        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku", "lidou"], rows: listRows_().map(d => viewFor_(me, d)) });
       }
       case "findCheck": {  // 收支票時：這張支票是不是已經用在別的報名表
         const me = checkLogin_(p.uid, p.pin);
@@ -194,8 +205,8 @@ function submit_(d) {
   if (!d || !d.contact || !d.form) return { ok: false, error: "bad-data" };
   const st = getSettings_();
   if (d.form === "lamp" && !inWindow_(st.lamp)) return { ok: false, error: "closed" };
-  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || !inWindow_(ev) || evKind_(ev) !== (d.form === "huanku" ? "huanku" : "fahui")) return { ok: false, error: "closed" };
-    if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else { d.form = "fahui"; d.fahuiPrice = fahuiPriceOf_(ev); } }
+  if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || !inWindow_(ev) || evKind_(ev) !== (["huanku", "lidou"].includes(d.form) ? d.form : "fahui")) return { ok: false, error: "closed" };
+    if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else if (d.form === "lidou") d.douPrice = douPriceOf_(ev); else { d.form = "fahui"; d.fahuiPrice = fahuiPriceOf_(ev); } }
   if (d.form === "lamp") d.lampPrice = lampPriceOf_(st);   // 價格存在每一筆報名裡：之後後台改價格，已報名的不受影響
 
   const sh = sheet_(SHEET.reg);
@@ -210,7 +221,7 @@ function submit_(d) {
   }
   // 報名編號由這裡決定：L（點燈）／F（法會）／K（還庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  const prefix = ({ lamp: "L", huanku: "K" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
+  const prefix = ({ lamp: "L", huanku: "K", lidou: "D" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
   if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => {
     const v = String(r[0]); if (v.indexOf(prefix) === 0) maxNo = Math.max(maxNo, Number(v.slice(prefix.length)) || 0);
@@ -240,15 +251,22 @@ function submit_(d) {
 // 只留下報名需要的欄位（金額、燈位、繳費狀態一律由後端決定）
 function cleanData_(d) {
   // 追加報名：記下原本的報名編號（格式不對就不記）
-  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFK]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
+  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFKD]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
   normLamps_(d);
   if (d.form === "huanku") normKu_(d); else delete d.ku;
+  if (d.form === "lidou") normDou_(d); else delete d.dou;
   delete d.totals; delete d.paid; delete d.paidAt; delete d.paidBy; delete d.payLog; delete d.cancelled; delete d.sample;
   delete d.payments; delete d.received; delete d.due; delete d.balance; delete d.paidById;
   (d.lamps || []).forEach(p => { delete p.seats; if (!p.pid) p.pid = Utilities.getUuid().slice(0, 8); });
 }
 
 function calcTotals_(d) {
+  if (d.form === "lidou") {   // 禮斗：每一位認的每一個斗照價格加總
+    const pm = {}; ((d.douPrice || {}).dou || []).forEach(x => pm[x.name] = x.price);
+    const byDou = {}; let all = 0;
+    (d.dou || []).forEach(p => (p.dou || []).forEach(n => { const v = pm[n] || 0; byDou[n] = byDou[n] || { name: n, count: 0, amount: 0 }; byDou[n].count++; byDou[n].amount += v; all += v; }));
+    return { byDou: byDou, all: all };
+  }
   if (d.form === "huanku") {   // 還庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
     const pr = d.kuPrice || KU_PRICE, ku = d.ku || [];
     if (pr.mode === "fixed") return { each: pr.each, persons: ku.length, lotus: 0, bundles: 0, bundleAmt: 0, pending: 0, all: ku.length * pr.each };
@@ -288,7 +306,24 @@ const ymd_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
 function cleanWindow_(o, e) { const f = ymd_(e.openFrom), t = ymd_(e.openTo); if (f) o.openFrom = f; else delete o.openFrom; if (t && (!f || t >= f)) o.openTo = t; else delete o.openTo; return o; }
 
 /* ================= 還庫 ================= */
-const evKind_ = ev => ev && ev.kind === "huanku" ? "huanku" : "fahui";
+const evKind_ = ev => ev && ["huanku", "lidou"].includes(ev.kind) ? ev.kind : "fahui";
+// 禮斗的斗清單：[{name, price}]（名稱不能重複）
+function douPriceOf_(ev) {
+  const src = (ev && ev.price && Array.isArray(ev.price.dou) && ev.price.dou.length) ? ev.price.dou : DOU_DEFAULT, seen = {}, out = [];
+  src.slice(0, 80).forEach(x => { const n = String(x && x.name || "").trim().slice(0, 30); if (!n || seen[n]) return; seen[n] = 1; out.push({ name: n, price: priceNum_(x.price, 0) }); });
+  return { dou: out };
+}
+// 禮斗：每一位的姓名、性別、生日、生肖，和認的斗（可以好幾個）
+function normDou_(d) {
+  const ok = {}; ((d.douPrice || {}).dou || []).forEach(x => ok[x.name] = 1);
+  d.dou = (Array.isArray(d.dou) ? d.dou : []).slice(0, 60).map(p => {
+    const y = p.birth && p.birth.lunar && Number(p.birth.lunar.year);
+    const z = y ? ZODIAC_[((y - 4) % 12 + 12) % 12] : (ZODIAC_.indexOf(p.zodiac) >= 0 && String(p.zodiac).length === 1 ? p.zodiac : "");
+    const pick = []; (Array.isArray(p.dou) ? p.dou : []).forEach(n => { n = String(n || ""); if (ok[n] && pick.indexOf(n) < 0) pick.push(n); });
+    return { pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
+             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, dou: pick };
+  }).filter(p => p.name && p.dou.length);
+}
 function kuPriceOf_(ev) {
   const p = (ev && ev.price) || {}, n = (v, def) => { const x = Number(v); return x >= 0 && x <= 100000 ? Math.round(x * 100) / 100 : def; };
   return p.mode === "fixed" ? { mode: "fixed", each: n(p.each, 0) } : { mode: "cast", bundle: n(p.bundle, KU_PRICE.bundle), lotus: n(p.lotus, KU_PRICE.lotus) };
@@ -546,7 +581,7 @@ function findRefs_(phone, name) {
   if (fails >= MAX_FAILS) return { ok: false, error: "locked" };
   if (digits_(phone).length < 7 || !norm(name)) return { ok: false, error: "not-found" };
   // 姓名：聯絡人、點燈的人、供齋的人、超渡的陽世報恩人，任何一個對上都算（不分大小寫、空格）
-  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
+  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
     .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, formTitle: d.formTitle || "", lampYear: d.lampYear || null,
                  submittedAt: d.submittedAt, paid: !!d.paid, cancelled: !!d.cancelled }))
@@ -564,10 +599,10 @@ function update_(b) {
   if (old.paid || (old.payments || []).length) return { ok: false, error: "paid" };
   const d = b.data || {};
   if (!d.contact) return { ok: false, error: "bad-data" };
-  d.form = old.form; d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice;
+  d.form = old.form; d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
   cleanData_(d);
   // 不能改的欄位沿用原本的
-  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice"].forEach(k => { d[k] = old[k]; });
+  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice"].forEach(k => { d[k] = old[k]; });
   if (b.data.lang) d.lang = b.data.lang;
   d.updatedAt = new Date().toISOString();
   d.totals = calcTotals_(d);
@@ -861,7 +896,7 @@ function saveSettings_(s, me) {
     const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     cleanWindow_(o, e);
-    if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else o.price = fahuiPriceOf_(e);
+    if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
     if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
     return o; });
@@ -887,7 +922,7 @@ function settingsDiff_(a, b) {
   if (at !== bt) out.push(bl.year + " 太歲生肖：" + (((bl.taisui || {})[bl.year]) ? bl.taisui[bl.year].join("") : "恢復預設"));
   const ae = {}; (a.events || []).forEach(e => ae[e.id] = e);
   (b.events || []).forEach(e => { const o = ae[e.id];
-    const kz = evKind_(e) === "huanku" ? "還庫" : "法會";
+    const kz = FORM_ZH[evKind_(e)];
     if (!o) out.push("新增" + kz + "「" + e.name + "」（" + (ST[e.status] || e.status) + "）");
     else { if (o.name !== e.name) out.push("法會改名：" + o.name + " → " + e.name);
            if (o.status !== e.status) out.push("「" + e.name + "」：" + (ST[o.status] || o.status) + " → " + (ST[e.status] || e.status));
@@ -895,10 +930,11 @@ function settingsDiff_(a, b) {
            if (win(o) !== win(e)) out.push("「" + e.name + "」開放期間：" + win(e));
            if ((o.start || "") + (o.end || "") !== (e.start || "") + (e.end || "")) out.push("「" + e.name + "」日期：" + (e.start ? e.start + (e.end ? "～" + e.end : "") : "（空白）"));
            if (evKind_(e) === "huanku" && JSON.stringify(kuPriceOf_(o)) !== JSON.stringify(kuPriceOf_(e))) { const P = kuPriceOf_(e); out.push("「" + e.name + "」價格：" + (P.mode === "fixed" ? "每位 $" + P.each : "每捆 $" + P.bundle + "、蓮花燈 $" + P.lotus)); }
-           if (evKind_(e) !== "huanku" && JSON.stringify(fahuiPriceOf_(o)) !== JSON.stringify(fahuiPriceOf_(e))) out.push("「" + e.name + "」價格：超渡牌位 $" + fahuiPriceOf_(e).chaodu + "、蓮花福慧燈 $" + fahuiPriceOf_(e).lotus);
+           if (evKind_(e) === "lidou" && JSON.stringify(douPriceOf_(o)) !== JSON.stringify(douPriceOf_(e))) out.push("「" + e.name + "」斗和價格：" + douPriceOf_(e).dou.map(x => x.name + " $" + x.price).join("、"));
+           if (evKind_(e) === "fahui" && JSON.stringify(fahuiPriceOf_(o)) !== JSON.stringify(fahuiPriceOf_(e))) out.push("「" + e.name + "」價格：超渡牌位 $" + fahuiPriceOf_(e).chaodu + "、蓮花福慧燈 $" + fahuiPriceOf_(e).lotus);
            if ((o.note || "") !== (e.note || "")) out.push("「" + e.name + "」注意事項：" + (e.note || "（空白）")); }
     delete ae[e.id]; });
-  Object.keys(ae).forEach(id => out.push("移除" + (evKind_(ae[id]) === "huanku" ? "還庫" : "法會") + "「" + ae[id].name + "」"));
+  Object.keys(ae).forEach(id => out.push("移除" + FORM_ZH[evKind_(ae[id])] + "「" + ae[id].name + "」"));
   const HL = { deputyConfirm: "副堂主可以點收", deputyHand: "副堂主收的款要交", financeConfirm: "財務可以點收", financeHand: "財務收的款要交" };
   const ah = hoPolicyOf_(a), bh = hoPolicyOf_(b);
   Object.keys(HL).forEach(k => { if (ah[k] !== bh[k]) out.push(HL[k] + "：" + (bh[k] ? "是" : "否")); });
