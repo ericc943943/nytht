@@ -41,6 +41,15 @@ h2{font-size:14pt;margin:16px 0 8px;break-after:avoid}
 .box{break-inside:avoid}
 table.roles{break-inside:avoid}
 .foot{display:none}
+.wrap>.cover{display:none}
+.seccover{break-after:page;text-align:center;padding-top:1in}
+.seccover img{height:64px}
+.seccover .mt{margin-top:22px;color:#6b6158;font-size:13pt;letter-spacing:.1em}
+.seccover h1{font-size:30pt;color:#356D82;margin:8px 0 10px}
+.seccover .sd{color:#6b6158;font-size:12pt;max-width:5in;margin:0 auto}
+.seccover .stoc{text-align:left;max-width:4.2in;margin:0.6in auto 0;font-size:12.5pt;line-height:1.9;padding-left:0;list-style:none}
+.seccover .sn{margin-top:0.7in;color:#8a8178;font-size:10pt}
+p.note{color:#6b6158}
 """
 
 def page(M, S, sections, mode="web"):
@@ -58,7 +67,11 @@ def page(M, S, sections, mode="web"):
 <a href="{M["slug"]}.pdf" download="{M["pdf_name"]}.pdf">全本 PDF</a></nav>
 <nav class="secnav" aria-label="各篇">{nav}</nav>''' if mode == "web" else ""
     title = f'{M["title"]}・{S["name"]}'
-    body = f'''<div class="wrap">{top}
+    secs = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<h2>(.*?)</h2>", S["body"])]
+    seccover = f'''<div class="seccover"><img src="{LOGO}" alt=""><div class="mt">{html.escape(M["title"])}</div><h1>{html.escape(S["name"])}</h1>
+<div class="sd">{html.escape(S["desc"])}</div><ol class="stoc">{"".join(f"<li>{html.escape(x)}</li>" for x in secs)}</ol>
+<div class="sn">{"這一篇可以單獨拆開來印。" if len(sections) > 1 else ""}<br>手冊裡的截圖都是示範資料，人名、電話、地址都是虛構的。</div></div>''' if mode == "print" else ""
+    body = f'''<div class="wrap">{top}{seccover}
 <div class="cover"><img class="logo" src="{LOGO}" alt="紐約花蓮慈惠堂">
 <div class="t"><h1>{html.escape(M["title"])}</h1><div class="sec">{html.escape(S["name"])}</div><div class="sub">{html.escape(S["desc"])}</div></div></div>
 {S["body"]}
