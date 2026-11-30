@@ -1497,7 +1497,7 @@ function renderEvents(){
   $("kuList").innerHTML = kus.map(e=>{ const open=effState(e)==="open", P=kuPrice(e); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${kuFixed(P)?`<ul class="items"><li><span>${t("還庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`
-        :`<ul class="items"><li><span>${t("庫錢（擲杯決定捆數）","Treasury money (bundles by casting)")}</span><span>${t(`每捆 $${P.bundle}`,`$${P.bundle} per bundle`)}</span></li><li><span>${t("蓮花燈","Lotus Lamp")}</span><span>${t(`每位 $${P.lotus}`,`$${P.lotus} per person`)}</span></li></ul>`}
+        :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${t("登記還庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
