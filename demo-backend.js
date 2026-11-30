@@ -129,7 +129,7 @@ const DEFAULT_SETTINGS = {
   ],
 };
 // 還祿庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
-// 內建場次：每年固定辦，不能改名稱和種類、不能移除；日期、價格、開放與否在後台設定
+// 內建項目：每年固定辦，不能改名稱和種類、不能移除；日期、價格、開放與否在後台設定
 // 禮斗：預設的斗和價格（每一場可以在後台改、增減）
 const DOU_DEFAULT = [
   ["三清道祖斗", 1300], ["虛空地母斗", 1300], ["瑤池金母斗", 1300], ["玉皇大天尊斗", 1300], ["斗姆斗", 1300],
@@ -330,7 +330,7 @@ function submit_(d) {
     applyAges_(d, d.lampYear);
     assignSeats_(d, usedSeats_("", d.lampYear), null);
   }
-  // 活動日期：同一個場次（例：天赦日一年好幾次、地母每年一次）用日期分開；以送出當時後台設定的日期為準
+  // 活動日期：同一個項目的不同場次（例：天赦日一年好幾次、地母每年一次）用日期分開；以送出當時後台設定的日期為準
   if (d.form === "lamp") delete d.eventDate;
   else d.eventDate = String(((st.events.find(x => x.id === d.eventId) || {}).start) || "");
   d.ref = ref; d.paid = false; d.cancelled = false; d.submittedAt = new Date().toISOString();

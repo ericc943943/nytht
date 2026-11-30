@@ -434,7 +434,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
           <li><span data-en="Lotus Lamp (for blessings and protection)">祈福消災點燈・蓮花福慧燈</span><span id="pLotus"></span></li>
           <li><span data-en="Food offering for wandering spirits">供齋（供養十方孤魂）</span><span data-en="Any amount">功德金隨喜</span></li>
         </ul>
-        <div class="legend" style="margin-top:6px" data-en="Ceremonies">法會場次</div>
+        <div class="legend" style="margin-top:6px" data-en="Ceremonies">法會</div>
         <div class="events" id="eventList"></div>
       </article>
 
@@ -1189,7 +1189,7 @@ const yearRange = y => { const a=CNY[y], b=CNY[y+1]; if(!a||!b) return ""; const
 // 點燈卡從點燈年度的正月初九（天公生）開始發
 const cardDay = y => { const d=CNY[y]; if(!d) return null; const [m,dd]=d.split("/").map(Number); return new Date(y, m-1, dd+8); };
 const cardDayText = y => { const d=cardDay(y); return !d ? "" : t(`${y}/${d.getMonth()+1}/${d.getDate()}（正月初九）起`, `from ${d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} (9th day of Lunar New Year)`); };
-// 法會、禮斗、還祿庫的報名記下活動日期（eventDate），標題後面加上日期，同一場次不同年度、不同日期分得出來
+// 法會、禮斗、還祿庫的報名記下活動日期（eventDate），標題後面加上日期，同一項目不同年度、不同場次分得出來
 const evDateTxt = r => r.eventDate ? " " + r.eventDate.split("-").map(Number).join("/") : "";
 const recTitle = r => r.form==="lamp" ? `${yearText(recYear(r))} ${t(CONFIG.lampForm.title, CONFIG.lampForm.titleEn)}` : eventName(EVENTS().find(e=>e.id===r.eventId)||{id:r.eventId, name:r.formTitle||"法會"}) + evDateTxt(r);
 const recTitleZh = r => r.form==="lamp" ? `${recYear(r)} ${ganzhi(recYear(r))}年 ${CONFIG.lampForm.title}` : (EVENTS().find(e=>e.id===r.eventId)||{name:r.formTitle||"法會"}).name + evDateTxt(r);

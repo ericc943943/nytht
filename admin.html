@@ -422,9 +422,9 @@ details.log li{margin:2px 0}
         <button class="btn ghost small" id="tsReset" type="button" data-en="Restore default">恢復預設</button>
       </div>
       <div class="pwcard">
-        <h3 data-en="Ceremonies and treasury repayments">法會、還祿庫場次</h3>
+        <h3 data-en="Ceremonies and treasury repayments">法會、禮斗、還祿庫項目</h3>
         <div id="evRows" class="evrows"></div>
-        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury repayment">＋ 新增場次（法會或還祿庫）</button>
+        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury repayment">＋ 新增項目（法會或還祿庫）</button>
       </div>
       <button class="btn primary" id="itemsSave" type="button" data-en="Save registration settings">儲存報名項目</button>
       <p class="pwmsg" id="itemsMsg" role="status"></p>
@@ -506,8 +506,8 @@ details.log li{margin:2px 0}
       <h2 data-en="Reports">報表</h2>
       <div class="rlabel" data-en="Which report?">要哪一種報表？</div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
-      <div id="rScopeWrap"><div class="rlabel" data-en="Which one?">哪一場？</div><div class="subtabs" id="rScope" role="group" aria-label="場次"></div></div>
-      <div id="rEvDateWrap" hidden><div class="rlabel" data-en="Which date?">哪一天？</div><div class="subtabs" id="rEvDate" role="group" aria-label="活動日期"></div></div>
+      <div id="rScopeWrap"><div class="rlabel" data-en="Which item?">哪一個項目？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
+      <div id="rEvDateWrap" hidden><div class="rlabel" data-en="Which date?">哪一場？</div><div class="subtabs" id="rEvDate" role="group" aria-label="場次"></div></div>
       <div id="rYearWrap"><div class="rlabel" data-en="Year">點燈年度</div><div class="subtabs" id="rYear" role="group" aria-label="點燈年度"></div></div>
       <div id="rTypeWrap"><div class="rlabel" data-en="Lamp type">燈種</div><div class="subtabs" id="rType" role="group" aria-label="燈種"></div></div>
       <div id="rSortWrap"><div class="rlabel" data-en="Sort by">排列順序</div>
@@ -525,7 +525,7 @@ details.log li{margin:2px 0}
   <main id="mainView" hidden>
     <div class="demo" id="demoBar" hidden data-en="Demo: showing sample data plus test registrations sent from the signup page on this computer. Payment marks are saved on this computer only.">示範版：目前顯示的是範例資料，加上這台電腦上用報名頁送出的測試報名。標記繳費只會存在這台電腦。</div>
     <div class="bar">
-      <div class="tabs" id="tabs" role="tablist" aria-label="報名表單與法會場次"></div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="報名項目"></div>
       <div class="searchrow"><div class="searchbox">
         <input type="search" id="q" placeholder="電話、報名編號或姓名" data-en-ph="Phone, reg. no. or name" aria-label="搜尋電話、報名編號或姓名" autocomplete="off" enterkeyhint="search">
         <button class="clear" id="clearQ" type="button" aria-label="清除搜尋" hidden>✕</button>
@@ -544,7 +544,7 @@ details.log li{margin:2px 0}
           <button type="button" data-paid="kupend" aria-pressed="false" data-en="Not cast" id="kuPendBtn" hidden>待擲杯</button>
         </div>
       </div>
-      <div class="subtabs dtabs" id="dtabs" role="group" aria-label="活動日期" hidden></div>
+      <div class="subtabs dtabs" id="dtabs" role="group" aria-label="場次" hidden></div>
       <div class="subtabs" id="subtabs" role="group" aria-label="項目篩選" hidden></div>
       <div class="count" id="count"></div>
     </div>
@@ -675,12 +675,12 @@ const lampShort = t => String(t).replace("個人光明燈","光明燈").replace(
 const sortLamps = a => (a||[]).slice().sort((x,y)=>(LAMP_TYPES.indexOf(x)+99)%99-(LAMP_TYPES.indexOf(y)+99)%99);
 const FAHUI_ITEMS = ["超渡牌位","蓮花福慧燈","供齋"];
 // 「點燈」分頁只看目前的點燈年度；舊年度的在「全部」裡找得到，報表可以選年度
-// 同一個場次的不同日期（天赦日一年好幾次、每年的地母）分開看：報名時記下活動日期 eventDate
+// 同一個項目的不同場次（天赦日一年好幾次、每年的地母）用日期分開看：報名時記下活動日期 eventDate
 const occOf = r => r.eventDate || "";
 const dateLbl = d => d ? d.split("-").map(Number).join("/") : t("未記日期","No date");
 function evDates(id){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
 function defDate(id){ const ds=evDates(id), st=(SETTINGS.events.find(e=>e.id===id)||{}).start||""; return ds.includes(st)?st:ds[0]; }
-// 選定的日期：場次只有一個日期時是 null（不分）；"*"＝全部日期
+// 選定的場次（日期）：項目只有一個場次時是 null（不分）；"*"＝全部場次
 function pickDate(id, cur){ const ds=evDates(id); if(ds.length<2) return null; return cur==="*"||ds.includes(cur) ? cur : defDate(id); }
 const dateOk = (r,id,d) => d==null || d==="*" || r.form==="lamp" || r.eventId!==id || occOf(r)===d;
 const inTab = (r,tab) => tab==="all" || (tab==="lamp" ? r.form==="lamp" && recYear(r)===curYear() : r.form!=="lamp" && r.eventId===tab);
@@ -883,7 +883,7 @@ const cardTime = r => { const d=cardDay(recYear(r)); return !d || new Date() >= 
 let ADDONS={};   // 原報名編號 → 追加的報名編號
 function render(){
   ADDONS={}; ROWS.forEach(r=>{ if(r.addTo && !r.cancelled) (ADDONS[r.addTo]=ADDONS[r.addTo]||[]).push(r.ref); });
-  F.date = F.form==="all"||F.form==="lamp" ? null : pickDate(F.form, F.date);   // 場次有好幾個日期時，預設看這次（後台設定的日期）
+  F.date = F.form==="all"||F.form==="lamp" ? null : pickDate(F.form, F.date);   // 項目有好幾個場次時，預設看這次（後台設定的日期）
   const res = ROWS.map(r=>[r,match(r,F.q)]).filter(([r,m])=>m
       && (F.paid==="void" ? r.cancelled : F.paid==="nocard" ? !r.cancelled && r.paid && r.form==="lamp" && !r.cardAt : F.paid==="kupend" ? !r.cancelled && kuPending(r)
           : !r.cancelled && (F.paid==="all" || (F.paid==="paid")===!!r.paid))
@@ -902,7 +902,7 @@ function buildFormFilter(){ renderTabs(); }
 function renderTabs(){
   const ds = F.date==null ? [] : evDates(F.form);
   $("dtabs").hidden = !ds.length;
-  $("dtabs").innerHTML = ds.length ? `<span class="dlbl">${t("日期","Date")}</span>` + [...ds.map(d=>[d,dateLbl(d)]),["*",t("全部日期","All dates")]].map(([v,nm])=>{
+  $("dtabs").innerHTML = ds.length ? `<span class="dlbl">${t("場次","Date")}</span>` + [...ds.map(d=>[d,dateLbl(d)]),["*",t("全部場次","All dates")]].map(([v,nm])=>{
     const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===F.form && (v==="*"||occOf(r)===v)).length;
     return `<button type="button" data-date="${esc(v)}" aria-pressed="${F.date===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join("") : "";
   const evs=SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
@@ -1223,7 +1223,7 @@ function renderItems(){
   $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? openBox(winHTML("lamp", DRAFT.lamp)+lampPriceHTML()) : lampPriceHTML();
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
       <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["lidou",t("禮斗","Li Dou")],["huanku",t("還祿庫（補財庫）","Treasury repayment")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(e.kind||"fahui")===v}"${(used||e.builtin)&&(e.kind||"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
-      <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${e.id==="tianshe-huanku"?t("（每年固定的場次，名稱不能改；每次天赦日改日期和開放期間）","(held every year; name fixed. Change the date for each Tian She Ri)"):t("（每年固定的場次，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
+      <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${e.id==="tianshe-huanku"?t("（每年固定的項目，名稱不能改；每次天赦日改日期和開放期間）","(held every year; name fixed. Change the date for each Tian She Ri)"):t("（每年固定的項目，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div><span class="hint" style="margin-top:-4px">${t("只有一天的，「到」不用填。","For a one-day event, leave \"to\" blank.")}</span>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
       <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
@@ -1248,7 +1248,7 @@ $("evRows").addEventListener("input", e=>{ const t=e.target; if(t.dataset.ev==nu
 $("evAdd").addEventListener("click", ()=>{ DRAFT.events.push({id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}}); renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
 $("itemsSave").addEventListener("click", async ()=>{
   const m=$("itemsMsg");
-  if(DRAFT.events.some(e=>!e.name.trim())){ m.textContent=t("每一場都要填名稱。","Every event needs a name."); m.className="pwmsg bad"; return; }
+  if(DRAFT.events.some(e=>!e.name.trim())){ m.textContent=t("每一個項目都要填名稱。","Every item needs a name."); m.className="pwmsg bad"; return; }
   const pKeys = e => e.kind==="lidou" ? [] : e.kind!=="huanku" ? ["chaodu","lotus"] : e.price?.mode==="fixed" ? ["each"] : ["bundle","lotus"];
   const badP = v => String(v??"").trim()==="" || !(Number(v)>=0);
   const lp = Object.assign(Object.fromEntries(LAMP_TYPES.map(k=>[k,LAMP_DEF])), DRAFT.lamp.prices||{});
@@ -1677,7 +1677,7 @@ function renderReport(){
   R.edate = scopes.length && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
   const rds = R.edate==null ? [] : evDates(R.scope);
   $("rEvDateWrap").hidden = !rds.length;
-  $("rEvDate").innerHTML = [...rds.map(d=>[d,dateLbl(d)]),...(rds.length?[["*",t("全部日期","All dates")]]:[])].map(([v,nm])=>`<button type="button" data-red="${esc(v)}" aria-pressed="${R.edate===v}">${esc(nm)}</button>`).join("");
+  $("rEvDate").innerHTML = [...rds.map(d=>[d,dateLbl(d)]),...(rds.length?[["*",t("全部場次","All dates")]]:[])].map(([v,nm])=>`<button type="button" data-red="${esc(v)}" aria-pressed="${R.edate===v}">${esc(nm)}</button>`).join("");
   $("rTypeWrap").hidden = R.kind!=="lamp";
   $("rSortWrap").hidden = R.kind!=="lamp";
   $("rSort").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rsort===R.sort));
