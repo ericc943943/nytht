@@ -107,7 +107,8 @@ html.big .tsgrid{grid-template-columns:1fr}
 .chips.row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .chips.row li{text-align:center;padding:5px 4px;white-space:nowrap}
 .yr{display:block;font-size:.8em;color:var(--gold);letter-spacing:.06em;margin-bottom:2px}
-.yrrange{display:block;font-size:.72em;letter-spacing:0;font-family:var(--sans,inherit);font-weight:500;color:var(--muted);margin-top:1px}
+.yr .nw{white-space:nowrap;margin-right:.6em}
+.yrrange{display:inline-block;font-size:.72em;letter-spacing:0;font-family:var(--sans,inherit);font-weight:500;color:var(--muted);white-space:nowrap}
 .lampprice{font-weight:700;color:var(--gold);margin:-4px 0 12px;font-size:1.05rem}
 .lamppick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dougrp{margin-top:8px}
@@ -1120,7 +1121,7 @@ const CNY = {2025:"1/29",2026:"2/17",2027:"2/6",2028:"1/26",2029:"2/13",2030:"2/
   2041:"2/1",2042:"1/22",2043:"2/10",2044:"1/30",2045:"2/17",2046:"2/6",2047:"1/26",2048:"2/14",2049:"2/2",2050:"1/23"};
 // 農曆年的國曆起訖：正月初一到隔年除夕（例：2027 丁未年＝國曆 2027/2/6～2028/1/25）
 const yearRange = y => { const a=CNY[y], b=CNY[y+1]; if(!a||!b) return ""; const [m1,d1]=a.split("/").map(Number), [m2,d2]=b.split("/").map(Number), e=new Date(y+1,m2-1,d2-1);
-  return EN() ? `${new Date(y,m1-1,d1).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} – ${e.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}` : `國曆 ${y}/${m1}/${d1}～${y+1}/${e.getMonth()+1}/${e.getDate()}`; };
+  return EN() ? `${new Date(y,m1-1,d1).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} – ${e.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}` : `${y}/${m1}/${d1}～${y+1}/${e.getMonth()+1}/${e.getDate()}`; };
 // 點燈卡從點燈年度的正月初九（天公生）開始發
 const cardDay = y => { const d=CNY[y]; if(!d) return null; const [m,dd]=d.split("/").map(Number); return new Date(y, m-1, dd+8); };
 const cardDayText = y => { const d=cardDay(y); return !d ? "" : t(`${y}/${d.getMonth()+1}/${d.getDate()}（正月初九）起`, `from ${d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} (9th day of Lunar New Year)`); };
@@ -1726,7 +1727,7 @@ function renderStatic(){
   if(KIOSK){ $("againBtn").textContent=t("下一位","Next person"); $("kioskTag").hidden=false; }
   // 共用裝置上不放「取消」，免得信眾按到；要取消請打開 ?kiosk=0
   $("kioskLink").textContent = t("設成共用裝置","Set as shared device"); $("kioskLink").hidden = KIOSK;
-  $("lampTitle").innerHTML = `<span class="yr">${esc(yearText(lampYear()))}${yearRange(lampYear())?`<span class="yrrange">${esc(yearRange(lampYear()))}</span>`:""}</span>` + (EN() ? `${esc(CONFIG.lampForm.titleEn)}<span class="en-sub">${esc(CONFIG.lampForm.title)}</span>` : esc(CONFIG.lampForm.title));
+  $("lampTitle").innerHTML = `<span class="yr"><span class="nw">${esc(yearText(lampYear()))}</span>${yearRange(lampYear())?`<span class="yrrange">${esc(yearRange(lampYear()))}</span>`:""}</span>` + (EN() ? `${esc(CONFIG.lampForm.titleEn)}<span class="en-sub">${esc(CONFIG.lampForm.title)}</span>` : esc(CONFIG.lampForm.title));
   const TT=CONFIG.lampForm.types, same=TT.every(x=>lampP(x)&&lampP(x)===lampP(TT[0]));
   $("lampPrice").textContent = same ? t(`每盞 $${lampP(TT[0])}`,`$${lampP(TT[0])} per lamp`) : "";
   $("lampChips").innerHTML=TT.map(x=>`<li>${EN()?esc(x.en):x.short||x.name}${!same&&lampP(x)?` $${lampP(x)}`:""}</li>`).join("");
