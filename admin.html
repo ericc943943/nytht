@@ -183,7 +183,7 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .cknote{font-size:.85rem}
 .ckrow label{flex:1 1 9em;display:flex;flex-direction:column;font-size:.85rem;font-weight:700;gap:3px}
 .ckrow input{font-size:1rem;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%}
-.manualrow{text-align:center;margin:14px 0 4px}.manuallink{color:#356D82;font-weight:700;text-decoration:underline}
+.manualrow{text-align:center;margin:14px 0 4px}.manuallink,.amlink{color:#356D82;font-weight:700;text-decoration:underline}.manualrow .amlink{margin-left:22px}
 .linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:4px;font-size:.85rem}
 .settings{max-width:520px;margin:24px auto;display:grid;gap:16px}
 .settings h2{font-size:1.4rem;color:#356D82}
@@ -398,7 +398,7 @@ details.log li{margin:2px 0}
 
   <!-- 密碼設定（只有管理員看得到） -->
   <section id="settingsView" hidden>
-    <p class="manualrow"><a class="manuallink" target="_blank" rel="noopener" href="/guide/volunteer" data-en="📖 Volunteer manual">📖 義工操作手冊</a></p>
+    <p class="manualrow"><a class="manuallink" target="_blank" rel="noopener" href="/guide/volunteer" data-en="📖 Volunteer manual">📖 義工操作手冊</a><a class="amlink" id="amLink" target="_blank" rel="noopener" href="/guide/admin-manual" hidden data-en="📘 Admin manual (Chinese)">📘 管理手冊</a></p>
     <div class="settings" id="adminOnly">
      <div id="setItemsBox">
       <h2 data-en="Registration settings">報名項目設定</h2>
@@ -1263,6 +1263,7 @@ async function openSettings(){
   $("mainView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("settingsView").hidden=false; pwMsg("",true); $("usersMsg").textContent="";
   ["myCur","myNew","myNew2","nuName","nuPin","nuEmail"].forEach(id=>$(id).value="");
   $("myEmail").value=sess()?.email||""; $("myEmailMsg").textContent="";
+  $("amLink").hidden=myRole()==="volunteer";   // 管理手冊：義工以外的身分才有連結
   // 我的點收碼：能點收交款的人才有（堂主；副堂主、財務看交款職責的設定）
   $("recvBox").hidden=true; ["rcCur","rcNew","rcNew2"].forEach(id=>$(id).value=""); $("rcMsg").textContent="";
   if(FEAT.includes("handover") && ["owner","deputy","finance"].includes(myRole())){

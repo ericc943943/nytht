@@ -2,8 +2,8 @@
 """手冊產生器：一份內容 → 網頁（每篇一頁）＋ PDF（全本＋每篇一份；每篇從單數頁開始）。
 用法：python3 guide/src/build.py volunteer_zh            # 網頁＋PDF
       python3 guide/src/build.py volunteer_zh --no-pdf   # 只產生網頁
-      python3 guide/src/build.py admin_zh --out /某個資料夾   # 管理手冊：只出 PDF（MANUAL["web"]=False），
-                                                          # 內容和圖片放在網站以外的資料夾（資料夾裡要有 img/）
+      python3 guide/src/build.py admin_zh               # 管理手冊（網頁＋PDF）
+      --out /某個資料夾：輸出到別的資料夾（裡面要有 img/）；MANUAL["web"]=False 只出 PDF
 PDF 需要 playwright（Chromium）和 pypdf。產生的檔案放在 guide/。
 """
 import sys, os, re, importlib, asyncio, html, tempfile, shutil
@@ -62,7 +62,7 @@ def page(M, S, sections, mode="web"):
           (f'<a href="{next_.get("href", next_["file"])}">{html.escape(next_["name"])} →</a>' if next_ else "") + "</div>"
     pdf_one = f'{M["slug"]}-{S["id"]}.pdf'
     top = f'''<nav class="topbar"><a class="home" href="{M["back"][0]}">{M["back"][1]}</a><span class="sp"></span>
-<a href="{M["other_lang"][0]}" lang="en">{M["other_lang"][1]}</a>
+{f'<a href="{M["other_lang"][0]}" lang="en">{M["other_lang"][1]}</a>' if M["other_lang"][0] else ""}
 <a href="{pdf_one}" download="{M["pdf_name"]}_{S["short"]}.pdf">這一篇 PDF</a>
 <a href="{M["slug"]}.pdf" download="{M["pdf_name"]}.pdf">全本 PDF</a></nav>
 <nav class="secnav" aria-label="各篇">{nav}</nav>''' if mode == "web" else ""
