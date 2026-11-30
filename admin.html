@@ -1748,6 +1748,14 @@ function hoItemHTML(i, grp){
   return `<label class="hoitem${grp?"":" noin"}">${box}<span class="hk ${i.kind}">${hoKindTxt(i)}</span><span class="hdesc">${hoDesc(i)}</span><span class="hamt">${money(i.amount)}</span></label>`;
 }
 // 款項在哪裡：各經手人手上、交款待確認、堂主手上（未入帳）、已入帳，各分現金和支票
+// 手機上：款項在哪裡改成一列一張小卡（表格太寬）
+function hoWhereCards(items){
+  const card=(name,l)=>{ const x=hoSum(l); return `<div class="horec"><div class="r1"><span>${name}</span><span>${money(x.all)}</span></div>
+    <div class="r2">${t("現金","Cash")} ${money(x.cash)}・${t("支票","Checks")} ${x.n}${t(" 張 "," × ")}${money(x.check)}</div></div>`; };
+  const by={}; items.filter(i=>i.state==="held").forEach(i=>{ (by[i.by.id]=by[i.by.id]||{name:i.by.name,l:[]}).l.push(i); });
+  return [...Object.keys(by).map(k=>card(esc(by[k].name),by[k].l)), card(t("（待點收）","(Waiting to be checked)"),items.filter(i=>i.state==="pending")),
+    card(`<b>${t("堂主手上（未入帳）","Temple head (not deposited)")}</b>`,items.filter(i=>i.state==="boss")), card(t("已入帳","Deposited"),items.filter(i=>i.state==="banked"))].join("");
+}
 function hoWhereTable(items, mineOnly){
   const row=(name,l)=>{ const x=hoSum(l); return [[name,"nm"],[money(x.cash),"num"],[`${x.n}${t(" 張 "," × ")}${money(x.check)}`,"num"],[money(x.all),"num"]]; };
   const rows=[];
@@ -1832,7 +1840,7 @@ function renderHO(){
       :`<p>${t("目前沒有。","None right now.")}</p>`}</div>`);
   }
   // 5. 款項在哪裡（堂主、副堂主、財務）
-  if(H.items) out.push(`<div class="hocard"><h3>${t("款項在哪裡","Where the money is")}</h3>${hoWhereTable(H.items)}</div>`);
+  if(H.items) out.push(`<div class="hocard"><h3>${t("款項在哪裡","Where the money is")}</h3><div class="hotable">${hoWhereTable(H.items)}</div><div class="horecs">${hoWhereCards(H.items)}</div></div>`);
   // 6. 紀錄
   const bs=H.batches||[];
   const acts=b=>[`<button class="linkbtn" type="button" data-hprint="${esc(b.id)}">${t("列印","Print")}</button>`,
