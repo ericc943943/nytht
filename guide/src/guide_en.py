@@ -130,7 +130,7 @@ One form is for one household (family members at the same address). Relatives an
 "desc": "Dimu (Earth Mother's Birthday; bundles decided by casting), Tianshe Ri (Heavenly Pardon Day) and Kai Tianmen (Heaven's Gate opens; fixed price per person)",
 "body": f"""
 <div class="box">Treasury Return registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
-<h2>1. Rites where bundles are cast (e.g. Dimu Zhifu Huanku 地母植福還庫)</h2>
+<h2>1. Rites where bundles are cast (e.g. Dimu Blessing & Treasury Return 地母植福還庫)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
 <li>Each person lights one Lotus Lamp, plus treasury money (the price per bundle is on the registration page).</li>
 <li>The number of bundles is decided by casting divination blocks at the temple. If you haven't cast yet, choose <b>Not yet cast</b>; a volunteer fills in the bundles after you cast at the temple.</li>
