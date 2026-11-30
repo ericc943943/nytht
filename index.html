@@ -663,6 +663,9 @@ const isLampForm = () => S.form==="lamp";
 const isKu = () => S.form==="huanku";
 const KU_DEF = {bundle:8, lotus:80};
 const kuPrice = ev => Object.assign({}, KU_DEF, (ev||curEvent()).price||{});
+// 價格以後台設定為準（沒設定就用上面 CONFIG 的預設）
+const lampP = tp => { const v=((SETTINGS.lamp||{}).prices||{})[tp.name]; return v!=null && v!=="" ? Number(v) : tp.price; };
+const fahuiP = ev => { const p=((ev||curEvent())||{}).price||{}; return {chaodu: p.chaodu!=null ? Number(p.chaodu) : CONFIG.prices.chaodu, lotus: p.lotus!=null ? Number(p.lotus) : CONFIG.prices.lamp}; };
 const kuFixed = P => P && P.mode==="fixed";   // 每位固定價（天赦日、開天門）：不用擲杯
 const formTitleZh = () => isLampForm() ? CONFIG.lampForm.title : curEvent().name;   // 存檔用，一律中文
 const formTitle = () => isLampForm() ? `${yearText(lampYear())} ${t(CONFIG.lampForm.title, CONFIG.lampForm.titleEn)}` : eventName(curEvent());
@@ -789,19 +792,19 @@ const VIEWS = {
   pick(){ const w=S.want; const card=(k,ti,sm)=>`<label class="pickcard"><input type="checkbox" data-path="want.${k}"${w[k]?" checked":""}><span><b>${ti}</b><small>${sm}</small></span></label>`;
     return `<h2>${t("要報名哪些項目？","What would you like to register for?")}</h2><p class="lead">${t("可以勾選一項或多項。","Choose one or more.")}</p>
     <div class="pick" data-err="want">
-      ${card("lamp",t("祈福消災點燈・蓮花福慧燈","Lotus Lamp（蓮花福慧燈）"),t(`每位 $${CONFIG.prices.lamp}`,`$${CONFIG.prices.lamp} per person`))}
-      ${card("chaodu",t("超渡牌位","Memorial tablet for deliverance（超渡牌位）"),t(`每牌位 $${CONFIG.prices.chaodu}`,`$${CONFIG.prices.chaodu} per tablet`))}
+      ${card("lamp",t("祈福消災點燈・蓮花福慧燈","Lotus Lamp（蓮花福慧燈）"),t(`每位 $${fahuiP().lotus}`,`$${fahuiP().lotus} per person`))}
+      ${card("chaodu",t("超渡牌位","Memorial tablet for deliverance（超渡牌位）"),t(`每牌位 $${fahuiP().chaodu}`,`$${fahuiP().chaodu} per tablet`))}
       ${card("meal",t("供齋（供養十方孤魂）","Food offering for wandering spirits（供齋）"),t("功德金隨喜","Donation of any amount"))}
     </div>`; },
 
   lamp(){ const LF=isLampForm(); return `<h2>${t("點燈名單","Who is the lamp for?")}</h2><p class="lead">${LF
       ? t("請填每一位要點燈的人，並勾選要點哪幾盞燈。","Enter each person who will have a lamp, and check which lamps.")
-      : t(`蓮花福慧燈每位 $${CONFIG.prices.lamp}。請填每一位要點燈的人。`,`Lotus Lamp: $${CONFIG.prices.lamp} per person. Enter each person.`)}${BIRTH_NOTE()}</p>
+      : t(`蓮花福慧燈每位 $${fahuiP().lotus}。請填每一位要點燈的人。`,`Lotus Lamp: $${fahuiP().lotus} per person. Enter each person.`)}${BIRTH_NOTE()}</p>
     ${S.lamps.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.lamps.length>1?`<button class="linkbtn" data-del="lamps:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${personBlock("lamps", p, i)}
       ${LF?`<div class="field" data-err="lamps.${p.id}.types" style="margin:18px 0 0"><span class="legend">${t("要點的燈（可複選）","Lamps (check one or more)")}</span>
-        <div class="lamppick">${CONFIG.lampForm.types.map(tp=>`<label class="pickcard"><input type="checkbox" data-path="lamps.${p.id}.types.${tp.k}"${p.types&&p.types[tp.k]?" checked":""}><span><b>${EN()?esc(tp.en):(tp.short||tp.name)}</b>${EN()?`<small>${tp.short||tp.name}・${esc(tp.enDesc||"")}</small>`:""}${tp.price?`<small>$${tp.price}</small>`:""}${SEATS_LEFT[tp.name]===0?`<small class="left">${t("已額滿，可登記候補，由堂裡另外安排","Full — you can join the waiting list; the temple will arrange a spot")}</small>`:""}</span></label>`).join("")}</div></div>`:""}
+        <div class="lamppick">${CONFIG.lampForm.types.map(tp=>`<label class="pickcard"><input type="checkbox" data-path="lamps.${p.id}.types.${tp.k}"${p.types&&p.types[tp.k]?" checked":""}><span><b>${EN()?esc(tp.en):(tp.short||tp.name)}</b>${EN()?`<small>${tp.short||tp.name}・${esc(tp.enDesc||"")}</small>`:""}${lampP(tp)?`<small>$${lampP(tp)}</small>`:""}${SEATS_LEFT[tp.name]===0?`<small class="left">${t("已額滿，可登記候補，由堂裡另外安排","Full — you can join the waiting list; the temple will arrange a spot")}</small>`:""}</span></label>`).join("")}</div></div>`:""}
     </div>`).join("")}
     <button class="btn add" data-add="lamps" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
@@ -819,7 +822,7 @@ const VIEWS = {
     </div>`).join("")}
     <button class="btn add" data-add="ku" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  chaodu(){ return `<h2>${t("超渡牌位","Memorial tablets")}</h2><p class="lead">${t(`每牌位 $${CONFIG.prices.chaodu}。日期請盡量填農曆，不清楚的可以空白。`,`$${CONFIG.prices.chaodu} per tablet. Lunar calendar dates are preferred; leave blank if unsure. The temple will write the tablets in Chinese.`)}</p>
+  chaodu(){ return `<h2>${t("超渡牌位","Memorial tablets")}</h2><p class="lead">${t(`每牌位 $${fahuiP().chaodu}。日期請盡量填農曆，不清楚的可以空白。`,`$${fahuiP().chaodu} per tablet. Lunar calendar dates are preferred; leave blank if unsure. The temple will write the tablets in Chinese.`)}</p>
     ${S.souls.map((p,i)=>{ const dead=p.type==="往生者"; return `<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 個牌位`,`Tablet ${i+1}`)}</h3>${S.souls.length>1?`<button class="linkbtn" data-del="souls:${p.id}" type="button">${t("刪除","Remove")}</button>`:""}</div>
       <div class="field"><label for="f-souls.${p.id}.type">${t("超渡對象","For whom")}</label>
@@ -857,10 +860,10 @@ function totals(){
   if(isKu()){ const P=kuPrice(), n=S.ku.length, b=S.ku.reduce((a,p)=>a+(p.thrown==="yes"?(+p.bundles||0):0),0), pend=S.ku.filter(p=>p.thrown!=="yes").length;
     return {lotus:n*P.lotus, bundles:b, bundleAmt:b*P.bundle, pending:pend, all:n*P.lotus+b*P.bundle}; }
   if(isLampForm()){ const by={}; let all=0, priced=true;
-    CONFIG.lampForm.types.forEach(t=>{ const n=S.lamps.filter(p=>p.types&&p.types[t.k]).length; by[t.k]={name:t.name,count:n,amount:t.price?n*t.price:null}; if(n&&!t.price) priced=false; all+=t.price?n*t.price:0; });
+    CONFIG.lampForm.types.forEach(t=>{ const n=S.lamps.filter(p=>p.types&&p.types[t.k]).length; const pr=lampP(t); by[t.k]={name:t.name,count:n,amount:pr?n*pr:null}; if(n&&!pr) priced=false; all+=pr?n*pr:0; });
     return {byType:by, all: priced?all:null}; }
-  const lamp = S.want.lamp ? S.lamps.length*CONFIG.prices.lamp : 0;
-  const chaodu = S.want.chaodu ? S.souls.length*CONFIG.prices.chaodu : 0;
+  const lamp = S.want.lamp ? S.lamps.length*fahuiP().lotus : 0;
+  const chaodu = S.want.chaodu ? S.souls.length*fahuiP().chaodu : 0;
   const meal = S.want.meal ? S.meals.reduce((a,m)=>a+(+m.amount||0),0) : 0;
   return {lamp, chaodu, meal, all: lamp+chaodu+meal};
 }
@@ -898,8 +901,8 @@ function summaryHTML(editable){
       return `<li>${nm}${dl}<span class="sub">${sub}${sub?"・":""}${t("陽世報恩人：","Registered by: ")}${esc(p.sponsor)}</span></li>`}).join("")}</ul></div>`;
   if(S.want.meal) h+=`<div class="sum"><h3>${t(`供齋（${S.meals.length} 位）`,`Food offering (${S.meals.length})`)}${go("meal")}</h3><ul>${S.meals.map(m=>`<li class="amt-line"><span>${esc(m.name)}</span><span>${usd(+m.amount||0)}</span></li>`).join("")}</ul></div>`;
   h+=`<div class="sum"><ul style="margin:8px 0">
-      ${S.want.lamp?`<li class="amt-line"><span>${t(`點燈 ${S.lamps.length} 位`,`Lotus lamps: ${S.lamps.length}`)} × $${CONFIG.prices.lamp}</span><span>${usd(T.lamp)}</span></li>`:""}
-      ${S.want.chaodu?`<li class="amt-line"><span>${t(`超渡 ${S.souls.length} 牌位`,`Tablets: ${S.souls.length}`)} × $${CONFIG.prices.chaodu}</span><span>${usd(T.chaodu)}</span></li>`:""}
+      ${S.want.lamp?`<li class="amt-line"><span>${t(`點燈 ${S.lamps.length} 位`,`Lotus lamps: ${S.lamps.length}`)} × $${fahuiP().lotus}</span><span>${usd(T.lamp)}</span></li>`:""}
+      ${S.want.chaodu?`<li class="amt-line"><span>${t(`超渡 ${S.souls.length} 牌位`,`Tablets: ${S.souls.length}`)} × $${fahuiP().chaodu}</span><span>${usd(T.chaodu)}</span></li>`:""}
       ${S.want.meal?`<li class="amt-line"><span>${t("供齋功德金","Food offering donation")}</span><span>${usd(T.meal)}</span></li>`:""}
     </ul></div>
     <div class="total"><span>${t("合計","Total")}</span><span class="amt">${usd(T.all)}</span></div>`;
@@ -1077,7 +1080,8 @@ function chargeLinesOf(r, short){
   if(r.form==="huanku"){ const P=Object.assign({},KU_DEF,r.kuPrice||{}), n=(r.ku||[]).length;
     return [[t(`蓮花燈 × ${n} 位`,`Lotus Lamp × ${n}`), T.lotus], ...(T.bundles?[[t(`庫錢 ${T.bundles} 捆 × $${P.bundle}`,`Treasury money ${T.bundles} × $${P.bundle}`), T.bundleAmt]]:[])]; }
   if(r.form==="lamp") return CONFIG.lampForm.types.map(tp=>{ const n=(r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tp.name)).length;
-      return n ? [t(`${tp.short||tp.name} × ${n} 盞`,`${lampName(tp)} × ${n}`), n*(tp.price||0)] : null; }).filter(Boolean);
+      const amt = T.byType && T.byType[tp.name] ? T.byType[tp.name].amount : n*(tp.price||0);   // 報名當時的價格
+      return n ? [t(`${tp.short||tp.name} × ${n} 盞`,`${lampName(tp)} × ${n}`), amt] : null; }).filter(Boolean);
   const a=[];
   if((r.lamps||[]).length) a.push([t(`蓮花福慧燈 × ${r.lamps.length} 位`,`Lotus Lamp（蓮花福慧燈）× ${r.lamps.length}`), T.lamp]);
   if((r.chaodu||[]).length) a.push([t(`超渡 × ${r.chaodu.length} 牌位`,`Memorial tablet（超渡牌位）× ${r.chaodu.length}`), T.chaodu]);
@@ -1448,8 +1452,11 @@ function renderEvents(){
   // 所有法會都設為「不顯示」時，整張法會卡片收起來，首頁只剩點燈
   $("fahuiCard").hidden = !shown.length;
   $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
-  $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open"; return `<div class="event">
+  const fpS=shown.map(e=>JSON.stringify(fahuiP(e))), fpSame=fpS.every(x=>x===fpS[0]);
+  $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      ${fpSame?"":`<div class="when">${t(`超渡牌位 $${P.chaodu}・蓮花福慧燈 $${P.lotus}`,`Tablet $${P.chaodu} · Lotus Lamp $${P.lotus}`)}</div>`}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${t("報名這場法會","Register for this ceremony")}</button>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
@@ -1643,12 +1650,14 @@ function renderStatic(){
   // 共用裝置上不放「取消」，免得信眾按到；要取消請打開 ?kiosk=0
   $("kioskLink").textContent = t("設成共用裝置","Set as shared device"); $("kioskLink").hidden = KIOSK;
   $("lampTitle").innerHTML = `<span class="yr">${esc(yearText(lampYear()))}</span>` + (EN() ? `${esc(CONFIG.lampForm.titleEn)}<span class="en-sub">${esc(CONFIG.lampForm.title)}</span>` : esc(CONFIG.lampForm.title));
-  const TT=CONFIG.lampForm.types, same=TT.every(x=>x.price&&x.price===TT[0].price);
-  $("lampPrice").textContent = same ? t(`每盞 $${TT[0].price}`,`$${TT[0].price} per lamp`) : "";
-  $("lampChips").innerHTML=TT.map(x=>`<li>${EN()?esc(x.en):x.short||x.name}${!same&&x.price?` $${x.price}`:""}</li>`).join("");
+  const TT=CONFIG.lampForm.types, same=TT.every(x=>lampP(x)&&lampP(x)===lampP(TT[0]));
+  $("lampPrice").textContent = same ? t(`每盞 $${lampP(TT[0])}`,`$${lampP(TT[0])} per lamp`) : "";
+  $("lampChips").innerHTML=TT.map(x=>`<li>${EN()?esc(x.en):x.short||x.name}${!same&&lampP(x)?` $${lampP(x)}`:""}</li>`).join("");
   $("lampChips").classList.toggle("row", !EN());   // 英文名稱較長，改成自動換行
   renderTsBar(); renderTsInfo(); renderHelper();
-  $("pChaodu").textContent=t(`每牌位 $${CONFIG.prices.chaodu}`,`$${CONFIG.prices.chaodu} each`); $("pLotus").textContent=t(`每位 $${CONFIG.prices.lamp}`,`$${CONFIG.prices.lamp} per person`);
+  // 法會價格每一場可能不同：寫在各場底下（只有一場、或每場都一樣時，才寫在項目旁邊）
+  const fe=EVENTS().filter(e=>evKind(e)==="fahui"&&!["hidden","ended"].includes(effState(e))), fp=fe.map(e=>JSON.stringify(fahuiP(e))), one=fe.length&&fp.every(x=>x===fp[0]);
+  $("pChaodu").textContent=one?t(`每牌位 $${fahuiP(fe[0]).chaodu}`,`$${fahuiP(fe[0]).chaodu} each`):""; $("pLotus").textContent=one?t(`每位 $${fahuiP(fe[0]).lotus}`,`$${fahuiP(fe[0]).lotus} per person`):"";
 }
 // 切換語言：靜態文字用 data-en，其餘重畫目前的畫面
 function applyLang(){

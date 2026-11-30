@@ -223,6 +223,8 @@ details.log li{margin:2px 0}
 .evdates{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px}
 .evdates label{display:flex;flex-direction:column;gap:4px}
 .evdates input{min-height:2.8rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
+.openbox{background:var(--gold-soft);border-radius:10px;padding:10px 12px;display:grid;gap:8px;margin-top:6px}
+.openbox .evdates.win{background:none;padding:0;margin:0}
 .evprice{display:flex;flex-wrap:wrap;gap:8px 18px}
 .evprice input{width:5.5rem;min-height:2.4rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
 .evrow{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
@@ -1153,41 +1155,54 @@ function winDefault(it, kind){
   if(!it.openFrom) it.openFrom = todayYmd();
   if(!it.openTo){ const d = kind==="lamp" ? cardDay(Number(it.year)||curYear()) : null; it.openTo = d ? ymd(d) : (it.end||it.start||""); }
 }
+// 開放報名時：開放期間和價格放在一起，每次開放前都看得到、確認一次
+const openBox = inner => `<div class="openbox"><b>${t("開放前請確認：開放期間和價格","Before opening, please check the dates and prices")}</b>${inner}</div>`;
+const LAMP_DEF = 120;
+function lampPriceHTML(){ const p=DRAFT.lamp.prices||{}; return `<div class="evprice">${LAMP_TYPES.map(k=>`<label>${esc(lampDisp(k))} $<input data-lp="${k}" value="${esc(p[k]??LAMP_DEF)}" inputmode="decimal"></label>`).join("")}</div>`; }
+function evPriceHTML(e, i, used){
+  if(e.kind!=="huanku"){ const P=Object.assign({chaodu:160, lotus:60}, e.price||{});
+    return `<div class="evprice"><label>${t("超渡牌位","Memorial tablet")} $<input data-ev="${i}" data-pf="chaodu" value="${esc(P.chaodu)}" inputmode="decimal"></label><label>${t("蓮花福慧燈","Lotus Lamp")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label><span class="hint">${t("供齋：功德金隨喜","Food offering: any amount")}</span></div>`; }
+  const P=Object.assign({bundle:8,lotus:80},e.price||{}), fx=P.mode==="fixed";
+  return `<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯（捆數）","By casting (bundles)")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(fx?"fixed":"cast")===v}"${used&&(fx?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+    ${fx?`<div class="evprice"><label>${t("每位","Per person")} $<input data-ev="${i}" data-pf="each" value="${esc(P.each??"")}" inputmode="decimal"></label></div>`
+      :`<div class="evprice"><label>${t("庫錢每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`}`;
+}
 function renderItems(){
   $("lampName").textContent=t(CONFIG.lampTitle, "Lamp Lighting & Tai Sui Blessing ("+CONFIG.lampTitle+")");
   $("lampYear").value = DRAFT.lamp.year || "";
   renderTsPick();
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
-  $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? winHTML("lamp", DRAFT.lamp) : "";
+  $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? openBox(winHTML("lamp", DRAFT.lamp)+lampPriceHTML()) : lampPriceHTML();
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
       <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("還庫（補財庫）","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${used&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}">
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b> <span class="hint">${t("（一天的不用填）","(leave blank for one day)")}</span><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
-      ${ku?`<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["cast",t("擲杯（捆數）","By casting (bundles)")],["fixed",t("每位固定價","Fixed per person")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(P.mode==="fixed"?"fixed":"cast")===v}"${used&&(P.mode==="fixed"?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
-      ${P.mode==="fixed"?`<div class="evprice"><label>${t("每位","Per person")} $<input data-ev="${i}" data-pf="each" value="${esc(P.each??"")}" inputmode="decimal"></label></div>`
-        :`<div class="evprice"><label>${t("庫錢每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`}`:""}
       <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
-      ${e.status==="open"?winHTML(i, e):""}
+      ${e.status==="open" ? openBox(winHTML(i, e)+evPriceHTML(e,i,used)) : evPriceHTML(e,i,used)}
     </div>`; }).join("");
 }
 $("lampYear").addEventListener("input", e=>{ DRAFT.lamp.year = Number(e.target.value)||""; if(DRAFT.lamp.year>=2020) renderTsPick(); });
 $("lampSeg").addEventListener("click", e=>{ const b=e.target.closest("[data-ls]"); if(!b) return; DRAFT.lamp.status=b.dataset.ls; if(b.dataset.ls==="open") winDefault(DRAFT.lamp,"lamp"); renderItems(); if(b.dataset.ls==="open") document.querySelector('#lampWin input')?.focus(); });
-$("lampWin").addEventListener("input", e=>{ const x=e.target; if(x.dataset.wf) DRAFT.lamp[x.dataset.wf]=x.value; });
+$("lampWin").addEventListener("input", e=>{ const x=e.target; if(x.dataset.wf) DRAFT.lamp[x.dataset.wf]=x.value; if(x.dataset.lp){ DRAFT.lamp.prices=DRAFT.lamp.prices||{}; DRAFT.lamp.prices[x.dataset.lp]=x.value; } });
 $("evRows").addEventListener("click", e=>{ const md=e.target.closest("[data-mode]"); if(md){ const ev=DRAFT.events[+md.dataset.ev]; ev.price=Object.assign({bundle:8,lotus:80}, ev.price||{}, {mode:md.dataset.mode}); renderItems(); return; }
   const k=e.target.closest("[data-kind]"); if(k){ const ev=DRAFT.events[+k.dataset.ev];
-    if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price=ev.price||{bundle:8,lotus:80}; } else { delete ev.kind; delete ev.price; } renderItems(); return; }
+    if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price={mode:"fixed", each:""}; } else { delete ev.kind; ev.price={chaodu:160, lotus:60}; } renderItems(); return; }
   const b=e.target.closest("[data-st]"); if(!b) return; const ev=DRAFT.events[+b.dataset.ev]; ev.status=b.dataset.st; if(b.dataset.st==="open") winDefault(ev,"ev"); renderItems(); });
 $("evRows").addEventListener("input", e=>{ const t=e.target; if(t.dataset.ev==null) return; const ev=DRAFT.events[+t.dataset.ev];
   if(t.dataset.pf){ ev.price=ev.price||{}; ev.price[t.dataset.pf]=t.value; return; } if(t.dataset.wf){ ev[t.dataset.wf]=t.value; return; } ev[t.dataset.f]=t.value; });
-$("evAdd").addEventListener("click", ()=>{ DRAFT.events.push({id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused"}); renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
+$("evAdd").addEventListener("click", ()=>{ DRAFT.events.push({id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}}); renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
 $("itemsSave").addEventListener("click", async ()=>{
   const m=$("itemsMsg");
   if(DRAFT.events.some(e=>!e.name.trim())){ m.textContent=t("每一場都要填名稱。","Every event needs a name."); m.className="pwmsg bad"; return; }
-  const pKeys = e => e.price?.mode==="fixed" ? ["each"] : ["bundle","lotus"];
-  if(DRAFT.events.some(e=>e.kind==="huanku" && pKeys(e).some(k=>!(Number(e.price?.[k])>=0) || String(e.price?.[k]??"").trim()===""))){ m.textContent=t("還庫的價格請填數字。","Please enter numbers for the prices."); m.className="pwmsg bad"; return; }
-  DRAFT.events.forEach(e=>{ if(e.kind==="huanku") e.price = e.price?.mode==="fixed" ? {mode:"fixed", each:Number(e.price.each)} : {mode:"cast", bundle:Number(e.price.bundle), lotus:Number(e.price.lotus)}; if(!e.note) delete e.note; else e.note=e.note.trim(); });
+  const pKeys = e => e.kind!=="huanku" ? ["chaodu","lotus"] : e.price?.mode==="fixed" ? ["each"] : ["bundle","lotus"];
+  const badP = v => String(v??"").trim()==="" || !(Number(v)>=0);
+  const lp = Object.assign(Object.fromEntries(LAMP_TYPES.map(k=>[k,LAMP_DEF])), DRAFT.lamp.prices||{});
+  if(LAMP_TYPES.some(k=>badP(lp[k])) || DRAFT.events.some(e=>pKeys(e).some(k=>badP((Object.assign(e.kind==="huanku"?{bundle:8,lotus:80}:{chaodu:160,lotus:60}, e.price||{}))[k])))){ m.textContent=t("價格請填數字。","Please enter numbers for the prices."); m.className="pwmsg bad"; return; }
+  DRAFT.lamp.prices = Object.fromEntries(LAMP_TYPES.map(k=>[k, Number(lp[k])]));
+  DRAFT.events.forEach(e=>{ if(e.kind==="huanku"){ const P=Object.assign({bundle:8,lotus:80}, e.price||{}); e.price = P.mode==="fixed" ? {mode:"fixed", each:Number(P.each)} : {mode:"cast", bundle:Number(P.bundle), lotus:Number(P.lotus)}; }
+    else { const P=Object.assign({chaodu:160,lotus:60}, e.price||{}); e.price={chaodu:Number(P.chaodu), lotus:Number(P.lotus)}; } if(!e.note) delete e.note; else e.note=e.note.trim(); });
   const y=Number(DRAFT.lamp.year); if(!(y>=2020&&y<=2100)){ m.textContent=t("請填正確的點燈年度，例如 2027。","Please enter a valid lamp year, e.g. 2027."); m.className="pwmsg bad"; return; }
   const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
   if(badWin(DRAFT.lamp) || DRAFT.events.some(badWin)){ m.textContent=t("開放報名的項目，請設定開放和截止日期（截止要在開放之後）。","For anything open, please set the open and closing dates (closing after opening)."); m.className="pwmsg bad"; return; }
@@ -1427,10 +1442,15 @@ function itemLines(rs, isLamp){
     return [[t("還庫","Treasury return"),[n+t(" 位",""),"num"],[money(each),"num"],[money(a),"num"], a]]; }
   if(rs.length && rs.every(r=>r.form==="huanku")){ const nP=rs.reduce((a,r)=>a+(r.ku||[]).length,0), nB=rs.reduce((a,r)=>a+(r.totals?.bundles||0),0), aL=rs.reduce((a,r)=>a+(r.totals?.lotus||0),0), aB=rs.reduce((a,r)=>a+(r.totals?.bundleAmt||0),0), pr=rs[0].kuPrice||{bundle:8,lotus:80};
     return [[t("蓮花燈","Lotus Lamp"),[nP+t(" 位",""),"num"],[money(pr.lotus),"num"],[money(aL),"num"], aL],[t("庫錢","Treasury money"),[nB+t(" 捆",""),"num"],[money(pr.bundle),"num"],[money(aB),"num"], aB]]; }
-  if(isLamp) return LAMP_TYPES.map(tp=>{ const n=itemUnits(rs,tp); return [lampDisp(tp),[n+t(" 盞",""),"num"],[money(PRICE.lamp),"num"],[money(n*PRICE.lamp),"num"], n*PRICE.lamp]; });
+  // 金額用每筆報名當時的價格加總；單價：全部一樣就寫出來，不一樣寫「—」
+  const unit = (amt, n) => n ? (Number.isInteger(amt/n) || Math.abs(amt/n-Math.round(amt/n*100)/100)<1e-9 ? money(Math.round(amt/n*100)/100) : "—") : "—";
+  if(isLamp) return LAMP_TYPES.map(tp=>{ const n=itemUnits(rs,tp), a=rs.reduce((x,r)=>x+(r.totals?.byType?.[tp]?.amount ?? ((r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tp)).length*PRICE.lamp)),0);
+    const prices=new Set(rs.filter(r=>(r.totals?.byType?.[tp]?.count||0)>0).map(r=>r.totals.byType[tp].amount/r.totals.byType[tp].count));
+    return [lampDisp(tp),[n+t(" 盞",""),"num"],[prices.size<=1?unit(a,n):"—","num"],[money(a),"num"], a]; });
   const nC=itemUnits(rs,"超渡牌位"), nL=itemUnits(rs,"蓮花福慧燈"), meals=rs.flatMap(r=>r.meals||[]), mSum=meals.reduce((a,m)=>a+(+m.amount||0),0);
-  return [[lampDisp("超渡牌位"),[nC+t(" 個",""),"num"],[money(PRICE.chaodu),"num"],[money(nC*PRICE.chaodu),"num"], nC*PRICE.chaodu],
-          [lampDisp("蓮花福慧燈"),[nL+t(" 位",""),"num"],[money(PRICE.lotus),"num"],[money(nL*PRICE.lotus),"num"], nL*PRICE.lotus],
+  const aC=rs.reduce((x,r)=>x+(r.totals?.chaodu||0),0), aL=rs.reduce((x,r)=>x+(r.form!=="lamp"?(r.totals?.lamp||0):0),0);
+  return [[lampDisp("超渡牌位"),[nC+t(" 個",""),"num"],[unit(aC,nC),"num"],[money(aC),"num"], aC],
+          [lampDisp("蓮花福慧燈"),[nL+t(" 位",""),"num"],[unit(aL,nL),"num"],[money(aL),"num"], aL],
           [lampDisp("供齋"),[meals.length+t(" 位",""),"num"],[t("隨喜","Any amount"),"num"],[money(mSum),"num"], mSum]];
 }
 // 還庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
