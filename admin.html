@@ -72,18 +72,32 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .searchbox{position:relative;flex:1}
 .cknedit{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.cknin{font-size:.95rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:6px;width:10em}
 @media print{.cknote,.cknedit button{display:none!important}}
-.hobody{max-width:860px;margin:0 auto;padding:0 12px 40px;display:grid;gap:16px}
+.hobody{max-width:860px;margin:0 auto;padding:0 0 40px;display:grid;gap:16px}
 .hocard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:10px}
 .hocard h3{font-size:1.15rem;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .hocard h3 small{font-size:.85rem;color:var(--muted);font-weight:500}
 .hocard.pend{border:2px solid #c08a2b}
 .holist{display:grid;gap:6px}
-.hoitem{display:grid;grid-template-columns:auto auto 1fr auto;gap:4px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.hoitem input{width:22px;height:22px}
-.hoitem .hk{font-weight:700;white-space:nowrap}.hoitem .hk.check{color:#356D82}
-.hoitem .hamt{font-weight:700;text-align:right;white-space:nowrap;grid-column:4}
-.hoitem .hdesc{color:var(--muted);font-size:.9rem;min-width:0}
-.hoitem.noin{grid-template-columns:auto 1fr auto}.hoitem.noin .hamt{grid-column:3}
+/* 每一筆款兩行：第一行 現金／支票 #… 和金額，第二行說明（用整個寬度，手機上才不會擠成一字一行） */
+.hoitem{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.hoitem input{width:22px;height:22px;grid-row:1/3;align-self:center}
+.hoitem .hk{font-weight:700;white-space:nowrap;grid-column:2;grid-row:1}.hoitem .hk.check{color:#356D82}
+.hoitem .hamt{font-weight:700;text-align:right;white-space:nowrap;grid-column:3;grid-row:1}
+.hoitem .hdesc{color:var(--muted);font-size:.9rem;min-width:0;grid-column:2/4;grid-row:2;overflow-wrap:anywhere}
+.hoitem.noin{grid-template-columns:1fr auto}.hoitem.noin .hk{grid-column:1}.hoitem.noin .hamt{grid-column:2}.hoitem.noin .hdesc{grid-column:1/3}
+/* 當面點收（堂主在經手人的手機上輸入點收碼） */
+.hohand{display:grid;gap:10px;border:2px solid #356D82;border-radius:12px;padding:12px 14px;background:#eef5f7}
+.hohand h4{margin:0;font-size:1.05rem}
+.hohand input[type=password]{min-height:3.2rem;font-size:1.4rem;letter-spacing:.3em;padding:0 12px;border:2px solid var(--line);border-radius:10px;max-width:12em}
+/* 交款與入帳紀錄：手機上改成一筆一張小卡 */
+.horecs{display:none}
+@media (max-width:640px){
+  .hotable{display:none}
+  .horecs{display:grid;gap:8px}
+  .horec{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);display:grid;gap:2px}
+  .horec .r1{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+  .horec .r2,.horec .r3{color:var(--muted);font-size:.9rem}
+}
 .hosum{font-weight:700;font-size:1.05rem;padding:8px 10px;background:var(--gold-soft);border-radius:10px}
 .hoact{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .hoact input[type=date],.hoact input[type=text]{min-height:3rem;font-size:1rem;padding:0 10px;border:2px solid var(--line);border-radius:10px}
@@ -447,6 +461,17 @@ details.log li{margin:2px 0}
         <button class="btn primary" id="mySave" type="button" data-en="Update my PIN">更新我的 PIN 碼</button>
       </div>
       <p class="pwmsg" id="pwMsg" role="status"></p>
+      <div id="recvBox" hidden>
+      <h2 data-en="My check-in code">我的點收碼</h2>
+      <div class="pwcard">
+        <p class="hint" data-en="When a volunteer hands over money in person, you enter this code on their phone to check it in — no need to log in. Use a different number from your PIN, and don't tell anyone.">義工當面交款時，您在義工的手機上輸入點收碼就能點收，不用登入。請用跟 PIN 碼不一樣的數字，不要告訴別人。</p>
+        <p id="recvState" class="hint"></p>
+        <label for="rcCur" data-en="Current PIN (to confirm it's you)">目前的 PIN 碼（確認是您本人）</label><input type="password" id="rcCur" inputmode="numeric" autocomplete="current-password">
+        <label for="rcNew" data-en="Check-in code (4–6 digits)">點收碼（4～6 位數字）</label><input type="password" id="rcNew" inputmode="numeric" autocomplete="off">
+        <label for="rcNew2" data-en="Enter it again">再輸入一次</label><input type="password" id="rcNew2" inputmode="numeric" autocomplete="off">
+        <button class="btn primary" id="rcSave" type="button" data-en="Set my check-in code">設定點收碼</button>
+        <p class="pwmsg" id="rcMsg" role="status"></p>
+      </div></div>
       <button class="btn ghost" id="backBtn" type="button" data-en="Back to registrations">回到報名名單</button>
     </div>
   </section>
@@ -1254,6 +1279,12 @@ async function openSettings(){
   $("mainView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("settingsView").hidden=false; pwMsg("",true); $("usersMsg").textContent="";
   ["myCur","myNew","myNew2","nuName","nuPin","nuEmail"].forEach(id=>$(id).value="");
   $("myEmail").value=sess()?.email||""; $("myEmailMsg").textContent="";
+  // 我的點收碼：能點收交款的人才有（堂主；副堂主、財務看交款職責的設定）
+  $("recvBox").hidden=true; ["rcCur","rcNew","rcNew2"].forEach(id=>$(id).value=""); $("rcMsg").textContent="";
+  if(FEAT.includes("handover") && ["owner","deputy","finance"].includes(myRole())){
+    try{ const h=await API.handover(); if(h.canConfirm && h.myRecv!==undefined){ $("recvBox").hidden=false;
+      $("recvState").textContent=h.myRecv?t("已經設定過。要換新的，直接設定一組新的。","Already set. To change it, just set a new one."):t("還沒設定。","Not set yet."); } }catch(e){}
+  }
 }
 $("settingsBtn").addEventListener("click", openSettings);
 $("backBtn").addEventListener("click", ()=>{ $("settingsView").hidden=true; $("mainView").hidden=false; });
@@ -1341,6 +1372,14 @@ $("myEmailSave").addEventListener("click", async ()=>{
   if(v && !EMAIL_RE.test(v)) return say(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
   try{ await API.userOp("setMyEmail",{email:v}); setSess({...sess(), email:v}); say(t("已儲存。","Saved."),true); }
   catch(err){ say(t("儲存失敗，請稍後再試。","Couldn't save. Please try again later."),false); }
+});
+$("rcSave").addEventListener("click", async ()=>{
+  const cur=$("rcCur").value.trim(), a=$("rcNew").value.trim(), b2=$("rcNew2").value.trim(), m=$("rcMsg"), say=(x,ok)=>{ m.textContent=x; m.className="pwmsg "+(ok?"ok":"bad"); };
+  if(!cur) return say(t("請輸入目前的 PIN 碼。","Please enter your current PIN."),false);
+  if(!/^\d{4,6}$/.test(a)) return say(t("點收碼要 4～6 位數字。","The code must be 4–6 digits."),false);
+  if(a!==b2) return say(t("兩次輸入的點收碼不一樣。","The two codes don't match."),false);
+  try{ await API.userOp("setRecvCode",{cur, code:a}); ["rcCur","rcNew","rcNew2"].forEach(id=>$(id).value=""); $("recvState").textContent=t("已經設定過。要換新的，直接設定一組新的。","Already set. To change it, just set a new one."); say(t("點收碼已設定。","Check-in code set."),true); }
+  catch(err){ say(err.message==="cur"?t("目前的 PIN 碼不正確。","The current PIN is wrong."):err.message==="same-pin"?t("點收碼不能跟 PIN 碼一樣。","The code can't be the same as your PIN."):t("設定失敗，請稍後再試。","Couldn't save. Please try again later."),false); }
 });
 $("mySave").addEventListener("click", async ()=>{
   const cur=$("myCur").value.trim(), a=$("myNew").value.trim(), b2=$("myNew2").value.trim();
@@ -1745,6 +1784,20 @@ function hoRefTag(ref){
   return {pending:t("待點收","Waiting to be checked"),boss:canMoney()?t("已點收","Checked in"):t("已交付","Handed over"),banked:t("已入帳","Deposited")}[st]||"";
 }
 function hoPick(grp, list){ if(!HOSEL[grp]) HOSEL[grp]=new Set(list.map(i=>i.key)); return list.filter(i=>HOSEL[grp].has(i.key)); }
+// 當面點收：選誰點收 → 她自己輸入點收碼（不存在這台手機上）
+let HOHAND=null, HOFLASH="";   // HOFLASH：剛點收完的訊息   // {where:"mine" 或 交款編號, to:uid}
+function hoHandBox(){
+  const R=(HO&&HO.receivers)||[];
+  if(!R.length) return `<div class="hohand"><p>${t("堂主還沒設定點收碼，請按「送出交款」，等堂主用自己的帳號點收。","The temple head hasn't set a check-in code yet. Please use \"Hand over\" and wait for them to check it in.")}</p>
+    <div class="hoact"><button class="btn ghost" type="button" data-hdo="handinx">${t("關閉","Close")}</button></div></div>`;
+  if(!R.some(u=>u.id===HOHAND.to)) HOHAND.to=R.length===1?R[0].id:"";
+  return `<div class="hohand"><h4>${t("請點收的人點清現金和支票","Please count the cash and checks")}</h4>
+    ${R.length>1?`<div class="hochips">${R.map(u=>`<button class="pillbtn" type="button" data-hrecv="${esc(u.id)}" aria-pressed="${u.id===HOHAND.to}">${esc(u.name)}</button>`).join("")}</div>`:`<div><b>${esc(R[0].name)}</b></div>`}
+    ${HOHAND.to?`<label for="hoCode">${t("點收碼（請點收的人自己輸入）","Check-in code (entered by the person checking in)")}</label>
+    <input type="password" id="hoCode" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]*">
+    <div class="hoact"><button class="btn primary" type="button" data-hdo="handinok">${t("確認點收","Check in")}</button><button class="btn ghost" type="button" data-hdo="handinx">${t("取消","Cancel")}</button></div>
+    <span class="homsg" data-hmsg="hand"></span>`:`<p class="hint">${t("先點是誰點收。","Tap who is checking in.")}</p>`}</div>`;
+}
 function hoBatchItems(b){ return `<div class="holist">${(b.items||[]).map(i=>hoItemHTML(i)).join("")}</div>`; }
 function renderHO(){
   const me=sess()||{}, body=$("hoBody");
@@ -1756,13 +1809,16 @@ function renderHO(){
   if(H.mustHand){
     const pk=hoPick("mine", mine);
     out.push(`<div class="hocard"><h3>${t("我手上的款","Payments I'm holding")}<small>${t("勾選這次要交的","Tick what you're handing over")}</small></h3>
+      ${HOFLASH?`<p class="homsg ok">${HOFLASH}</p>`:""}
       ${mine.length?`<div class="holist">${mine.map(i=>hoItemHTML(i,"mine")).join("")}</div><div class="hosum" data-hsum="mine">${hoSumTxt(hoSum(pk))}</div>
-      <div class="hoact"><button class="btn primary" type="button" data-hdo="submit">${t("送出交款","Hand over")}</button><span class="homsg" data-hmsg="mine"></span></div>`
+      <div class="hoact"><button class="btn primary" type="button" data-hdo="submit">${t("送出交款","Hand over")}</button><button class="btn ghost" type="button" data-hdo="handin">${t("當面交給堂主","Hand over in person")}</button><span class="homsg" data-hmsg="mine"></span></div>
+      ${HOHAND&&HOHAND.where==="mine"?hoHandBox():""}`
       :`<p>${t("目前手上沒有款。","Nothing to hand over right now.")}</p>`}</div>`);
     (H.batches||[]).filter(b=>b.type==="交款"&&b.status==="待確認"&&b.fromId===me.uid).forEach(b=>out.push(`<div class="hocard pend"><h3>${t("已送出，等堂主點收","Sent — waiting to be checked in")}<small>${esc(b.id)}・${fmtDate(b.createdAt)}</small></h3>
       ${hoBatchItems(b)}<div class="hosum">${hoSumTxt({cash:b.cash,check:b.check,n:b.checks,all:b.cash+b.check})}</div>
       <p class="hint">${t("堂主點收以前，這些款還算在您手上。","Until checked in, these still count as yours.")}</p>
-      <div class="hoact"><button class="btn ghost" type="button" data-hdo="cancel" data-hid="${esc(b.id)}">${t("撤回","Withdraw")}</button></div></div>`));
+      <div class="hoact"><button class="btn primary" type="button" data-hdo="handin" data-hid="${esc(b.id)}">${t("堂主當面點收","Check in here")}</button><button class="btn ghost" type="button" data-hdo="cancel" data-hid="${esc(b.id)}">${t("撤回","Withdraw")}</button><span class="homsg" data-hmsg="${esc(b.id)}"></span></div>
+      ${HOHAND&&HOHAND.where===b.id?hoHandBox():""}</div>`));
   } else if((H.mine||[]).length) out.push(`<div class="hocard"><p>${t("您收的款直接算堂主手上，不用交款。","Payments you take count as the temple head's directly; no hand-over needed.")}</p></div>`);
   if(H.canConfirm){
     // 2. 待確認的交款
@@ -1797,10 +1853,14 @@ function renderHO(){
   const bs=H.batches||[];
   const acts=b=>[`<button class="linkbtn" type="button" data-hprint="${esc(b.id)}">${t("列印","Print")}</button>`,
     H.canConfirm&&((b.type==="交款"&&b.status==="已確認")||(b.type==="入帳"&&b.status==="已入帳"))?`<button class="linkbtn" type="button" data-hdo="void" data-hid="${esc(b.id)}">${t("作廢","Void")}</button>`:""].join(" ");
-  out.push(`<div class="hocard"><h3>${t("交款與入帳紀錄","Hand-over and deposit records")}</h3>${table([t("編號","No."),t("日期","Date"),t("交款人","From"),t("狀態","Status"),[t("現金","Cash"),"num"],[t("支票","Checks"),"num"],[t("合計","Total"),"num"],""],
+  const recCards=bs.length?bs.map(b=>`<div class="horec"><div class="r1"><span>${b.type==="入帳"?t("入帳","Deposit"):esc(b.fromName)}・${hoStatusTxt(b.status)}</span><span>${money(b.cash+b.check)}</span></div>
+    <div class="r2">${esc(b.id)}・${fmtDate(b.type==="入帳"?b.doneAt:b.createdAt).split(" ")[0]}・${t("現金","Cash")} ${money(b.cash)}・${t("支票","Checks")} ${b.checks}${t(" 張 "," × ")}${money(b.check)}</div>
+    ${b.doneBy&&b.status!=="待確認"||b.note?`<div class="r3">${b.doneBy&&b.status!=="待確認"?esc(b.doneBy):""}${b.note?`${b.doneBy&&b.status!=="待確認"?"・":""}${esc(b.note)}`:""}</div>`:""}
+    <div>${acts(b)}</div></div>`).join(""):`<p>${t("目前沒有。","None right now.")}</p>`;
+  out.push(`<div class="hocard"><h3>${t("交款與入帳紀錄","Hand-over and deposit records")}</h3><div class="horecs">${recCards}</div><div class="hotable">${table([t("編號","No."),t("日期","Date"),t("交款人","From"),t("狀態","Status"),[t("現金","Cash"),"num"],[t("支票","Checks"),"num"],[t("合計","Total"),"num"],""],
     bs.map(b=>[[esc(b.id),"mono"],[fmtDate(b.type==="入帳"?b.doneAt:b.createdAt).split(" ")[0],"nw"],[b.type==="入帳"?t("（入帳）","(Deposit)"):esc(b.fromName),"nw"],
       [`${hoStatusTxt(b.status)}${b.doneBy&&b.status!=="待確認"?`<br><small>${esc(b.doneBy)}</small>`:""}${b.note?`<br><small>${esc(b.note)}</small>`:""}`,"nw"],
-      [money(b.cash),"num"],[`${b.checks}${t(" 張 "," × ")}${money(b.check)}`,"num"],[money(b.cash+b.check),"num"],[acts(b),"nw"]]))}</div>`);
+      [money(b.cash),"num"],[`${b.checks}${t(" 張 "," × ")}${money(b.check)}`,"num"],[money(b.cash+b.check),"num"],[acts(b),"nw"]]))}</div></div>`);
   // 7. 交款職責（堂主、管理員）
   if(H.canPolicy){ const P=H.policy||{};
     const cb=(k,zh,en)=>`<label><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""}> ${t(zh,en)}</label>`;
@@ -1814,7 +1874,7 @@ function renderHO(){
 async function loadHO(keepSel){ HOERR=""; if(!keepSel) HOSEL={}; try{ HO=await API.handover(); }catch(e){ HO=null; HOERR=t("讀不到交款資料，請重新登入後再試。","Couldn't load. Please log in again."); } renderHO(); }
 async function openHO(){
   ["mainView","settingsView","reportView","logView"].forEach(id=>$(id).hidden=true); $("hoView").hidden=false; window.scrollTo(0,0);
-  HO=null; HOWHO=""; renderHO(); await loadHO();
+  HO=null; HOWHO=""; HOHAND=null; HOFLASH=""; renderHO(); await loadHO();
 }
 $("hoBtn").addEventListener("click", openHO);
 $("hoBack").addEventListener("click", ()=>{ $("hoView").hidden=true; $("mainView").hidden=false; render(); });
@@ -1827,11 +1887,21 @@ const HO_ERR = e => ({stale:t("資料已經變動，請重新整理再試。","T
   banked:t("這批款已經入帳，要先作廢那次入帳。","Already deposited — void that deposit first."),auth:t("沒有權限。","Not allowed.")}[e]||t("失敗了，請再試一次。","Failed — please try again."));
 $("hoBody").addEventListener("click", async e=>{
   const w=e.target.closest("[data-hwho]"); if(w){ HOWHO=w.dataset.hwho===HOWHO?"":w.dataset.hwho; renderHO(); return; }
+  const rv=e.target.closest("[data-hrecv]"); if(rv && HOHAND){ HOHAND.to=rv.dataset.hrecv; renderHO(); $("hoCode")?.focus(); return; }
   const pr=e.target.closest("[data-hprint]"); if(pr){ hoPrint(pr.dataset.hprint); return; }
   const b=e.target.closest("[data-hdo]"); if(!b) return; const op=b.dataset.hdo, id=b.dataset.hid;
   const say=(k,m,ok)=>{ const el=document.querySelector(`[data-hmsg="${k}"]`); if(el){ el.textContent=m; el.className="homsg "+(ok?"ok":"err"); } };
   const keys=g=>[...(HOSEL[g]||[])];
   try{
+    if(op==="handin"){ const where=id||"mine"; if(where==="mine" && !keys("mine").length) return say("mine",t("請先勾選。","Tick something first."));
+      HOHAND=HOHAND&&HOHAND.where===where?null:{where, to:""}; renderHO(); $("hoCode")?.focus(); return; }
+    if(op==="handinx"){ HOHAND=null; renderHO(); return; }
+    if(op==="handinok"){ const code=($("hoCode")?.value||"").trim(); if(!/^\d{4,6}$/.test(code)) return say("hand",t("請輸入 4～6 位數字的點收碼。","Enter the 4–6 digit code."));
+      b.disabled=true; const where=HOHAND.where, to=(HO.receivers||[]).find(u=>u.id===HOHAND.to);
+      try{ await API.ho("hoHandIn", where==="mine"?{toId:HOHAND.to, code, keys:keys("mine")}:{toId:HOHAND.to, code, id:where}); }
+      catch(err){ b.disabled=false; if($("hoCode")) $("hoCode").value="";
+        return say("hand", err.message==="code"?t("點收碼不對，請再試一次。","Wrong code. Please try again."):err.message==="locked"?t("打錯太多次，已鎖住。請按「送出交款」，等堂主用自己的帳號點收。","Too many tries — locked. Please use \"Hand over\" and wait for them to check it in."):err.message==="no-code"?t("這位還沒設定點收碼。","No check-in code set."):HO_ERR(err.message)); }
+      HOHAND=null; HOFLASH=t(`✓ ${esc(to?to.name:"")}已點收，這些款已經交出去了。`,`✓ Checked in by ${esc(to?to.name:"")}. These are handed over.`); await loadHO(); return; }
     if(op==="submit"){ if(!keys("mine").length) return say("mine",t("請先勾選。","Tick something first.")); if(!confirm(t(`送出交款：${hoSumTxt(hoSum((HO.mine||[]).filter(i=>HOSEL.mine.has(i.key))))}？`,`Hand over ${hoSumTxt(hoSum((HO.mine||[]).filter(i=>HOSEL.mine.has(i.key))))}?`))) return;
       b.disabled=true; await API.ho("hoSubmit",{keys:keys("mine")}); }
     else if(op==="cancel"){ if(!confirm(t("撤回這次交款？","Withdraw this hand-over?"))) return; b.disabled=true; await API.ho("hoCancel",{id}); }

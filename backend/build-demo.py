@@ -12,7 +12,7 @@ shell = r'''/* 自動產生，請勿直接修改：示範模式用的後端。
  * 改了 Code.gs 之後執行 python3 backend/build-demo.py 重新產生。 */
 window.DemoBackend = (function () {
   "use strict";
-  const KEY = "tsuhui-demo-v10";
+  const KEY = "tsuhui-demo-v11";
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!db || !db.sheets) db = { sheets: {}, order: [] };
@@ -103,6 +103,9 @@ window.DemoBackend = (function () {
     const users = sheet_(SHEET.users);
     users.getRange(2, 6).setValue(false);   // 示範版管理員不用改 PIN
     [["u-wang", "王師姐", "volunteer", "1234"], ["u-li", "李師兄", "volunteer", "5678"], ["u-head", "堂主", "owner", "6666"], ["u-dep", "副堂主", "deputy", "7777"], ["u-chen", "陳師姐", "finance", "2468"], ["u-lin", "林網管", "web", "1357"]].forEach(([id, n, role, pin]) => users.appendRow([id, n, role, hashPin_(pin), true, false]));
+    users.getRange(1, 8).setValue(USER_HEAD[7]);
+    const headRow = users.getRange(1, 1, users.getLastRow(), 1).getValues().findIndex(r => r[0] === "u-head") + 1;
+    users.getRange(headRow, 8).setValue(hashRecv_("2580"));   // 示範版：堂主的點收碼 2580
     const B = (y, m, d, h) => ({ lunar: { year: y, month: m, leap: false, day: d, hour: h || "" }, solar: null, entered: "lunar" });
     const samples = [
       { contact: { name: "王秀英", phone: "(718) 555-0142", address: "範例地址" }, lamps: [

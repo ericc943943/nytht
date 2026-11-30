@@ -3,7 +3,7 @@
  * 改了 Code.gs 之後執行 python3 backend/build-demo.py 重新產生。 */
 window.DemoBackend = (function () {
   "use strict";
-  const KEY = "tsuhui-demo-v10";
+  const KEY = "tsuhui-demo-v11";
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!db || !db.sheets) db = { sheets: {}, order: [] };
@@ -170,7 +170,8 @@ const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀�
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼", "收款明細", "已收"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27, pays: 28, recv: 29 };
 const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫", lidou: "禮斗" };
-const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email"];
+const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email", "點收碼（加密）"];
+const RECV_TRIES = 3;     // 點收碼連續打錯幾次就鎖住（只能請堂主用自己的帳號點收）
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
 
 /* ================= 身分與權限 =================
@@ -285,6 +286,7 @@ function doPost(e) {
       case "hoReject":     return out_(hoSetStatus_(me, body.id, "reject", body.note));
       case "hoVoid":       return out_(hoSetStatus_(me, body.id, "void"));
       case "hoDirect":     return out_(hoDirect_(me, body.fromId, body.keys));
+      case "hoHandIn":     return out_(hoHandIn_(me, body));
       case "hoDeposit":    return out_(hoDeposit_(me, body.keys, body.date));
       default:             return out_({ ok: false, error: "unknown-action" });
     }
@@ -621,7 +623,7 @@ function audit_(me, action, target, detail) {
   sh.appendRow([new Date(), me.name, action, target || "", detail || ""]);
 }
 // 支票相關的紀錄（有支票戶名、號碼）只給堂主、副堂主、財務看
-const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤", "交款送出", "交款撤回", "交款點收", "交款退回", "當面收款", "入帳", "交款作廢", "入帳作廢"];
+const MONEY_AUDIT_ = ["支票註記", "核對碼錯誤", "交款送出", "交款撤回", "交款點收", "交款退回", "當面收款", "入帳", "交款作廢", "入帳作廢", "點收碼錯誤"];
 function readAudit_(me) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET.audit);
   if (!sh || sh.getLastRow() < 2) return [];
@@ -1071,19 +1073,22 @@ function readUsers_() {
   if (n < 1) return [];
   return sh.getRange(2, 1, n, USER_HEAD.length).getValues().map((r, i) => ({
     row: i + 2, id: String(r[0]), name: String(r[1]), role: ROLES.includes(String(r[2])) ? String(r[2]) : "volunteer",
-    pin: String(r[3]), active: r[4] === true, mustChange: r[5] === true, email: String(r[6] || "").trim(),
+    pin: String(r[3]), active: r[4] === true, mustChange: r[5] === true, email: String(r[6] || "").trim(), recv: String(r[7] || ""),
   }));
 }
 function writeUser_(u) {
-  const vals = [[u.id, u.name, u.role, u.pin, !!u.active, !!u.mustChange, u.email || ""]];
+  const vals = [[u.id, u.name, u.role, u.pin, !!u.active, !!u.mustChange, u.email || "", u.recv || ""]];
   const sh = sheet_(SHEET.users);
   if (sh.getRange(1, 7).getValue() !== "Email") sh.getRange(1, 7).setValue("Email").setFontWeight("bold");   // 舊試算表補上 Email 欄標題
+  if (sh.getRange(1, 8).getValue() !== USER_HEAD[7]) sh.getRange(1, 8).setValue(USER_HEAD[7]).setFontWeight("bold");
   if (u.row) sh.getRange(u.row, 1, 1, USER_HEAD.length).setValues(vals); else sh.appendRow(vals[0]);
 }
 const pub_ = u => ({ id: u.id, name: u.name, role: u.role, active: u.active, mustChange: u.mustChange });   // 登入名單公開，不含 Email
 const emailOK_ = e => e === "" || (e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
 // 跟後台網頁用同一種加密方式：SHA-256("tsuhui:" + PIN)
+// 點收碼：跟 PIN 分開加密（同一組數字算出來也不一樣）
+const hashRecv_ = code => hashPin_("recv:" + String(code));
 function hashPin_(pin) {
   const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, "tsuhui:" + String(pin), Utilities.Charset.UTF_8);
   return b.map(x => ((x + 256) % 256).toString(16).padStart(2, "0")).join("");
@@ -1115,6 +1120,15 @@ function userOp_(me, b) {
     meU.pin = hashPin_(b.newPin); meU.mustChange = false; if (b.email !== undefined) meU.email = em(b.email); writeUser_(meU);
     audit_(me, "改自己的 PIN", me.name, b.email !== undefined ? (meU.email ? "Email：" + meU.email : "沒有 Email") : "");
     return { ok: true };
+  }
+  if (b.op === "setRecvCode") {   // 堂主（和能點收的人）設定自己的點收碼：要輸入目前的 PIN
+    if (!hoCanConfirm_(meU)) return { ok: false, error: "auth" };
+    if (meU.pin !== hashPin_(b.cur)) return { ok: false, error: "cur" };
+    if (!/^\d{4,6}$/.test(String(b.code || ""))) return { ok: false, error: "code" };
+    if (hashPin_(b.code) === meU.pin) return { ok: false, error: "same-pin" };   // 不能跟登入 PIN 一樣
+    meU.recv = hashRecv_(b.code); writeUser_(meU);
+    CacheService.getScriptCache().remove("rcv-" + meU.id);
+    audit_(me, "設定點收碼", me.name, ""); return { ok: true };
   }
   if (b.op === "setMyEmail") {
     const e = em(b.email); if (!emailOK_(e)) return { ok: false, error: "email" };
@@ -1303,6 +1317,8 @@ function hoView_(me) {
   const pub = b => { const o = Object.assign({}, b); delete o.row; return o; };
   const users = readUsers_();
   const res = { ok: true, policy: P, canConfirm: boss, mustHand: hoMustHand_(me.role, P), canPolicy: me.role === "owner" || me.role === "admin",
+    receivers: users.filter(u => u.active && u.id !== me.id && u.recv && hoCanConfirm_(u)).map(u => ({ id: u.id, name: u.name, role: u.role })),   // 可以當面輸入點收碼的人
+    myRecv: boss ? !!(users.find(u => u.id === me.id) || {}).recv : undefined,
     mine: items.filter(i => i.by.id === me.id),
     batches: hoBatches_().filter(b => money || b.fromId === me.id).map(pub).reverse() };
   if (money) {
@@ -1345,6 +1361,37 @@ function hoDirect_(me, fromId, keys) {
   const b = { id: hoNewId_("H"), type: "交款", status: "已確認", fromId: fromId, fromName: pick[0].by.name, createdAt: now, createdBy: me.name, doneAt: now, doneBy: me.name, items: pick, note: "當面收款" };
   const s = hoWrite_(b); audit_(me, "當面收款", b.id, pick[0].by.name + "：" + hoMoney_(s));
   return { ok: true, id: b.id };
+}
+// 在經手人的手機上當面點收：堂主（或能點收的人）輸入自己的點收碼，不用登入
+// keys＝還在手上的款（直接點收），或 id＝已送出、待點收的那一批
+function hoHandIn_(me, b) {
+  const P = hoPolicyOf_(getSettings_());
+  if (!hoMustHand_(me.role, P)) return { ok: false, error: "auth" };
+  const to = readUsers_().find(u => u.id === String(b.toId || ""));
+  if (!to || !to.active || to.id === me.id || !hoCanConfirm_(to)) return { ok: false, error: "auth" };
+  if (!to.recv) return { ok: false, error: "no-code" };
+  const cache = CacheService.getScriptCache(), key = "rcv-" + to.id, fails = Number(cache.get(key) || 0);
+  if (fails >= RECV_TRIES) return { ok: false, error: "locked" };
+  // 先確認要點收的款還對得上，再核對點收碼（款不對就不算打錯）
+  let batch = null, pick = null;
+  if (b.id) {
+    batch = hoBatches_().find(x => x.id === String(b.id));
+    if (!batch || batch.type !== "交款" || batch.status !== "待確認" || batch.fromId !== me.id) return { ok: false, error: "stale" };
+  } else {
+    pick = hoItems_().filter(i => (b.keys || []).includes(i.key));
+    if (!pick.length || pick.length !== (b.keys || []).length || pick.some(i => i.by.id !== me.id || i.state !== "held")) return { ok: false, error: "stale" };
+  }
+  if (hashRecv_(String(b.code || "")) !== to.recv) {
+    cache.put(key, String(fails + 1), 6 * 3600);
+    audit_(me, "點收碼錯誤", to.name, fails + 1 >= RECV_TRIES ? "已鎖住" : "第 " + (fails + 1) + " 次");
+    return { ok: false, error: fails + 1 >= RECV_TRIES ? "locked" : "code", left: RECV_TRIES - fails - 1 };
+  }
+  if (fails) cache.remove(key);
+  const now = new Date().toISOString(), note = "在" + me.name + "的手機上點收";
+  if (!batch) batch = { id: hoNewId_("H"), type: "交款", fromId: me.id, fromName: me.name, createdAt: now, createdBy: me.name, items: pick };
+  batch.status = "已確認"; batch.doneAt = now; batch.doneBy = to.name; batch.note = note;
+  const s = hoWrite_(batch); audit_(to, "交款點收", batch.id, me.name + "：" + hoMoney_(s) + "（" + note + "）");
+  return { ok: true, id: batch.id, by: to.name };
 }
 // 入帳：堂主手上（未入帳）的款存進銀行
 function hoDeposit_(me, keys, date) {
@@ -1394,6 +1441,9 @@ function hoSetStatus_(me, id, op, note) {
     const users = sheet_(SHEET.users);
     users.getRange(2, 6).setValue(false);   // 示範版管理員不用改 PIN
     [["u-wang", "王師姐", "volunteer", "1234"], ["u-li", "李師兄", "volunteer", "5678"], ["u-head", "堂主", "owner", "6666"], ["u-dep", "副堂主", "deputy", "7777"], ["u-chen", "陳師姐", "finance", "2468"], ["u-lin", "林網管", "web", "1357"]].forEach(([id, n, role, pin]) => users.appendRow([id, n, role, hashPin_(pin), true, false]));
+    users.getRange(1, 8).setValue(USER_HEAD[7]);
+    const headRow = users.getRange(1, 1, users.getLastRow(), 1).getValues().findIndex(r => r[0] === "u-head") + 1;
+    users.getRange(headRow, 8).setValue(hashRecv_("2580"));   // 示範版：堂主的點收碼 2580
     const B = (y, m, d, h) => ({ lunar: { year: y, month: m, leap: false, day: d, hour: h || "" }, solar: null, entered: "lunar" });
     const samples = [
       { contact: { name: "王秀英", phone: "(718) 555-0142", address: "範例地址" }, lamps: [
