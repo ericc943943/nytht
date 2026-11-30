@@ -29,23 +29,23 @@ EXTRA_CSS = """
 PRINT_CSS = """
 @page{size:Letter;margin:0.55in 0.6in 0.7in}
 html,body{background:#fff}
-body{font-size:11.5pt;line-height:1.55}
+body{font-size:13pt;line-height:1.55}
 .wrap{max-width:none;padding:0}
 .topbar,.go,.secnav,.next{display:none!important}
 .cover{padding:0 0 8px;margin-bottom:10px}
 .cover img.logo{height:46px}
 .cover h1{font-size:19pt}
-h2{font-size:14pt;margin:12px 0 6px;break-after:avoid}
+h2{font-size:16pt;margin:12px 0 6px;break-after:avoid}
 /* 印出來不加框、圖片靠右讓文字繞過去，下一段接著排（跟最早那版一樣緊湊） */
 .step{display:block;border:none;padding:0;margin:0 0 10px;background:none;box-shadow:none}
 .step .txt{display:block}
 .step>.shot,.step>.shots{float:right;width:160px;margin:2px 0 8px 14px}
 .shots .shot{float:none;width:100%;margin:0 0 6px}
 .shot{border-radius:6px}
-.shot img{max-height:4.6in;width:auto;max-width:100%;display:block;margin-left:auto}
+.shot img{max-height:3.8in;width:auto;max-width:100%;display:block;margin-left:auto}
 .box,.full,table.roles{clear:both}
 h2{overflow:hidden}
-.step h3{font-size:12pt}
+.step h3{font-size:13.5pt}
 .shots .shot{width:100%}
 .full.mid .shot{max-width:420px}
 .box{break-inside:avoid}
