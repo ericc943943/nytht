@@ -54,12 +54,12 @@ p.note{color:#6b6158}
 
 def page(M, S, sections, mode="web"):
     """一篇的 HTML。mode=web：網頁；print：印 PDF 用"""
-    nav = "".join(f'<a href="{x["file"]}"{" aria-current=page" if x is S else ""}>{html.escape(x["short"])}</a>' for x in sections)
+    nav = "".join(f'<a href="{x.get("href", x["file"])}"{" aria-current=page" if x is S else ""}>{html.escape(x["short"])}</a>' for x in sections)
     i = sections.index(S)
     prev_ = sections[i-1] if i else None
     next_ = sections[i+1] if i+1 < len(sections) else None
-    nxt = '<div class="next">' + (f'<a href="{prev_["file"]}">← {html.escape(prev_["name"])}</a>' if prev_ else "<span></span>") + \
-          (f'<a href="{next_["file"]}">{html.escape(next_["name"])} →</a>' if next_ else "") + "</div>"
+    nxt = '<div class="next">' + (f'<a href="{prev_.get("href", prev_["file"])}">← {html.escape(prev_["name"])}</a>' if prev_ else "<span></span>") + \
+          (f'<a href="{next_.get("href", next_["file"])}">{html.escape(next_["name"])} →</a>' if next_ else "") + "</div>"
     pdf_one = f'{M["slug"]}-{S["id"]}.pdf'
     top = f'''<nav class="topbar"><a class="home" href="{M["back"][0]}">{M["back"][1]}</a><span class="sp"></span>
 <a href="{M["other_lang"][0]}" lang="en">{M["other_lang"][1]}</a>
