@@ -27,31 +27,21 @@ EXTRA_CSS = """
 """
 
 PRINT_CSS = """
+/* 印 PDF：跟最早那版一樣用網頁的版面（文字在左、截圖在右），不加框；步驟可以跨頁，不留大塊空白 */
 @page{size:Letter;margin:0.55in 0.6in 0.7in}
 html,body{background:#fff}
-body{font-size:13pt;line-height:1.55}
+body{font-size:17px;line-height:1.6}
 .wrap{max-width:none;padding:0}
 .topbar,.go,.secnav,.next{display:none!important}
-.cover{padding:0 0 8px;margin-bottom:10px}
-.cover img.logo{height:46px}
-.cover h1{font-size:19pt}
-h2{font-size:16pt;margin:12px 0 6px;break-after:avoid}
-/* 印出來不加框、圖片靠右讓文字繞過去，下一段接著排（跟最早那版一樣緊湊） */
-.step{display:block;border:none;padding:0;margin:0 0 10px;background:none;box-shadow:none}
-.step .txt{display:block}
-.step>.shot,.step>.shots{float:right;width:160px;margin:2px 0 8px 14px}
-.shots .shot{float:none;width:100%;margin:0 0 6px}
-.shot{border-radius:6px}
-.shot img{max-height:3.8in;width:auto;max-width:100%;display:block;margin-left:auto}
-.box,.full,table.roles{clear:both}
-h2{overflow:hidden}
-.step h3{font-size:13.5pt}
-.shots .shot{width:100%}
-.full.mid .shot{max-width:420px}
-.box{break-inside:avoid}
-table.roles{break-inside:avoid}
-.foot{display:none}
 .wrap>.cover{display:none}
+h2{font-size:1.3rem;margin:16px 0 8px;break-after:avoid}
+.step{border:none;padding:0;margin:6px 0 12px;background:none;gap:18px}
+.step h3{break-after:avoid}
+.shot,.shots{width:185px}
+.shot img{max-height:4.4in;object-fit:contain;object-position:top}
+.full.mid .shot{max-width:440px}
+.box,table.roles,.shot{break-inside:avoid}
+.foot{display:none}
 .seccover{break-after:page;text-align:center;padding-top:1in}
 .seccover img{height:64px}
 .seccover .mt{margin-top:22px;color:#6b6158;font-size:13pt;letter-spacing:.1em}
