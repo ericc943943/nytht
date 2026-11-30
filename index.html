@@ -578,7 +578,7 @@ const CONFIG = {
     "2027-spring-lidou": "Spring Blessing Ceremony (Li Dou)",
     "2027-autumn-lidou": "Autumn Blessing Ceremony (Li Dou)",
     // 還祿庫：卡片大標題是 Treasury Repayment & Blessing；各場次用那一天代表：拼音（中文），下面一行是那一天的英文意思，名稱下面是英文說明
-    "dimu-huanku": { name: "Di Mu's Birthday (地母聖誕)", sub: "The Earth Mother's Birthday" },
+    "dimu-huanku": { name: "Di Mu's Birthday (地母聖誕)", sub: "The Birthday of the Earth Mother" },
     "tianshe-huanku": { name: "Tian She Ri (天赦日)", sub: "The Day of Heavenly Pardon" },
     "kaitianmen-huanku": { name: "Kai Tian Men (開天門)", sub: "The Day of Heaven's Gate Opening" },
   },
@@ -613,7 +613,7 @@ const lampNameByZh = zh => { const tp=CONFIG.lampForm.types.find(x=>x.name===zh)
 const eventEn = e => (EN() && CONFIG.eventsEn[e.id]) || null;
 const eventName = e => { const x=eventEn(e); return x ? (typeof x==="string" ? x : x.name) : e.name; };
 // 卡片上的名稱：英文名稱後面的中文不要從中間斷行
-const eventNameHtml = e => !/[A-Za-z]/.test(eventName(e)) ? esc(eventName(e)) : esc(eventName(e)).replace(/([\u3400-\u9fff\uf900-\ufaff]+)$/, '<span class="zhnw">$1</span>');
+const eventNameHtml = e => !/[A-Za-z]/.test(eventName(e)) ? esc(eventName(e)) : esc(eventName(e)).replace(/(\([\u3400-\u9fff\uf900-\ufaff]+\)|[\u3400-\u9fff\uf900-\ufaff]+)$/, '<span class="zhnw">$1</span>');
 const eventSub = e => { const x=eventEn(e); return x && typeof x==="object" ? x.sub||"" : ""; };
 const hasLunar = typeof window.Solar !== "undefined";
 const NOW_Y = new Date().getFullYear();
