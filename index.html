@@ -61,7 +61,7 @@ html[lang="en"] .slip-head .doc{letter-spacing:.03em;font-size:1.1rem}
 .eyebrow{color:var(--gold);font-weight:700;letter-spacing:.2em;font-size:.85rem}
 .hero h1{font-size:1.75rem;margin:8px 0 12px;color:var(--red)}
 .hero p{margin:0 auto;max-width:30em;color:var(--muted)}
-.services{display:grid;gap:14px;margin:28px 0}
+.services{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:28px 0}
 .svc{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
 .svc .num{grid-row:span 3;font-family:var(--serif);font-size:1.3rem;color:var(--red);width:1.6em;height:1.6em;border-radius:50%;background:var(--red-soft);display:grid;place-items:center}
 .svc h3{font-size:1.15rem}
@@ -70,9 +70,10 @@ html[lang="en"] .slip-head .doc{letter-spacing:.03em;font-size:1.1rem}
 .formcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:22px 20px;display:flex;flex-direction:column;gap:12px}
 .formcard h2{font-size:1.4rem;color:var(--red)}
 .formcard .desc{color:var(--muted);font-size:.95rem;margin:0}
-.items{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .items li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
 .items li span:last-child{color:var(--gold);font-weight:700;white-space:nowrap}
+html[lang=en] .items li span:last-child{white-space:normal;text-align:right}   /* 英文價格說明較長，手機上要能換行 */
 .chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .chips li{background:var(--gold-soft);color:var(--ink);border-radius:999px;padding:4px 14px;font-size:.95rem}
 .tsbar{background:var(--red-soft);border-radius:12px;padding:10px 14px;font-size:.98rem;line-height:1.6}
@@ -106,6 +107,7 @@ html.big .tsgrid{grid-template-columns:1fr}
 .helper .hint{color:var(--muted);font-size:.88rem}
 .chips.row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .chips.row li{text-align:center;padding:5px 4px;white-space:nowrap}
+html[lang=en] .chips.row{grid-template-columns:repeat(2,1fr)}html[lang=en] .chips.row li{white-space:normal;line-height:1.3}   /* 英文燈名長，手機上四格會撐破卡片 */
 .yr{display:block;font-size:.8em;color:var(--gold);letter-spacing:.06em;margin-bottom:2px}
 .yr .nw{white-space:nowrap;margin-right:.6em}
 .yrrange{display:inline-block;font-size:.72em;letter-spacing:0;font-family:var(--sans,inherit);font-weight:500;color:var(--muted);white-space:nowrap}
@@ -118,7 +120,7 @@ html.big .tsgrid{grid-template-columns:1fr}
 .doupick .pickcard b{font-size:1rem}
 .lamppick .pickcard{padding:12px 14px}
 .lamppick .pickcard b{font-size:1rem}
-.events{display:grid;gap:12px}
+.events{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .infolink{display:inline-block;margin:2px 0 0;font-size:.95rem;color:var(--red);font-weight:600;text-decoration:none;padding:4px 0}
 .infolink:hover{text-decoration:underline}
 .evnote{margin:0;font-size:.95rem;background:var(--red-soft);border-radius:10px;padding:8px 12px}
@@ -573,6 +575,9 @@ const CONFIG = {
     "2027-zhongyuan": "Golden Mother Birthday Blessing & Universal Deliverance Ceremony",
     "2027-spring-lidou": "Spring Blessing Ceremony (Li Dou)",
     "2027-autumn-lidou": "Autumn Blessing Ceremony (Li Dou)",
+    "dimu-huanku": "Earth Mother's Birthday Treasury Return Rite",
+    "tianshe-huanku": "Heavenly Pardon Day (Tianshe) Treasury Return Rite",
+    "kaitianmen-huanku": "Opening of Heaven's Gate (Kai Tian Men) Treasury Return Rite",
   },
   prices: { chaodu: 160, lamp: 60 },
   siteUrl: "https://nytht.vercel.app",   // 報名表上半的 QR code 連到後台（留在堂裡、義工掃）；收執聯的連到信眾查詢頁

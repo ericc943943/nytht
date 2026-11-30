@@ -52,6 +52,10 @@ h2{font-size:1.3rem;margin:16px 0 8px;break-after:avoid}
 p.note{color:#6b6158}
 """
 
+def L(M, zh, en):
+    """介面文字：英文手冊用英文"""
+    return en if M["lang"] == "en" else zh
+
 def page(M, S, sections, mode="web"):
     """一篇的 HTML。mode=web：網頁；print：印 PDF 用"""
     nav = "".join(f'<a href="{x.get("href", x["file"])}"{" aria-current=page" if x is S else ""}>{html.escape(x["short"])}</a>' for x in sections)
@@ -63,20 +67,20 @@ def page(M, S, sections, mode="web"):
     pdf_one = f'{M["slug"]}-{S["id"]}.pdf'
     top = f'''<nav class="topbar"><a class="home" href="{M["back"][0]}">{M["back"][1]}</a><span class="sp"></span>
 {f'<a href="{M["other_lang"][0]}" lang="en">{M["other_lang"][1]}</a>' if M["other_lang"][0] else ""}
-<a href="{pdf_one}" download="{M["pdf_name"]}_{S["short"]}.pdf">這一篇 PDF</a>
-<a href="{M["slug"]}.pdf" download="{M["pdf_name"]}.pdf">全本 PDF</a></nav>
-<nav class="secnav" aria-label="各篇">{nav}</nav>''' if mode == "web" else ""
+<a href="{pdf_one}" download="{M["pdf_name"]}_{S["short"]}.pdf">{L(M, "這一篇 PDF", "This section (PDF)")}</a>
+<a href="{M["slug"]}.pdf" download="{M["pdf_name"]}.pdf">{L(M, "全本 PDF", "Full guide (PDF)")}</a></nav>
+<nav class="secnav" aria-label="{L(M, "各篇", "Sections")}">{nav}</nav>''' if mode == "web" else ""
     title = f'{M["title"]}・{S["name"]}'
     secs = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<h2>(.*?)</h2>", S["body"])]
     seccover = f'''<div class="seccover"><img src="{LOGO}" alt=""><div class="mt">{html.escape(M["title"])}</div><h1>{html.escape(S["name"])}</h1>
 <div class="sd">{html.escape(S["desc"])}</div><ol class="stoc">{"".join(f"<li>{html.escape(x)}</li>" for x in secs)}</ol>
-<div class="sn">{"這一篇可以單獨拆開來印。" if len(sections) > 1 else ""}<br>手冊裡的截圖都是示範資料，人名、電話、地址都是虛構的。</div></div>''' if mode == "print" else ""
+<div class="sn">{L(M, "這一篇可以單獨拆開來印。", "This section can be printed on its own.") if len(sections) > 1 else ""}<br>{L(M, "手冊裡的截圖都是示範資料，人名、電話、地址都是虛構的。", "All screenshots use sample data; names, phone numbers and addresses are made up.")}</div></div>''' if mode == "print" else ""
     body = f'''<div class="wrap">{top}{seccover}
-<div class="cover"><img class="logo" src="{LOGO}" alt="紐約花蓮慈惠堂">
+<div class="cover"><img class="logo" src="{LOGO}" alt="{L(M, "紐約花蓮慈惠堂", "New York Hua Lian Tsu Hui Temple")}">
 <div class="t"><h1>{html.escape(M["title"])}</h1><div class="sec">{html.escape(S["name"])}</div><div class="sub">{html.escape(S["desc"])}</div></div></div>
 {S["body"]}
 {nxt if mode=="web" else ""}
-<div class="foot">{html.escape(M["footer"])}・{M["updated"]}更新</div></div>'''
+<div class="foot">{html.escape(M["footer"])}{L(M, "・" + M["updated"] + "更新", " · Updated " + M["updated"])}</div></div>'''
     css = CSS + EXTRA_CSS + (PRINT_CSS if mode == "print" else "")
     robots = '<meta name="robots" content="noindex">'
     return f'''<!DOCTYPE html>
@@ -96,15 +100,15 @@ def cover_page(M, sections):
 .bigcover .upd{margin-top:0.6in;color:#6b6158;font-size:10pt}"""
     return f'''<!DOCTYPE html><html lang="{M["lang"]}"><head><meta charset="utf-8"><style>{css}</style></head><body>
 <div class="bigcover"><img src="{LOGO}" alt=""><h1>{html.escape(M["title"])}</h1><div class="sub">{html.escape(M["cover_sub"])}</div>
-<div class="toc"><h2>目錄</h2><ol>{rows}</ol><p><small>每一篇都從單數頁開始，可以單獨拆開來印。</small></p></div>
-<div class="upd">紐約花蓮慈惠堂・{M["updated"]}</div></div></body></html>'''
+<div class="toc"><h2>{L(M, "目錄", "Contents")}</h2><ol>{rows}</ol><p><small>{L(M, "每一篇都從單數頁開始，可以單獨拆開來印。", "Each section starts on a right-hand (odd) page and can be printed on its own.")}</small></p></div>
+<div class="upd">{L(M, "紐約花蓮慈惠堂・", "New York Hua Lian Tsu Hui Temple · ")}{M["updated"]}</div></div></body></html>'''
 
 BLANK = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:Letter;margin:0}body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:"Noto Sans CJK TC",sans-serif;color:#aaa;font-size:11pt}</style></head><body>（本頁空白）</body></html>'
 
 def footer_tpl(M, S):
     name = html.escape(S["name"]) if S else ""
     return f'''<div style="width:100%;font-size:8.5pt;color:#888;padding:0 0.6in;display:flex;justify-content:space-between;font-family:'Noto Sans CJK TC','PingFang TC',sans-serif">
-<span>{html.escape(M["footer"])}{"・" + name if name else ""}</span><span>{"第 <span class=pageNumber></span> 頁" if S else ""}</span></div>'''
+<span>{html.escape(M["footer"])}{L(M, "・", " · ") + name if name else ""}</span><span>{L(M, "第 <span class=pageNumber></span> 頁", "Page <span class=pageNumber></span>") if S else ""}</span></div>'''
 
 PIMG = None
 def print_images(htmltext):
@@ -142,7 +146,7 @@ async def make_pdfs(M, sections, tmp):
             path = os.path.join(tmp, S["id"] + ".pdf")
             await render(page(M, S, sections, "print"), path, S); out[S["id"]] = path
         await render(cover_page(M, sections), os.path.join(tmp, "cover.pdf"), None)
-        f = os.path.join(tmp, "blank.html"); open(f, "w", encoding="utf-8").write(BLANK)
+        f = os.path.join(tmp, "blank.html"); open(f, "w", encoding="utf-8").write(BLANK.replace("（本頁空白）", L(M, "（本頁空白）", "(This page is intentionally blank)")))
         await pg.goto("file://" + f); await pg.pdf(path=os.path.join(tmp, "blank.pdf"), format="Letter", print_background=True)
         await b.close()
     blank = PdfReader(os.path.join(tmp, "blank.pdf")).pages[0]
