@@ -129,7 +129,7 @@ One form is for one household (family members at the same address). Relatives an
 "id": "huanku", "file": "en-huanku", "name": "Treasury Repayment & Blessing", "short": "Treasury repayment",
 "desc": "Di Mu's Birthday (the Earth Mother's Birthday; bundles decided by casting), Tian She Ri (the Day of Heavenly Pardon) and Kai Tian Men (the Day of Heaven's Gate Opening; fixed price per person)",
 "body": f"""
-<div class="box"><b>What is it?</b> Everyone borrows from the heavenly treasury at birth (受生錢). Some come to repay it (還祿庫, Treasury Repayment), often when life hasn't been going smoothly and the deities advise it. Others come simply to plant more blessings (植福, Blessing), whether or not they owe anything. Together this is often called "replenishing your treasury" (補財庫).</div>
+<div class="box"><b>What is it?</b> Everyone borrows from the heavenly treasury at birth (受生錢). Some come to repay it (還祿庫, Treasury Repayment), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福, Blessing), whether or not they owe anything. Together this is often called "replenishing your treasury" (補財庫).</div>
 <div class="box">Registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
 <h2>1. Rites where bundles are cast (e.g. Di Mu's Birthday 地母聖誕, the Earth Mother's Birthday)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
