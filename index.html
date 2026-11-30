@@ -407,7 +407,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
     <section class="hero">
       <div class="eyebrow" data-en="New York Hua Lian Tsu Hui Temple">紐約花蓮慈惠堂</div>
       <h1 id="heroTitle">線上點燈和法會報名</h1>
-      <p data-en="Please choose a form. Each form is for one household (family members at the same address).">請選擇要報名的表單。一張報名表限同一住址的家人使用。</p>
+      <p data-en="Please choose a form. Family members at the same address can share one form.">請選擇要報名的表單。一張報名表限同一住址的家人使用。</p>
     </section>
 
     <section class="myslips" id="mySlips" hidden></section>
@@ -448,7 +448,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <article class="formcard" id="kuCard" hidden>
         <div class="eyebrow" data-en="REPLENISHING YOUR TREASURY">還祿庫（補財庫）</div>
         <h2 data-en="Treasury Repayment &amp; Blessing">植福還祿庫儀式</h2>
-        <p class="desc" data-en="Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. One form per household. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，國曆或農曆都可以。</p>
+        <p class="desc" data-en="Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. Family members at the same address can share one form. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，國曆或農曆都可以。</p>
         <div class="events" id="kuList"></div>
       </article>
     </section>
@@ -869,7 +869,7 @@ function personBlock(coll, p, i){ return `
 const BIRTH_NOTE = () => t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。"," The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).");
 const VIEWS = {
   contact(){ const c=S.contact; return `
-    <h2>${t("主要聯絡人","Contact person")}</h2><p class="lead">${t("堂裡需要聯絡您時會用到。本表限同一住址使用。","The temple will use this to reach you. One form per household (same address).")}</p>
+    <h2>${t("主要聯絡人","Contact person")}</h2><p class="lead">${t("堂裡需要聯絡您時會用到。本表限同一住址使用。","The temple will use this to reach you. Family members at the same address can share one form.")}</p>
     ${text("contact.name",t("聯絡人姓名","Full name"),c.name,{attrs:'autocomplete="name"'})}
     ${text("contact.phone",t("聯絡電話","Phone number"),c.phone,{type:"tel",attrs:'autocomplete="tel" inputmode="tel"'})}
     <div class="field" data-err="contact.address"><label for="f-contact.address">${t("住址","Address")}</label>
