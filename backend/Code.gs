@@ -164,6 +164,7 @@ function doGet(e) {
       }
       case "lookup": return out_(lookup_(p.ref, p.phone));    // 信眾用編號＋電話查自己的報名
       case "findRefs": return out_(findRefs_(p.phone, p.name)); // 忘記報名編號：電話＋聯絡人姓名找回編號
+      case "profile":  return out_(profile_(p.phone, p.name));  // 報名時：電話＋姓名都對，帶出之前填過的住址和家人
       default: return out_({ ok: true, service: "tsuhui-signup" });
     }
   } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
@@ -594,6 +595,31 @@ function findRefs_(phone, name) {
   if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
   if (fails) cache.remove(key);
   return { ok: true, refs: hits };
+}
+// 報名時帶出之前的資料（像網路商店記住地址）：電話＋姓名都對才給。
+// 給住址和之前報過的人（姓名、性別、生日、生肖），不給報名編號、金額、繳費。跨所有項目（點燈、還庫、禮斗、法會的蓮花燈）
+// 同一支電話連續找不到會暫時鎖住（跟忘記報名編號分開算）
+function profile_(phone, name) {
+  const norm = x => String(x || "").replace(/\s+/g, "").toLowerCase();
+  const key = "pfp-" + digits_(phone).slice(-10), cache = CacheService.getScriptCache();
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= MAX_FAILS) return { ok: false, error: "locked" };
+  if (digits_(phone).length < 7 || !norm(name)) return { ok: false, error: "not-found" };
+  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
+  const hits = listRows_().filter(d => !d.cancelled && phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
+    .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));   // 新的在前：同一個人以最近一次填的為準
+  if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
+  if (fails) cache.remove(key);
+  const seen = {}, people = [];
+  hits.forEach(d => [...(d.lamps || []), ...(d.ku || []), ...(d.dou || [])].forEach(p => {
+    const k = norm(p.name); if (!k) return;
+    const o = seen[k] || (seen[k] = people[people.push({ name: String(p.name).trim(), gender: "", birth: null, zodiac: "" }) - 1]);
+    if (!o.gender && p.gender) o.gender = p.gender;
+    if (!o.birth && p.birth && p.birth.lunar && p.birth.lunar.year) o.birth = p.birth;
+    if (!o.zodiac && p.zodiac) o.zodiac = p.zodiac;
+  }));
+  const address = (hits.find(d => d.contact && d.contact.address) || { contact: {} }).contact.address || "";
+  return { ok: true, address: address, people: people.slice(0, 30) };
 }
 // 繳費前可以修改；修改後重新計算金額，原本的燈位盡量保留
 function update_(b) {

@@ -207,6 +207,13 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .amt-line{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .note{font-size:.88rem;color:var(--muted);margin-top:12px}
 .addnote{background:var(--red-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:500}
+.profbox{background:var(--red-soft);border-radius:12px;padding:14px 16px;margin:4px 0 8px}
+.profbox b{display:block;font-size:1.05rem;margin-bottom:4px}
+.profbox .pl{margin:2px 0}
+.profbox .btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.profbox .btn{min-width:7em}
+.pchips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.pchips .lbl{font-weight:600;margin-right:2px}
 .testbar{background:var(--gold-soft);border:1px dashed var(--gold);color:var(--ink);border-radius:10px;padding:10px 14px;font-size:.85rem;margin-top:14px}
 
 /* 完成頁：報名表（上半）＋收執聯（下半），用 Letter 紙列印 */
@@ -796,6 +803,44 @@ function text(path, label, val, o={}){
     <input id="f-${path}" type="${o.type||"text"}" data-path="${path}" value="${esc(val)}" ${o.attrs||""}></div>`;
 }
 
+/* ---------- 之前的資料（像網路商店記住地址）：聯絡人姓名＋電話都對，問要不要套用 ---------- */
+const profKey = () => S.contact.phone.replace(/\D/g,"").slice(-10)+"|"+S.contact.name.replace(/\s+/g,"").toLowerCase();
+async function checkProfile(){
+  if(S.editRef || S.contact.phone.replace(/\D/g,"").length<7 || !S.contact.name.trim()) return;
+  const k=profKey(); if(S.profKey===k) return;
+  S.profKey=k; let j=null;
+  try{ j=await apiGet({action:"profile", phone:S.contact.phone, name:S.contact.name.trim()}); }catch(e){ return; }
+  if(S.profKey!==k) return;   // 等回應時又改了
+  const ok = j && j.ok && Array.isArray(j.people) && (j.people.length || j.address);
+  S.prof = ok ? {address:j.address||"", people:j.people} : null; S.profAsk = ok ? "ask" : "";
+  save();
+  const k2=steps()[S.step].k, typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if(k2==="contact" || (["lamp","ku","dou"].includes(k2) && !typing)) render();
+}
+function profBox(){
+  const P=S.prof; if(!P || S.profAsk!=="ask") return "";
+  const names=P.people.map(p=>esc(p.name)).join("、");
+  return `<div class="profbox" role="status"><b>${t("找到您之前填過的資料","We found your earlier details")}</b>
+    ${P.address?`<div class="pl">${t("住址：","Address: ")}${esc(P.address)}</div>`:""}
+    ${names?`<div class="pl">${t("人員：","People: ")}${names}</div>`:""}
+    <div class="btns"><button class="btn primary" type="button" data-prof="apply">${t("套用","Use these")}</button><button class="btn" type="button" data-prof="no">${t("不用","No thanks")}</button></div></div>`; }
+// 名單上方：之前的人，點一下加入（已經在名單上的不再顯示）
+function profChips(coll){
+  const P=S.prof; if(P && S.profAsk==="ask") return profBox();   // 還沒回答就到了名單這一步：在這裡問
+  if(!P || S.profAsk!=="applied") return "";
+  const norm=x=>String(x||"").replace(/\s+/g,"").toLowerCase(), have=S[coll].map(p=>norm(p.name));
+  const left=P.people.map((p,i)=>[p,i]).filter(([p])=>!have.includes(norm(p.name)));
+  if(!left.length) return "";
+  return `<div class="pchips"><span class="lbl">${t("點名字加入：","Tap to add:")}</span>${left.map(([p,i])=>`<button class="fillme" type="button" data-pchip="${coll}:${i}">＋ ${esc(p.name)}</button>`).join("")}</div>`; }
+function addProfPerson(coll, i){
+  const p=S.prof&&S.prof.people[i]; if(!p) return;
+  let e=S[coll].find(x=>!x.name.trim());
+  if(!e){ e=coll==="lamps"?newLamp():coll==="ku"?newKu():newDou(); S[coll].push(e); }
+  e.name=p.name; e.gender=p.gender||""; e.birth=birthToState(p.birth);
+  if(coll==="ku" && !p.birth && p.zodiac) e.zodiac=p.zodiac;
+}
+document.addEventListener("change", e=>{ const p=e.target.dataset.path; if(p==="contact.name"||p==="contact.phone") checkProfile(); });
+
 /* ---------- 各步驟畫面 ---------- */
 // 點燈、還庫共用的每一位：姓名、性別、出生日期（同一套寫法）
 function personBlock(coll, p, i){ return `
@@ -815,7 +860,8 @@ const VIEWS = {
     ${text("contact.name",t("聯絡人姓名","Full name"),c.name,{attrs:'autocomplete="name"'})}
     ${text("contact.phone",t("聯絡電話","Phone number"),c.phone,{type:"tel",attrs:'autocomplete="tel" inputmode="tel"'})}
     <div class="field" data-err="contact.address"><label for="f-contact.address">${t("住址","Address")}</label>
-      <textarea id="f-contact.address" data-path="contact.address" autocomplete="street-address">${esc(c.address)}</textarea></div>`; },
+      <textarea id="f-contact.address" data-path="contact.address" autocomplete="street-address">${esc(c.address)}</textarea></div>
+    ${profBox()}`; },
 
   pick(){ const w=S.want; const card=(k,ti,sm)=>`<label class="pickcard"><input type="checkbox" data-path="want.${k}"${w[k]?" checked":""}><span><b>${ti}</b><small>${sm}</small></span></label>`;
     return `<h2>${t("要報名哪些項目？","What would you like to register for?")}</h2><p class="lead">${t("可以勾選一項或多項。","Choose one or more.")}</p>
@@ -828,6 +874,7 @@ const VIEWS = {
   lamp(){ const LF=isLampForm(); return `<h2>${t("點燈名單","Who is the lamp for?")}</h2><p class="lead">${LF
       ? t("請填每一位要點燈的人，並勾選要點哪幾盞燈。","Enter each person who will have a lamp, and check which lamps.")
       : t(`蓮花福慧燈每位 $${fahuiP().lotus}。請填每一位要點燈的人。`,`Lotus Lamp: $${fahuiP().lotus} per person. Enter each person.`)}${BIRTH_NOTE()}</p>
+    ${profChips("lamps")}
     ${S.lamps.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.lamps.length>1?`<button class="linkbtn" data-del="lamps:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${personBlock("lamps", p, i)}
@@ -838,6 +885,7 @@ const VIEWS = {
 
   dou(){ const L=douList(), groups=[...new Set(L.map(x=>Number(x.price)))].sort((a,b)=>b-a);
     return `<h2>${t("禮斗名單","Who is taking part?")}</h2><p class="lead">${t("每一位可以認一個或多個斗。","Each person can choose one or more Dou.")}${BIRTH_NOTE()}</p>
+    ${profChips("dou")}
     ${S.dou.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.dou.length>1?`<button class="linkbtn" data-del="dou:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${personBlock("dou", p, i)}
@@ -848,6 +896,7 @@ const VIEWS = {
     <button class="btn add" data-add="dou" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
   ku(){ const P=kuPrice(), F=kuFixed(P); return `<h2>${t("還庫名單","Who is returning the treasury?")}</h2><p class="lead">${F?t(`每位 $${P.each}。`,`$${P.each} per person. `):t(`每一位點一盞蓮花燈 $${P.lotus}，庫錢每捆 $${P.bundle}。捆數在堂裡擲杯決定，還沒擲杯的選「待擲杯」。`,`Each person: one Lotus Lamp ($${P.lotus}) plus treasury money at $${P.bundle} per bundle. The number of bundles is decided by casting divination blocks at the temple — choose "Not yet cast" if you haven't.`)}${BIRTH_NOTE()}</p>
+    ${profChips("ku")}
     ${S.ku.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.ku.length>1?`<button class="linkbtn" data-del="ku:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${personBlock("ku", p, i)}
@@ -1018,6 +1067,8 @@ document.addEventListener("click", e=>{
   if(t.dataset.fillsp){ find("souls",t.dataset.fillsp).sponsor=S.contact.name; save(); render(); }
   if(t.dataset.fillmeal){ find("meals",t.dataset.fillmeal).name=S.contact.name; save(); render(); }
   if(t.dataset.goto){ S.step=+t.dataset.goto; save(); render(); window.scrollTo({top:0}); }
+  if(t.dataset.prof){ if(t.dataset.prof==="apply"){ if(S.prof.address) S.contact.address=S.prof.address; S.profAsk="applied"; } else S.profAsk="no"; save(); render(); }
+  if(t.dataset.pchip){ const [c,i]=t.dataset.pchip.split(":"); addProfPerson(c,+i); save(); render(); }
 });
 
 /* ---------- 檢查 ---------- */
@@ -1432,12 +1483,14 @@ function showRecord(r, mode){
   document.title = fileTitle(r);
   layoutForPrint();
 }
+// 存好的生日 → 表單上的日期欄位（照當初輸入的曆別）
+const birthToState = b => { if(!b||!b.lunar) return blankDate();
+  if(b.entered==="solar"&&b.solar) return {cal:"solar", y:String(b.solar.year), m:String(b.solar.month), leap:false, d:String(b.solar.day), h:b.lunar.hour||"", tm:b.solar.time||""};
+  return {cal:"lunar", y:String(b.lunar.year), m:String(b.lunar.month), leap:!!b.lunar.leap, d:String(b.lunar.day), h:b.lunar.hour||""}; };
 function recordToState(r){ normRec(r);
   const st=freshState(r.form==="lamp"?"lamp":FORMS_EV.includes(r.form)?r.form:"fahui", r.eventId);
   st.contact={name:r.contact.name||"", phone:r.contact.phone||"", address:r.contact.address||""}; st.note=r.note||""; if(r.addTo) st.addTo=r.addTo;
-  const dIn = b => { if(!b||!b.lunar) return blankDate();
-    if(b.entered==="solar"&&b.solar) return {cal:"solar", y:String(b.solar.year), m:String(b.solar.month), leap:false, d:String(b.solar.day), h:b.lunar.hour||"", tm:b.solar.time||""};
-    return {cal:"lunar", y:String(b.lunar.year), m:String(b.lunar.month), leap:!!b.lunar.leap, d:String(b.lunar.day), h:b.lunar.hour||""}; };
+  const dIn = birthToState;
   if((r.lamps||[]).length){ st.lamps=r.lamps.map(p=>({id:p.pid||uid(), name:p.name||"", gender:p.gender||"", birth:dIn(p.birth),
       types:Object.fromEntries(CONFIG.lampForm.types.filter(x=>(p.lampTypes||[]).includes(x.name)).map(x=>[x.k,true]))})); st.want.lamp=true; }
   if((r.chaodu||[]).length){ st.souls=r.chaodu.map(c=>({id:uid(), type:c.type, name:c.name||"", title:c.title||"", birth:dIn(c.birth), death:dIn(c.death), age:c.age!=null?String(c.age):"", sponsor:c.sponsor||""})); st.want.chaodu=true; }
