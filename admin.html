@@ -1056,7 +1056,7 @@ async function loadSuggest(r){
 }
 function sugHTML(){
   if(!confirming || ckMatch()) return "";
-  return (confirming.sugg||[]).map(c=>`<div>${t("剛才的支票：","Recent check: ")}<b>#${esc(c.no)} ${esc(c.name)}</b>，${t("餘額","balance")} ${money(c.left)} <button class="btn ghost small" type="button" data-cksug="${esc(c.no+"|"+c.name)}">${t("用這張","Use this")}</button></div>`).join("");
+  return (confirming.sugg||[]).map(c=>`<div>${t("剛才的支票：","Recent check: ")}<b>#${esc(c.no)} ${esc(c.name)}</b>${t("，餘額",", balance")} ${money(c.left)} <button class="btn ghost small" type="button" data-cksug="${esc(c.no+"|"+c.name)}">${t("用這張","Use this")}</button></div>`).join("");
 }
 // 支票的說明文字：盡量短，一件事一行
 function ckPlanHTML(r){
@@ -1081,7 +1081,7 @@ function ckPlanHTML(r){
   if(!(left>0)) return html + (m ? `<div><b class="unp">${t("這張支票已用完","This check is used up")}</b></div>` : "");
   const use = ckUse(r);
   if(!(use>0) || use>left || use>due) return html + `<div><b class="unp">${t(`使用金額最多 ${money(Math.min(left,due))}`,`Amount used: at most ${money(Math.min(left,due))}`)}</b></div>`;
-  html += `<div>${confirming.kind==="pay"?t("這次收","This time"):t("應繳","Due")} ${money(due)}：${t("支票","check")} <b>${money(use)}</b>${use<due?`<b class="unp">＋${t("現金","cash")} ${money(due-use)}（${t("請另收","collect in cash")}）</b>`:""}${left-use>0?`　${t("支票餘額","Check balance")} ${money(left-use)}`:""}</div>`;
+  html += `<div>${confirming.kind==="pay"?t("這次收","This time"):t("應繳","Due")} ${money(due)}${t("：",": ")}${t("支票","check")} <b>${money(use)}</b>${use<due?`<b class="unp">${t("＋"," + ")}${t("現金","cash")} ${money(due-use)}${t("（請另收）"," (collect in cash)")}</b>`:""}${left-use>0?`　${t("支票餘額","Check balance")} ${money(left-use)}`:""}</div>`;
   return html;
 }
 // 已登記過的支票：金額欄顯示原本的支票金額（不能改）
@@ -1527,7 +1527,7 @@ function sheetDou(rs){
   const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
   const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
   const nP = rs.reduce((a,r)=>a+(r.dou||[]).length,0), nD = rs.reduce((a,r)=>a+(r.dou||[]).reduce((x,p)=>x+(p.dou||[]).length,0),0);
-  return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} forms</span><span><b>${nD}</b> Dou lamps (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
+  return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${nD}</b> Dou lamps (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
 }
 // 還祿庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
 function sheetHuanku(rs){
@@ -1544,7 +1544,7 @@ function sheetHuanku(rs){
   const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("＋蓮花燈","+ Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
   const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td><td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
   const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt)}</b></span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
-    `<span><b>${n}</b> people · ${rs.length} forms</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt)}</b></span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
+    `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt)}</b></span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
   return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上庫錢。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
 }
 // 收款總表：以「每一次收款」為單位（一份報名可以分好幾次收）
