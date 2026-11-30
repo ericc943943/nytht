@@ -30,7 +30,7 @@ PRINT_CSS = """
 /* 印 PDF：跟最早那版一樣用網頁的版面（文字在左、截圖在右），不加框；步驟可以跨頁，不留大塊空白 */
 @page{size:Letter;margin:0.55in 0.6in 0.7in}
 html,body{background:#fff}
-body{font-size:17px;line-height:1.6}
+body{font-size:19px;line-height:1.6}
 .wrap{max-width:none;padding:0}
 .topbar,.go,.secnav,.next{display:none!important}
 .wrap>.cover{display:none}
