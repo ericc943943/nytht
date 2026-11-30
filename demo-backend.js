@@ -958,6 +958,8 @@ function getSettings_() {
     return applyBuiltins_(s); } } } catch (e) {}
   return applyBuiltins_(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
 }
+// 說明頁網址：只收 https 開頭、沒有空白或引號的網址
+function infoUrl_(v) { const u = String(v || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 300 ? u : ""; }
 function saveSettings_(s, me) {
   if (!s || !s.lamp || !Array.isArray(s.events)) return { ok: false, error: "bad-data" };
   const old = getSettings_();
@@ -966,6 +968,7 @@ function saveSettings_(s, me) {
   s.lamp.year = y;
   cleanWindow_(s.lamp, s.lamp);
   s.lamp.prices = lampPriceOf_(s);
+  if (infoUrl_(s.lamp.info)) s.lamp.info = infoUrl_(s.lamp.info); else delete s.lamp.info;   // 官網說明頁網址
   // 每年建議點太歲燈的生肖（後台勾選；沒設定就用預設規則）：只留合法的生肖
   if (s.lamp.taisui && typeof s.lamp.taisui === "object") {
     const Z = "鼠牛虎兔龍蛇馬羊猴雞狗豬", t = {};
@@ -985,6 +988,7 @@ function saveSettings_(s, me) {
     cleanWindow_(o, e);
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
+    if (infoUrl_(e.info)) o.info = infoUrl_(e.info);   // 官網說明頁網址（報名頁顯示「了解更多」）
     if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
     return o; });
   applyBuiltins_(s);
@@ -1002,6 +1006,7 @@ function settingsDiff_(a, b) {
   if (al.status !== bl.status) out.push("點燈報名：" + (ST[al.status] || al.status || "—") + " → " + (ST[bl.status] || bl.status));
   const win = x => x.openFrom || x.openTo ? (x.openFrom || "") + "～" + (x.openTo || "") : "（不限）";
   if (win(al) !== win(bl)) out.push("點燈開放期間：" + win(bl));
+  if ((al.info || "") !== (bl.info || "")) out.push("點燈說明網址：" + (bl.info || "（空白）"));
   const lpa = JSON.stringify(lampPriceOf_(a)), lpb = JSON.stringify(lampPriceOf_(b));
   if (lpa !== lpb) out.push("點燈價格：" + Object.entries(lampPriceOf_(b)).map(([k, v]) => k + " $" + v).join("、"));
   if (Number(al.year) !== Number(bl.year)) out.push("點燈年度：" + (al.year || "—") + " → " + bl.year);
@@ -1019,6 +1024,7 @@ function settingsDiff_(a, b) {
            if (evKind_(e) === "huanku" && JSON.stringify(kuPriceOf_(o)) !== JSON.stringify(kuPriceOf_(e))) { const P = kuPriceOf_(e); out.push("「" + e.name + "」價格：" + (P.mode === "fixed" ? "每位 $" + P.each : "每捆 $" + P.bundle + "、蓮花燈 $" + P.lotus)); }
            if (evKind_(e) === "lidou" && JSON.stringify(douPriceOf_(o)) !== JSON.stringify(douPriceOf_(e))) out.push("「" + e.name + "」斗和價格：" + douPriceOf_(e).dou.map(x => x.name + " $" + x.price).join("、"));
            if (evKind_(e) === "fahui" && JSON.stringify(fahuiPriceOf_(o)) !== JSON.stringify(fahuiPriceOf_(e))) out.push("「" + e.name + "」價格：超渡牌位 $" + fahuiPriceOf_(e).chaodu + "、蓮花福慧燈 $" + fahuiPriceOf_(e).lotus);
+           if ((o.info || "") !== (e.info || "")) out.push("「" + e.name + "」說明網址：" + (e.info || "（空白）"));
            if ((o.note || "") !== (e.note || "")) out.push("「" + e.name + "」注意事項：" + (e.note || "（空白）")); }
     delete ae[e.id]; });
   Object.keys(ae).forEach(id => out.push("移除" + FORM_ZH[evKind_(ae[id])] + "「" + ae[id].name + "」"));

@@ -117,6 +117,8 @@ html.big .tsgrid{grid-template-columns:1fr}
 .lamppick .pickcard{padding:12px 14px}
 .lamppick .pickcard b{font-size:1rem}
 .events{display:grid;gap:12px}
+.infolink{display:inline-block;margin:2px 0 0;font-size:.95rem;color:var(--red);font-weight:600;text-decoration:none;padding:4px 0}
+.infolink:hover{text-decoration:underline}
 .evnote{margin:0;font-size:.95rem;background:var(--red-soft);border-radius:10px;padding:8px 12px}
 .when.win,.event .when.win{color:var(--red);font-weight:700;margin-top:0}
 .event{border:2px solid var(--line);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -405,6 +407,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
         <ul class="chips row" id="lampChips"></ul>
         <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，國曆或農曆都可以。</p>
         <div class="when win" id="lampWin" hidden></div>
+        <a class="infolink" id="lampInfo" target="_blank" rel="noopener" hidden></a>
         <button class="btn primary block" data-start="lamp" id="lampBtn" type="button">點燈報名</button>
         <p class="note" data-resume="lamp" hidden><span data-en="Your unfinished form has been saved. Press the button above to continue. ">您上次填到一半的資料還在，按上面的按鈕會接著填。</span><button class="linkbtn" data-clear="lamp" type="button" data-en="Start over">清除重填</button></p>
       </article>
@@ -1484,6 +1487,9 @@ function evWhen(e){
     txt = `${a.getFullYear()}/${md(a)}${b?`～${b.getFullYear()!==a.getFullYear()?b.getFullYear()+"/":""}${md(b)}`:""}${la?`・農曆${la.m}${la.d}${lb?`～${lb.m===la.m?"":lb.m}${lb.d}`:""}`:""}`; }
   return txt + (e.date ? t(`・${e.date}`,` · ${e.date}`) : "");
 }
+// 官網說明頁（後台設定網址；沒設定就不顯示）
+const infoUrl = e => { const u=String(e&&e.info||"").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; };
+const infoLink = e => infoUrl(e) ? `<a class="infolink" href="${esc(infoUrl(e))}" target="_blank" rel="noopener">${t("了解更多 ›","Learn more ›")}</a>` : "";
 function renderEvents(){
   const shownState = e => !["hidden","ended"].includes(effState(e));
   const kus=EVENTS().filter(e=>shownState(e)&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
@@ -1492,7 +1498,7 @@ function renderEvents(){
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${kuFixed(P)?`<ul class="items"><li><span>${t("還庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`
         :`<ul class="items"><li><span>${t("庫錢（擲杯決定捆數）","Treasury money (bundles by casting)")}</span><span>${t(`每捆 $${P.bundle}`,`$${P.bundle} per bundle`)}</span></li><li><span>${t("蓮花燈","Lotus Lamp")}</span><span>${t(`每位 $${P.lotus}`,`$${P.lotus} per person`)}</span></li></ul>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${t("登記還庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放登記","Not open")}</button>`}
@@ -1502,7 +1508,7 @@ function renderEvents(){
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       <ul class="items"><li><span>${t(`斗燈 ${L.length} 種`,`${L.length} kinds of Dou lamps`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="lidou-${esc(e.id)}" type="button">${t("報名禮斗","Register")}</button>
         <p class="note" data-resume="lidou-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="lidou-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
@@ -1522,7 +1528,7 @@ function renderEvents(){
   $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${fpSame?"":`<div class="when">${t(`超渡牌位 $${P.chaodu}・蓮花福慧燈 $${P.lotus}`,`Tablet $${P.chaodu} · Lotus Lamp $${P.lotus}`)}</div>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${t("報名這場法會","Register for this ceremony")}</button>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
@@ -1532,6 +1538,7 @@ function renderLampBtn(){
   const st=effState(SETTINGS.lamp), open=st==="open", b=$("lampBtn");
   b.disabled=!open; b.classList.toggle("closed",!open); b.classList.toggle("primary",open);
   b.setAttribute("aria-disabled", String(!open)); b.textContent = open ? t("點燈報名","Register for lamps") : st==="soon" ? winText(SETTINGS.lamp) : st==="ended" ? t("報名已截止","Registration closed") : t("目前未開放報名","Registration not open");
+  const li=$("lampInfo"), lu=infoUrl(SETTINGS.lamp); li.hidden=!lu; if(lu){ li.href=lu; li.textContent=t("了解更多 ›","Learn more ›"); }
   $("lampWin").textContent = open ? winText(SETTINGS.lamp) : ""; $("lampWin").hidden = !$("lampWin").textContent;
   if(!open) document.querySelector('[data-resume="lamp"]').hidden=true;
 }

@@ -396,6 +396,8 @@ details.log li{margin:2px 0}
           <button type="button" data-ls="open" data-en="Open">開放報名</button><button type="button" data-ls="paused" data-en="Paused">暫停</button>
         </div>
         <div id="lampWin"></div>
+        <label for="lampInfo" style="margin-top:8px"><b data-en="Information page">說明網址</b> <span class="hint" data-en="(optional, a page on the official website; the signup page shows &quot;Learn more&quot;)">（選填，官網的說明頁，報名頁會顯示「了解更多」）</span></label>
+        <input id="lampInfo" type="url" inputmode="url" placeholder="https://nytht.com/…">
         <label for="lampYear" style="margin-top:8px" data-en="Lamp year">點燈年度</label>
         <input id="lampYear" type="number" inputmode="numeric" min="2020" max="2100">
         <p class="hint" id="lampYearHint" data-en="Ages are counted for this year. When the year changes, lamp numbers start over; earlier records are kept.">歲數照這一年算。換年度後燈號從頭排，舊資料會保留。</p>
@@ -1188,6 +1190,7 @@ function evPriceHTML(e, i, used){
 function renderItems(){
   $("lampName").textContent=t(CONFIG.lampTitle, "Lamp Lighting & Tai Sui Blessing ("+CONFIG.lampTitle+")");
   $("lampYear").value = DRAFT.lamp.year || "";
+  $("lampInfo").value = DRAFT.lamp.info || "";
   renderTsPick();
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
   $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? openBox(winHTML("lamp", DRAFT.lamp)+lampPriceHTML()) : lampPriceHTML();
@@ -1197,10 +1200,12 @@ function renderItems(){
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div><span class="hint" style="margin-top:-4px">${t("只有一天的，「到」不用填。","For a one-day event, leave \"to\" blank.")}</span>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
       <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
+      <label for="evu${i}"><b>${t("說明網址","Information page")}</b> <span class="hint">${t("（選填，官網的說明頁，報名頁會顯示「了解更多」）","(optional, a page on the official website; the signup page shows \"Learn more\")")}</span></label><input id="evu${i}" type="url" inputmode="url" placeholder="https://nytht.com/…" data-ev="${i}" data-f="info" value="${esc(e.info||"")}">
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
       ${e.status==="open" ? openBox(winHTML(i, e)+evPriceHTML(e,i,used)) : evPriceHTML(e,i,used)}
     </div>`; }).join("");
 }
+$("lampInfo").addEventListener("input", e=>{ DRAFT.lamp.info = e.target.value; });
 $("lampYear").addEventListener("input", e=>{ DRAFT.lamp.year = Number(e.target.value)||""; if(DRAFT.lamp.year>=2020) renderTsPick(); });
 $("lampSeg").addEventListener("click", e=>{ const b=e.target.closest("[data-ls]"); if(!b) return; DRAFT.lamp.status=b.dataset.ls; if(b.dataset.ls==="open") winDefault(DRAFT.lamp,"lamp"); renderItems(); if(b.dataset.ls==="open") document.querySelector('#lampWin input')?.focus(); });
 $("lampWin").addEventListener("input", e=>{ const x=e.target; if(x.dataset.wf) DRAFT.lamp[x.dataset.wf]=x.value; if(x.dataset.lp){ DRAFT.lamp.prices=DRAFT.lamp.prices||{}; DRAFT.lamp.prices[x.dataset.lp]=x.value; } });
@@ -1228,6 +1233,10 @@ $("itemsSave").addEventListener("click", async ()=>{
     else if(e.kind==="huanku"){ const P=Object.assign({bundle:8,lotus:80}, e.price||{}); e.price = P.mode==="fixed" ? {mode:"fixed", each:Number(P.each)} : {mode:"cast", bundle:Number(P.bundle), lotus:Number(P.lotus)}; }
     else { const P=Object.assign({chaodu:160,lotus:60}, e.price||{}); e.price={chaodu:Number(P.chaodu), lotus:Number(P.lotus)}; } if(!e.note) delete e.note; else e.note=e.note.trim(); });
   const y=Number(DRAFT.lamp.year); if(!(y>=2020&&y<=2100)){ m.textContent=t("請填正確的點燈年度，例如 2027。","Please enter a valid lamp year, e.g. 2027."); m.className="pwmsg bad"; return; }
+  // 說明網址：要 https:// 開頭（官網的頁面）
+  const urlOK = u => !String(u||"").trim() || /^https:\/\/[^\s"'<>]+$/.test(String(u).trim());
+  if(!urlOK(DRAFT.lamp.info) || DRAFT.events.some(e=>!urlOK(e.info))){ m.textContent=t("說明網址要用 https:// 開頭，例如 https://nytht.com/…","The information page must start with https://"); m.className="pwmsg bad"; return; }
+  [DRAFT.lamp, ...DRAFT.events].forEach(it=>{ const u=String(it.info||"").trim(); if(u) it.info=u; else delete it.info; });
   const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
   if(badWin(DRAFT.lamp) || DRAFT.events.some(badWin)){ m.textContent=t("開放報名的項目，請設定開放和截止日期（截止要在開放之後）。","For anything open, please set the open and closing dates (closing after opening)."); m.className="pwmsg bad"; return; }
   if(DRAFT.events.some(e=>e.end && (!e.start || e.end<e.start))){ m.textContent=t("結束日期要在開始日期之後。","The end date must be after the start date."); m.className="pwmsg bad"; return; }
