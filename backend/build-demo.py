@@ -126,7 +126,7 @@ window.DemoBackend = (function () {
       { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
         { pid: "k2", name: "吳淑貞", gender: "女", birth: B(1975, 6, 1), bundles: 6 },
         { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
-    ].map(s => submit_(Object.assign({ form: "huanku", eventId: "2026-dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
+    ].map(s => submit_(Object.assign({ form: "huanku", eventId: "dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
     // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
     const sh = sheet_(SHEET.reg);
     for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); d.sample = true; sh.getRange(r, C.json).setValue(JSON.stringify(d)); }

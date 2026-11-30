@@ -123,10 +123,25 @@ const DEFAULT_SETTINGS = {
     { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
     { id: "2027-spring-lidou", name: "春季祈安禮斗法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
     { id: "2027-autumn-lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
-    { id: "2026-dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
+    { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
   ],
 };
 // 還庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
+// 內建場次：每年固定辦，不能改名稱和種類、不能移除；日期、價格、開放與否在後台設定
+const BUILTIN_EVENTS = [
+  { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", price: { chaodu: 160, lotus: 60 } },
+  { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
+];
+function applyBuiltins_(s) {
+  BUILTIN_EVENTS.forEach(b => {
+    let e = s.events.find(x => x.id === b.id);
+    if (!e) { e = { id: b.id, name: b.name, date: "", status: "hidden", price: JSON.parse(JSON.stringify(b.price)) }; s.events.push(e); }
+    e.builtin = true; e.name = b.name;
+    if (b.kind) e.kind = b.kind; else delete e.kind;
+    if (b.price.mode) e.price = Object.assign({}, b.price, e.price || {}, { mode: b.price.mode });   // 地母一定是擲杯計價
+  });
+  return s;
+}
 // 計價方式：cast 擲杯（捆數×每捆＋每位蓮花燈，例：地母）／fixed 每位固定價（例：天赦日 $88、開天門）
 const KU_PRICE = { mode: "cast", bundle: 8, lotus: 80, each: 0 };
 const ZODIAC_ = "鼠牛虎兔龍蛇馬羊猴雞狗豬";
@@ -905,10 +920,8 @@ function assignWaitlist_(me, ref) {
 /* ================= 設定 ================= */
 function getSettings_() {
   try { const v = sheet_(SHEET.settings).getRange("A1").getValue(); if (v) { const s = JSON.parse(v); if (s && s.events) { s.lamp = s.lamp || { status: "open" }; if (!s.lamp.year) s.lamp.year = DEFAULT_LAMP_YEAR;
-    // 地母植福還庫儀式（擲杯計價）：舊的設定裡沒有就補上一場（不顯示），每年改日期、開放就好
-    if (!s.events.some(e => String(e.name || "").indexOf("地母") >= 0)) s.events.push({ id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", status: "hidden", price: { mode: "cast", bundle: 8, lotus: 80 } });
-    return s; } } } catch (e) {}
-  return JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    return applyBuiltins_(s); } } } catch (e) {}
+  return applyBuiltins_(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
 }
 function saveSettings_(s, me) {
   if (!s || !s.lamp || !Array.isArray(s.events)) return { ok: false, error: "bad-data" };
@@ -936,8 +949,10 @@ function saveSettings_(s, me) {
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     cleanWindow_(o, e);
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else o.price = fahuiPriceOf_(e);
-    if (e.note) o.note = String(e.note).slice(0, 300);   // 注意事項（例：請帶一件淺色衣服）
+    if (e.note) o.note = String(e.note).slice(0, 300);
+    if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
     return o; });
+  applyBuiltins_(s);
   delete s.seatsLeft;
   s.updatedAt = new Date().toISOString();
   sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(s));
@@ -1329,7 +1344,7 @@ function hoSetStatus_(me, id, op, note) {
       { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
         { pid: "k2", name: "吳淑貞", gender: "女", birth: B(1975, 6, 1), bundles: 6 },
         { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
-    ].map(s => submit_(Object.assign({ form: "huanku", eventId: "2026-dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
+    ].map(s => submit_(Object.assign({ form: "huanku", eventId: "dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
     // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
     const sh = sheet_(SHEET.reg);
     for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); d.sample = true; sh.getRange(r, C.json).setValue(JSON.stringify(d)); }

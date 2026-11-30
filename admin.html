@@ -228,6 +228,7 @@ details.log li{margin:2px 0}
 .evdates input{min-height:2.8rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
 .openbox{background:var(--gold-soft);border-radius:10px;padding:10px 12px;display:grid;gap:8px;margin-top:6px}
 .openbox .evdates.win{background:none;padding:0;margin:0}
+.evrow input[readonly]{background:var(--line);color:var(--muted)}
 .evprice{display:flex;flex-wrap:wrap;gap:8px 18px}
 .evprice input{width:5.5rem;min-height:2.4rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
 .evrow{border:1.5px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px}
@@ -1166,7 +1167,7 @@ function evPriceHTML(e, i, used){
   if(e.kind!=="huanku"){ const P=Object.assign({chaodu:160, lotus:60}, e.price||{});
     return `<div class="evprice"><label>${t("超渡牌位","Memorial tablet")} $<input data-ev="${i}" data-pf="chaodu" value="${esc(P.chaodu)}" inputmode="decimal"></label><label>${t("蓮花福慧燈","Lotus Lamp")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label><span class="hint">${t("供齋：功德金隨喜","Food offering: any amount")}</span></div>`; }
   const P=Object.assign({bundle:8,lotus:80},e.price||{}), fx=P.mode==="fixed";
-  return `<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯（捆數）","By casting (bundles)")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(fx?"fixed":"cast")===v}"${used&&(fx?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+  return `<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯（捆數）","By casting (bundles)")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(fx?"fixed":"cast")===v}"${(used||e.builtin)&&(fx?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
     ${fx?`<div class="evprice"><label>${t("每位","Per person")} $<input data-ev="${i}" data-pf="each" value="${esc(P.each??"")}" inputmode="decimal"></label></div>`
       :`<div class="evprice"><label>${t("庫錢每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`}`;
 }
@@ -1177,8 +1178,8 @@ function renderItems(){
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
   $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? openBox(winHTML("lamp", DRAFT.lamp)+lampPriceHTML()) : lampPriceHTML();
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
-      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("還庫（補財庫）","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${used&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
-      <label for="evn${i}"><b>${t("名稱","Name")}</b>${EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}">
+      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["huanku",t("還庫（補財庫）","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(ku?"huanku":"fahui")===v}"${(used||e.builtin)&&(ku?"huanku":"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+      <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${t("（每年固定的場次，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div><span class="hint" style="margin-top:-4px">${t("只有一天的，「到」不用填。","For a one-day event, leave \"to\" blank.")}</span>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
       <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
