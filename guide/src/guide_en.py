@@ -127,11 +127,11 @@ One form is for one household (family members at the same address). Relatives an
 """},
 {
 "id": "huanku", "file": "en-huanku", "name": "Blessing & Treasury Repayment", "short": "Treasury repayment",
-"desc": "Dimu (Earth Mother's Birthday; bundles decided by casting), Tianshe Ri (Heavenly Pardon Day) and Kai Tianmen (Heaven's Gate opens; fixed price per person)",
+"desc": "Earth Mother (on her birthday; bundles decided by casting), Tianshe Ri (Heavenly Pardon Day) and Kai Tianmen (Heaven's Gate opens; fixed price per person)",
 "body": f"""
 <div class="box"><b>What is it?</b> Everyone borrows from the heavenly treasury at birth (受生錢). Some come to repay it (還祿庫, Treasury Repayment), often when life hasn't been going smoothly and the deities advise it. Others come simply to plant more blessings (植福, Blessing), whether or not they owe anything. Together this is often called "replenishing your treasury" (補財庫).</div>
 <div class="box">Registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
-<h2>1. Rites where bundles are cast (e.g. Dimu Blessing & Treasury Repayment 地母植福還祿庫)</h2>
+<h2>1. Rites where bundles are cast (e.g. Earth Mother Blessing & Treasury Repayment 地母植福還祿庫)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
 <li>Each person lights one Lotus Lamp, plus treasury money (the price per bundle is on the registration page).</li>
 <li>The number of bundles is decided by casting divination blocks at the temple. If you haven't cast yet, choose <b>Not yet cast</b>; a volunteer fills in the bundles after you cast at the temple.</li>
