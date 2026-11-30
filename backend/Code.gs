@@ -243,6 +243,9 @@ function submit_(d) {
     applyAges_(d, d.lampYear);
     assignSeats_(d, usedSeats_("", d.lampYear), null);
   }
+  // 活動日期：同一個場次（例：天赦日一年好幾次、地母每年一次）用日期分開；以送出當時後台設定的日期為準
+  if (d.form === "lamp") delete d.eventDate;
+  else d.eventDate = String(((st.events.find(x => x.id === d.eventId) || {}).start) || "");
   d.ref = ref; d.paid = false; d.cancelled = false; d.submittedAt = new Date().toISOString();
   const evName = d.form === "lamp" ? "點燈" : ((st.events.find(x => x.id === d.eventId) || {}).name || d.formTitle || "法會");
   sh.appendRow([ref, new Date(), FORM_ZH[d.form] || "法會", evName, d.contact.name || "", d.contact.phone || "", d.contact.address || "",
@@ -591,7 +594,7 @@ function findRefs_(phone, name) {
   // 姓名：聯絡人、點燈的人、供齋的人、超渡的陽世報恩人，任何一個對上都算（不分大小寫、空格）
   const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
-    .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, formTitle: d.formTitle || "", lampYear: d.lampYear || null,
+    .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, eventDate: d.eventDate || "", formTitle: d.formTitle || "", lampYear: d.lampYear || null,
                  submittedAt: d.submittedAt, paid: !!d.paid, cancelled: !!d.cancelled }))
     .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
@@ -635,7 +638,7 @@ function update_(b) {
   d.form = old.form; d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
   cleanData_(d);
   // 不能改的欄位沿用原本的
-  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice"].forEach(k => { d[k] = old[k]; });
+  ["ref", "form", "eventId", "eventDate", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice"].forEach(k => { d[k] = old[k]; });
   if (b.data.lang) d.lang = b.data.lang;
   d.updatedAt = new Date().toISOString();
   d.totals = calcTotals_(d);

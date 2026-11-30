@@ -1189,8 +1189,10 @@ const yearRange = y => { const a=CNY[y], b=CNY[y+1]; if(!a||!b) return ""; const
 // 點燈卡從點燈年度的正月初九（天公生）開始發
 const cardDay = y => { const d=CNY[y]; if(!d) return null; const [m,dd]=d.split("/").map(Number); return new Date(y, m-1, dd+8); };
 const cardDayText = y => { const d=cardDay(y); return !d ? "" : t(`${y}/${d.getMonth()+1}/${d.getDate()}（正月初九）起`, `from ${d.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} (9th day of Lunar New Year)`); };
-const recTitle = r => r.form==="lamp" ? `${yearText(recYear(r))} ${t(CONFIG.lampForm.title, CONFIG.lampForm.titleEn)}` : eventName(EVENTS().find(e=>e.id===r.eventId)||{id:r.eventId, name:r.formTitle||"法會"});
-const recTitleZh = r => r.form==="lamp" ? `${recYear(r)} ${ganzhi(recYear(r))}年 ${CONFIG.lampForm.title}` : (EVENTS().find(e=>e.id===r.eventId)||{name:r.formTitle||"法會"}).name;
+// 法會、禮斗、還祿庫的報名記下活動日期（eventDate），標題後面加上日期，同一場次不同年度、不同日期分得出來
+const evDateTxt = r => r.eventDate ? " " + r.eventDate.split("-").map(Number).join("/") : "";
+const recTitle = r => r.form==="lamp" ? `${yearText(recYear(r))} ${t(CONFIG.lampForm.title, CONFIG.lampForm.titleEn)}` : eventName(EVENTS().find(e=>e.id===r.eventId)||{id:r.eventId, name:r.formTitle||"法會"}) + evDateTxt(r);
+const recTitleZh = r => r.form==="lamp" ? `${recYear(r)} ${ganzhi(recYear(r))}年 ${CONFIG.lampForm.title}` : (EVENTS().find(e=>e.id===r.eventId)||{name:r.formTitle||"法會"}).name + evDateTxt(r);
 const gText = g => EN() ? genderText(g) : (g==="男"?"信士":g==="女"?"信女":"");
 const dateText = iso => iso ? new Date(iso).toLocaleDateString(t("zh-TW","en-US"),{year:"numeric",month:"long",day:"numeric"}) : "";
 function chargeLinesOf(r, short){

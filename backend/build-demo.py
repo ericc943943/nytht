@@ -12,7 +12,7 @@ shell = r'''/* 自動產生，請勿直接修改：示範模式用的後端。
  * 改了 Code.gs 之後執行 python3 backend/build-demo.py 重新產生。 */
 window.DemoBackend = (function () {
   "use strict";
-  const KEY = "tsuhui-demo-v11";
+  const KEY = "tsuhui-demo-v12";
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!db || !db.sheets) db = { sheets: {}, order: [] };
@@ -130,8 +130,11 @@ window.DemoBackend = (function () {
         { pid: "k2", name: "吳淑貞", gender: "女", birth: B(1975, 6, 1), bundles: 6 },
         { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
     ].map(s => submit_(Object.assign({ form: "huanku", eventId: "dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
-    // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
+    // 同一場次不同日期的示範：陳惠君是 2026/11/26（去年）那場；吳家報的是 2027/11/15 這場（地母聖誕＝農曆十月十八）
     const sh = sheet_(SHEET.reg);
+    { const st = getSettings_(); st.events.find(e => e.id === "dimu-huanku").start = "2027-11-15"; sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(st));
+      for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); if (d.ref === ku[1]) { d.eventDate = "2027-11-15"; sh.getRange(r, C.json).setValue(JSON.stringify(d)); } } }
+    // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
     for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); d.sample = true; sh.getRange(r, C.json).setValue(JSON.stringify(d)); }
     addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[0], {});
     addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[1], { method: "check", checkName: "CHANG YA TING", checkNo: "1052", checkAmount: 600 });

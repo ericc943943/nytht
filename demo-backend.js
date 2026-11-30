@@ -3,7 +3,7 @@
  * 改了 Code.gs 之後執行 python3 backend/build-demo.py 重新產生。 */
 window.DemoBackend = (function () {
   "use strict";
-  const KEY = "tsuhui-demo-v11";
+  const KEY = "tsuhui-demo-v12";
   let db = null;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
   if (!db || !db.sheets) db = { sheets: {}, order: [] };
@@ -330,6 +330,9 @@ function submit_(d) {
     applyAges_(d, d.lampYear);
     assignSeats_(d, usedSeats_("", d.lampYear), null);
   }
+  // 活動日期：同一個場次（例：天赦日一年好幾次、地母每年一次）用日期分開；以送出當時後台設定的日期為準
+  if (d.form === "lamp") delete d.eventDate;
+  else d.eventDate = String(((st.events.find(x => x.id === d.eventId) || {}).start) || "");
   d.ref = ref; d.paid = false; d.cancelled = false; d.submittedAt = new Date().toISOString();
   const evName = d.form === "lamp" ? "點燈" : ((st.events.find(x => x.id === d.eventId) || {}).name || d.formTitle || "法會");
   sh.appendRow([ref, new Date(), FORM_ZH[d.form] || "法會", evName, d.contact.name || "", d.contact.phone || "", d.contact.address || "",
@@ -678,7 +681,7 @@ function findRefs_(phone, name) {
   // 姓名：聯絡人、點燈的人、供齋的人、超渡的陽世報恩人，任何一個對上都算（不分大小寫、空格）
   const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
-    .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, formTitle: d.formTitle || "", lampYear: d.lampYear || null,
+    .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, eventDate: d.eventDate || "", formTitle: d.formTitle || "", lampYear: d.lampYear || null,
                  submittedAt: d.submittedAt, paid: !!d.paid, cancelled: !!d.cancelled }))
     .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));
   if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
@@ -722,7 +725,7 @@ function update_(b) {
   d.form = old.form; d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
   cleanData_(d);
   // 不能改的欄位沿用原本的
-  ["ref", "form", "eventId", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice"].forEach(k => { d[k] = old[k]; });
+  ["ref", "form", "eventId", "eventDate", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice"].forEach(k => { d[k] = old[k]; });
   if (b.data.lang) d.lang = b.data.lang;
   d.updatedAt = new Date().toISOString();
   d.totals = calcTotals_(d);
@@ -1468,8 +1471,11 @@ function hoSetStatus_(me, id, op, note) {
         { pid: "k2", name: "吳淑貞", gender: "女", birth: B(1975, 6, 1), bundles: 6 },
         { pid: "k3", name: "吳建宏", gender: "男", birth: B(1980, 10, 2), bundles: null }] },
     ].map(s => submit_(Object.assign({ form: "huanku", eventId: "dimu-huanku", formTitle: "", note: "", lang: "zh" }, s)).ref);
-    // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
+    // 同一場次不同日期的示範：陳惠君是 2026/11/26（去年）那場；吳家報的是 2027/11/15 這場（地母聖誕＝農曆十月十八）
     const sh = sheet_(SHEET.reg);
+    { const st = getSettings_(); st.events.find(e => e.id === "dimu-huanku").start = "2027-11-15"; sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(st));
+      for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); if (d.ref === ku[1]) { d.eventDate = "2027-11-15"; sh.getRange(r, C.json).setValue(JSON.stringify(d)); } } }
+    // 標成範例，第一筆設為已繳清（現金），第二筆用支票，第三、四筆未繳費
     for (let r = 2; r <= sh.getLastRow(); r++) { const d = JSON.parse(sh.getRange(r, C.json).getValue()); d.sample = true; sh.getRange(r, C.json).setValue(JSON.stringify(d)); }
     addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[0], {});
     addPay_({ id: "u-admin", name: "管理員", role: "admin" }, refs[1], { method: "check", checkName: "CHANG YA TING", checkNo: "1052", checkAmount: 600 });

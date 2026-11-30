@@ -183,6 +183,7 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .cknote{font-size:.85rem}
 .ckrow label{flex:1 1 9em;display:flex;flex-direction:column;font-size:.85rem;font-weight:700;gap:3px}
 .ckrow input{font-size:1rem;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%}
+.dtabs{align-items:center}.dtabs .dlbl{font-weight:700;color:var(--muted);margin-right:4px}.dtabs .n{color:var(--muted);font-size:.85em;margin-left:2px}.dtabs button[aria-pressed="true"] .n{color:#fff}
 .manualrow{text-align:center;margin:14px 0 4px}.manuallink,.amlink{color:#356D82;font-weight:700;text-decoration:underline}.manualrow .amlink{margin-left:22px}
 .linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:4px;font-size:.85rem}
 .settings{max-width:520px;margin:24px auto;display:grid;gap:16px}
@@ -506,6 +507,7 @@ details.log li{margin:2px 0}
       <div class="rlabel" data-en="Which report?">要哪一種報表？</div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
       <div id="rScopeWrap"><div class="rlabel" data-en="Which one?">哪一場？</div><div class="subtabs" id="rScope" role="group" aria-label="場次"></div></div>
+      <div id="rEvDateWrap" hidden><div class="rlabel" data-en="Which date?">哪一天？</div><div class="subtabs" id="rEvDate" role="group" aria-label="活動日期"></div></div>
       <div id="rYearWrap"><div class="rlabel" data-en="Year">點燈年度</div><div class="subtabs" id="rYear" role="group" aria-label="點燈年度"></div></div>
       <div id="rTypeWrap"><div class="rlabel" data-en="Lamp type">燈種</div><div class="subtabs" id="rType" role="group" aria-label="燈種"></div></div>
       <div id="rSortWrap"><div class="rlabel" data-en="Sort by">排列順序</div>
@@ -542,6 +544,7 @@ details.log li{margin:2px 0}
           <button type="button" data-paid="kupend" aria-pressed="false" data-en="Not cast" id="kuPendBtn" hidden>待擲杯</button>
         </div>
       </div>
+      <div class="subtabs dtabs" id="dtabs" role="group" aria-label="活動日期" hidden></div>
       <div class="subtabs" id="subtabs" role="group" aria-label="項目篩選" hidden></div>
       <div class="count" id="count"></div>
     </div>
@@ -672,6 +675,14 @@ const lampShort = t => String(t).replace("個人光明燈","光明燈").replace(
 const sortLamps = a => (a||[]).slice().sort((x,y)=>(LAMP_TYPES.indexOf(x)+99)%99-(LAMP_TYPES.indexOf(y)+99)%99);
 const FAHUI_ITEMS = ["超渡牌位","蓮花福慧燈","供齋"];
 // 「點燈」分頁只看目前的點燈年度；舊年度的在「全部」裡找得到，報表可以選年度
+// 同一個場次的不同日期（天赦日一年好幾次、每年的地母）分開看：報名時記下活動日期 eventDate
+const occOf = r => r.eventDate || "";
+const dateLbl = d => d ? d.split("-").map(Number).join("/") : t("未記日期","No date");
+function evDates(id){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
+function defDate(id){ const ds=evDates(id), st=(SETTINGS.events.find(e=>e.id===id)||{}).start||""; return ds.includes(st)?st:ds[0]; }
+// 選定的日期：場次只有一個日期時是 null（不分）；"*"＝全部日期
+function pickDate(id, cur){ const ds=evDates(id); if(ds.length<2) return null; return cur==="*"||ds.includes(cur) ? cur : defDate(id); }
+const dateOk = (r,id,d) => d==null || d==="*" || r.form==="lamp" || r.eventId!==id || occOf(r)===d;
 const inTab = (r,tab) => tab==="all" || (tab==="lamp" ? r.form==="lamp" && recYear(r)===curYear() : r.form!=="lamp" && r.eventId===tab);
 function hasItem(r,item){
   if(item==="all") return true;
@@ -760,7 +771,7 @@ const tsDefault = Y => [...ZODIACS].filter((z,i)=>tsRel(Y,i).length);
 function tsChosen(Y, S){ const c=((S||SETTINGS).lamp||{}).taisui; const v=c&&c[Y]; return Array.isArray(v) ? v.filter(z=>ZODIACS.includes(z)) : tsDefault(Y); }
 const tsRelText = r => EN() ? (r.includes("值") ? "Own Tai Sui year" + (r.includes("刑")?", self-punishment":"") : r.length ? r.map(x=>REL_EN[x]).join(", ").replace(/^./,c=>c.toUpperCase()) : "")
   : r.includes("值") ? "值太歲（本命年）" + (r.includes("刑")?"、自刑":"") : r.length ? r.join("、")+"太歲" : "";
-function formName(r){ return r.form==="lamp" ? yearTitle(recYear(r)) : evName(SETTINGS.events.find(e=>e.id===r.eventId)||{name:r.formTitle||t("法會","Ceremony")}); }
+function formName(r){ return r.form==="lamp" ? yearTitle(recYear(r)) : evName(SETTINGS.events.find(e=>e.id===r.eventId)||{name:r.formTitle||t("法會","Ceremony")}) + (r.eventDate?" "+dateLbl(r.eventDate):""); }
 // 報名頁的網址（預覽檔是「預覽_報名頁.html」）
 const idxBase = () => /\.html$/.test(location.pathname) ? (decodeURIComponent(location.pathname).includes("預覽") ? "預覽_報名頁.html" : "index.html") : "./";
 // 開放中的還祿庫場次
@@ -872,10 +883,11 @@ const cardTime = r => { const d=cardDay(recYear(r)); return !d || new Date() >= 
 let ADDONS={};   // 原報名編號 → 追加的報名編號
 function render(){
   ADDONS={}; ROWS.forEach(r=>{ if(r.addTo && !r.cancelled) (ADDONS[r.addTo]=ADDONS[r.addTo]||[]).push(r.ref); });
+  F.date = F.form==="all"||F.form==="lamp" ? null : pickDate(F.form, F.date);   // 場次有好幾個日期時，預設看這次（後台設定的日期）
   const res = ROWS.map(r=>[r,match(r,F.q)]).filter(([r,m])=>m
       && (F.paid==="void" ? r.cancelled : F.paid==="nocard" ? !r.cancelled && r.paid && r.form==="lamp" && !r.cardAt : F.paid==="kupend" ? !r.cancelled && kuPending(r)
           : !r.cancelled && (F.paid==="all" || (F.paid==="paid")===!!r.paid))
-      && inTab(r,F.form) && hasItem(r,F.item))
+      && inTab(r,F.form) && dateOk(r,F.form,F.date) && hasItem(r,F.item))
     .sort((a,b)=>b[0].submittedAt.localeCompare(a[0].submittedAt));
   const unpaid = res.filter(([r])=>!r.paid);
   const unpaidAmt = money(unpaid.reduce((a,[r])=>a+Math.max(0,balOf(r)),0));
@@ -888,6 +900,11 @@ function render(){
 }
 function buildFormFilter(){ renderTabs(); }
 function renderTabs(){
+  const ds = F.date==null ? [] : evDates(F.form);
+  $("dtabs").hidden = !ds.length;
+  $("dtabs").innerHTML = ds.length ? `<span class="dlbl">${t("日期","Date")}</span>` + [...ds.map(d=>[d,dateLbl(d)]),["*",t("全部日期","All dates")]].map(([v,nm])=>{
+    const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===F.form && (v==="*"||occOf(r)===v)).length;
+    return `<button type="button" data-date="${esc(v)}" aria-pressed="${F.date===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join("") : "";
   const evs=SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
   const tabs=[["all",t("全部","All")],["lamp",`${t("點燈","Lamps")} ${curYear()}`],...evs.map(e=>[e.id,evName(e)])];
   const cnt=tb=>{ const rs=ROWS.filter(r=>inTab(r,tb)&&!r.cancelled); const u=rs.filter(r=>!r.paid).length; return `<span class="n">${rs.length}</span>${u?`<span class="n red" title="${t("未繳費","Unpaid")}">${u}</span>`:""}`; };
@@ -938,7 +955,8 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && SCAN) stopScan(
 $("clearQ").addEventListener("click", ()=>{ $("q").value=""; F.q=""; $("clearQ").hidden=true; render(); $("q").focus(); });
 $("segPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-paid]"); if(!b) return; F.paid=b.dataset.paid;
   $("segPaid").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
-$("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.item="all"; confirming=null; render(); });
+$("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.item="all"; F.date=null; confirming=null; render(); });
+$("dtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-date]"); if(!b) return; F.date=b.dataset.date; confirming=null; render(); });
 $("subtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-item]"); if(!b) return; F.item=b.dataset.item; confirming=null; render(); });
 $("list").addEventListener("click", async e=>{
   // 還祿庫：填（改）捆數
@@ -1418,7 +1436,7 @@ function table(head, rows, foot){
 }
 function rRows(){
   const sc = R.kind==="lamp" ? "lamp" : R.scope || "lamp";
-  let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && (r.form!=="lamp" || recYear(r)===R.year)));   // 取消的不列
+  let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && dateOk(r, sc, R.edate) && (r.form!=="lamp" || recYear(r)===R.year)));   // 取消的不列
   if(R.paidOnly && R.kind!=="money") rs = rs.filter(r=>r.paid);
   return rs.slice().sort((a,b)=>a.submittedAt.localeCompare(b.submittedAt));
 }
@@ -1656,6 +1674,10 @@ function renderReport(){
   if(!scopes.length && R.kind==="money") R.scope = "lamp";
   $("rScopeWrap").hidden = !scopes.length;
   $("rScope").innerHTML = scopes.map(([v,nm])=>`<button type="button" data-rs="${esc(v)}" aria-pressed="${R.scope===v}">${esc(nm)}</button>`).join("");
+  R.edate = scopes.length && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
+  const rds = R.edate==null ? [] : evDates(R.scope);
+  $("rEvDateWrap").hidden = !rds.length;
+  $("rEvDate").innerHTML = [...rds.map(d=>[d,dateLbl(d)]),...(rds.length?[["*",t("全部日期","All dates")]]:[])].map(([v,nm])=>`<button type="button" data-red="${esc(v)}" aria-pressed="${R.edate===v}">${esc(nm)}</button>`).join("");
   $("rTypeWrap").hidden = R.kind!=="lamp";
   $("rSortWrap").hidden = R.kind!=="lamp";
   $("rSort").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rsort===R.sort));
@@ -1668,7 +1690,7 @@ function renderReport(){
   const s = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, taisui:sheetTaisui})[R.kind](rs);
   const now = new Date();
   const demoTxt = DEMO?t("示範資料","Demo data"):"";
-  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope), R.kind==="money"?"":(R.paidOnly?t("只列已繳清","Paid only"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
+  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), R.kind==="money"?"":(R.paidOnly?t("只列已繳清","Paid only"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
   $("sheet").innerHTML = `<div class="sh-head"><div class="sh-org">${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple 紐約花蓮慈惠堂")}</div><h2>${esc(s.title)}</h2><div class="sh-sub">${sub}</div></div>
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
@@ -1944,7 +1966,8 @@ $("sheet").addEventListener("click", async e=>{
 });
 $("sheet").addEventListener("keydown", e=>{ if(e.key!=="Enter" || !e.target.classList.contains("cknin")) return; e.preventDefault(); e.target.closest(".cknedit").querySelector("[data-cksave]").click(); });
 $("rKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-rk]"); if(!b) return; R.kind=b.dataset.rk; if(R.kind==="money") R.scope="all"; renderReport(); });
-$("rScope").addEventListener("click", e=>{ const b=e.target.closest("[data-rs]"); if(!b) return; R.scope=b.dataset.rs; renderReport(); });
+$("rScope").addEventListener("click", e=>{ const b=e.target.closest("[data-rs]"); if(!b) return; R.scope=b.dataset.rs; R.edate=null; renderReport(); });
+$("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-red]"); if(!b) return; R.edate=b.dataset.red; renderReport(); });
 $("rType").addEventListener("click", e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; R.type=b.dataset.rt; renderReport(); });
 $("rYear").addEventListener("click", e=>{ const b=e.target.closest("[data-ry]"); if(!b) return; R.year=Number(b.dataset.ry); renderReport(); });
 $("rSort").addEventListener("click", e=>{ const b=e.target.closest("[data-rsort]"); if(!b) return; R.sort=b.dataset.rsort; renderReport(); });
