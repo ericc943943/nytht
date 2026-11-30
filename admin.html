@@ -785,7 +785,7 @@ function cardHTML(r, m){
         ${kuFixed(r)?"":`<div class="chips kub">${ed ? `<input class="kuin" id="kuIn" value="${esc(p.bundles??"")}" inputmode="numeric" aria-label="${t("捆數","Bundles")}"><span>${t("捆","bundles")}</span><button class="btn okb small" type="button" data-kusave="${esc(r.ref)}|${esc(p.pid)}">${t("儲存","Save")}</button>${p.bundles!=null?`<button class="btn ghost small" type="button" data-kupend="${esc(r.ref)}|${esc(p.pid)}">${t("改回待擲杯","Not cast yet")}</button>`:""}<button class="btn ghost small" type="button" data-kucancel="1">${t("取消","Cancel")}</button><span class="kumsg" id="kuMsg"></span>`
           : `${p.bundles==null?`<span class="chip wl">${t("待擲杯","Not yet cast")}</span>`:`<span class="chip">${t("庫錢","Bundles")} <b>${p.bundles}</b> ${t("捆","")}</span>`}${void_?"":`<button class="linkbtn" type="button" data-kued="${esc(r.ref)}|${esc(p.pid)}">${p.bundles==null?t("填捆數","Enter bundles"):t("改捆數","Change")}</button>`}`}</div>`}</div>`; }).join("")}</div>` : "";
   const douSec = (r.dou||[]).length ? `<div class="sec"><h3>${t("禮斗","Li Dou")}</h3>${r.dou.map(p=>{ const L=p.birth&&p.birth.lunar;
-      return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}
+      return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}${STAR_OF[p.zodiac]?`<br>${t("本命星君：","Birth star: ")}${STAR_OF[p.zodiac]}`:""}</span>`:""}
         <div class="chips">${(p.dou||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div></div>`; }).join("")}</div>` : "";
   const mealSec = (r.meals||[]).length ? `<div class="sec${secDim("供齋")}"><h3>${lampDisp("供齋")}</h3>${r.meals.map(x=>`
       <div class="person"><span class="nm">${hl(x.name,q)}</span><span class="info">${money(x.amount)}</span></div>`).join("")}</div>` : "";
@@ -1170,6 +1170,8 @@ function winDefault(it, kind){
 // 開放報名時：開放期間和價格放在一起，每次開放前都看得到、確認一次
 const openBox = inner => `<div class="openbox"><b>${t("開放前請確認：開放期間和價格","Before opening, please check the dates and prices")}</b>${inner}</div>`;
 const LAMP_DEF = 120;
+// 本命元辰：依生肖歸北斗七星君
+const STAR_OF = {鼠:"陽明貪狼太星君",牛:"陰精巨門元星君",豬:"陰精巨門元星君",虎:"真人祿存真星君",狗:"真人祿存真星君",兔:"玄冥文曲紐星君",雞:"玄冥文曲紐星君",龍:"丹元廉貞綱星君",猴:"丹元廉貞綱星君",蛇:"北極武曲紀星君",羊:"北極武曲紀星君",馬:"天關破軍關星君"};
 const DOU_DEF = [["三清道祖斗",1300],["虛空地母斗",1300],["瑤池金母斗",1300],["玉皇大天尊斗",1300],["斗姆斗",1300],["太乙救苦天尊斗",1200],["趙公明斗",1200],["華佗斗",1200],["文昌帝君斗",1200],["東斗",900],["西斗",900],["南斗",900],["北斗",900],["中斗",900],["五路財神斗",880],["天上聖母斗",420],["觀世音菩薩斗",420],["王三娘斗",420],["二郎神斗",420],["齊天大聖斗",420],["地藏王斗",420],["土地正神斗",420],["靖姑斗",420],["濟公活佛斗",420],["關聖帝君斗",420],["平安斗",260]].map(([name,price])=>({name,price}));
 function lampPriceHTML(){ const p=DRAFT.lamp.prices||{}; return `<div class="evprice">${LAMP_TYPES.map(k=>`<label>${esc(lampDisp(k))} $<input data-lp="${k}" value="${esc(p[k]??LAMP_DEF)}" inputmode="decimal"></label>`).join("")}</div>`; }
 function evPriceHTML(e, i, used){
@@ -1487,8 +1489,8 @@ function sheetDou(rs){
   rs.forEach(r=>(r.dou||[]).forEach(p=>(p.dou||[]).forEach(n=>(by[n]=by[n]||[]).push({p,r}))));
   const names = [...order.map(x=>x.name).filter(n=>by[n]), ...Object.keys(by).filter(n=>!order.some(x=>x.name===n))];
   const price = n => { const x=order.find(y=>y.name===n); return x ? x.price : null; };
-  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
+  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("本命星君","Birth star"),t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
+  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[esc(STAR_OF[p.zodiac]||""),"nw"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
   const nP = rs.reduce((a,r)=>a+(r.dou||[]).length,0), nD = rs.reduce((a,r)=>a+(r.dou||[]).reduce((x,p)=>x+(p.dou||[]).length,0),0);
   return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} forms</span><span><b>${nD}</b> Dou (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
 }

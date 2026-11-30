@@ -681,6 +681,9 @@ const DOU_DEF = [["三清道祖斗",1300],["虛空地母斗",1300],["瑤池金�
 const douList = ev => { const p=((ev||curEvent())||{}).price; return p && Array.isArray(p.dou) && p.dou.length ? p.dou : DOU_DEF; };
 const douPriceMap = list => Object.fromEntries((list||[]).map(x=>[x.name, Number(x.price)||0]));
 const douSel = p => Object.keys(p.sel||{}).filter(k=>p.sel[k]);
+// 本命元辰：依生肖歸北斗七星君
+const STAR_OF = {鼠:"陽明貪狼太星君",牛:"陰精巨門元星君",豬:"陰精巨門元星君",虎:"真人祿存真星君",狗:"真人祿存真星君",兔:"玄冥文曲紐星君",雞:"玄冥文曲紐星君",龍:"丹元廉貞綱星君",猴:"丹元廉貞綱星君",蛇:"北極武曲紀星君",羊:"北極武曲紀星君",馬:"天關破軍關星君"};
+const starText = z => STAR_OF[z] ? t(`本命星君：${STAR_OF[z]}`,`Birth star: ${STAR_OF[z]}`) : "";
 const KU_DEF = {bundle:8, lotus:80};
 const kuPrice = ev => Object.assign({}, KU_DEF, (ev||curEvent()).price||{});
 // 價格以後台設定為準（沒設定就用上面 CONFIG 的預設）
@@ -915,7 +918,7 @@ function summaryHTML(editable){
   if(isDou()){
     h+=`<div class="sum"><h3>${t(`禮斗名單（${S.dou.length} 位）`,`People (${S.dou.length})`)}${go("dou")}</h3><ul>${S.dou.map(p=>{ const L=toLunar(p.birth);
       return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${L?t(`・生肖${zodiacOf(L.y)}・${ganzhi(L.y)}年生`,` · ${zText(zodiacOf(L.y))}`):""}
-        <span class="sub"><b>${douSel(p).map(esc).join(t("、",", "))}</b></span>${birthLine(p)}</li>`; }).join("")}</ul></div>`;
+        <span class="sub"><b>${douSel(p).map(esc).join(t("、",", "))}</b></span>${birthLine(p)}${L?`<span class="sub">${starText(zodiacOf(L.y))}</span>`:""}</li>`; }).join("")}</ul></div>`;
     h+=`<div class="sum"><ul style="margin:8px 0">${Object.values(T.byDou).map(x=>`<li class="amt-line"><span>${esc(x.name)}${x.count>1?` × ${x.count}`:""}</span><span>${usd(x.amount)}</span></li>`).join("")}</ul></div>`;
     h+=`<div class="total"><span>${t("合計","Total")}</span><span class="amt">${usd(T.all)}</span></div>`;
     return h; }
@@ -965,7 +968,7 @@ const kuZodiac = p => { const L=toLunar(p.birth); return L ? zodiacOf(L.y) : p.z
 function updDerived(kind,id){
   const el=$("dv-"+id); if(!el) return;
   if(kind==="ku"||kind==="dou"){ const p=find(kind,id), L=toLunar(p.birth), z=kind==="ku"?kuZodiac(p):(L?zodiacOf(L.y):"");
-    el.innerHTML = (z?`<span>${t("生肖","Zodiac")} <b>${zText(z)}</b></span>`:"") + (L?`<span>${t(`${ganzhi(L.y)}年生`,`Born in the ${ganzhi(L.y)} year`)}</span>`+otherCal(p.birth):"");
+    el.innerHTML = (z?`<span>${t("生肖","Zodiac")} <b>${zText(z)}</b></span>`:"") + (L?`<span>${t(`${ganzhi(L.y)}年生`,`Born in the ${ganzhi(L.y)} year`)}</span>`+otherCal(p.birth):"") + (kind==="dou"&&z?`<span>${starText(z)}</span>`:"");
     return; }
   if(kind==="lamp"){ const p=find("lamps",id); const L=toLunar(p.birth);
     el.innerHTML = L ? (EN()
@@ -1158,6 +1161,7 @@ function formHTML(r){
   const dous = (r.dou||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
       <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t(`${ganzhi(L.y)}年生`,`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
       ${recDateLines(p.birth,true).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
+      ${p.zodiac?`<div class="f-sub">${esc(starText(p.zodiac))}</div>`:""}
       <div class="f-pl">${(p.dou||[]).map(n=>`<span>${esc(n)}</span>`).join("")}</div>
     </div>`; }).join("");
   const kus = (r.ku||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
@@ -1500,7 +1504,7 @@ function renderEvents(){
   $("douCard").hidden = !dous.length;
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
-      <ul class="items"><li><span>${t(`斗 ${L.length} 種`,`${L.length} kinds of Dou`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
+      <ul class="items"><li><span>${t(`斗燈 ${L.length} 種`,`${L.length} kinds of Dou lamps`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}
       ${open?`<button class="btn primary block" data-start="lidou-${esc(e.id)}" type="button">${t("報名禮斗","Register")}</button>
         <p class="note" data-resume="lidou-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="lidou-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
