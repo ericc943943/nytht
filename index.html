@@ -110,6 +110,7 @@ html.big .tsgrid{grid-template-columns:1fr}
 html[lang=en] .chips.row{grid-template-columns:repeat(2,1fr)}html[lang=en] .chips.row li{white-space:normal;line-height:1.3}   /* 英文燈名長，手機上四格會撐破卡片 */
 .yr{display:block;font-size:.8em;color:var(--gold);letter-spacing:.06em;margin-bottom:2px}
 .yr .nw{white-space:nowrap;margin-right:.6em}
+.zhnw{white-space:nowrap}
 .yrrange{display:inline-block;font-size:.72em;letter-spacing:0;font-family:var(--sans,inherit);font-weight:500;color:var(--muted);white-space:nowrap}
 .lampprice{font-weight:700;color:var(--gold);margin:-4px 0 12px;font-size:1.05rem}
 .lamppick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -439,7 +440,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <article class="formcard" id="douCard" hidden>
         <div class="eyebrow" data-en="LI DOU">禮斗</div>
         <h2 data-en="Li Dou Blessing Ceremony">祈安禮斗法會</h2>
-        <p class="desc" data-en="Pray to the Star Lords of the Five Dippers to dispel misfortune and bring blessings and peace. Each person can choose one or more Dou. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">拜請五斗星君，消災解厄、植福保泰。每一位可以認一個或多個斗。請準備每位的生日，國曆或農曆都可以。</p>
+        <p class="desc" data-en="Pray to the Star Lords of the Five Dippers to dispel misfortune and bring blessings and peace. Each person can choose one or more Dou lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">拜請五斗星君，消災解厄、植福保泰。每一位可以認一個或多個斗。請準備每位的生日，國曆或農曆都可以。</p>
         <div class="events" id="douList"></div>
       </article>
 
@@ -575,9 +576,10 @@ const CONFIG = {
     "2027-zhongyuan": "Golden Mother Birthday Blessing & Universal Deliverance Ceremony",
     "2027-spring-lidou": "Spring Blessing Ceremony (Li Dou)",
     "2027-autumn-lidou": "Autumn Blessing Ceremony (Li Dou)",
-    "dimu-huanku": "Earth Mother's Birthday Treasury Return Rite",
-    "tianshe-huanku": "Heavenly Pardon Day (Tianshe) Treasury Return Rite",
-    "kaitianmen-huanku": "Opening of Heaven's Gate (Kai Tian Men) Treasury Return Rite",
+    // 還庫：名稱用拼音＋中文，英文說明放在名稱下面
+    "dimu-huanku": { name: "Dimu Zhifu Huanku 地母植福還庫", sub: "Treasury Return Rite on the Earth Mother's Birthday" },
+    "tianshe-huanku": { name: "Tianshe Ri Zhifu Huanku 天赦日植福還庫", sub: "Treasury Return Rite on Heavenly Pardon Day" },
+    "kaitianmen-huanku": { name: "Kai Tianmen Zhifu Huanku 開天門植福還庫", sub: "Treasury Return Rite on the day Heaven's Gate opens" },
   },
   prices: { chaodu: 160, lamp: 60 },
   siteUrl: "https://nytht.vercel.app",   // 報名表上半的 QR code 連到後台（留在堂裡、義工掃）；收執聯的連到信眾查詢頁
@@ -606,7 +608,12 @@ const ord = n => n + ((n%100>=11&&n%100<=13) ? "th" : ({1:"st",2:"nd",3:"rd"}[n%
 const genderText = g => EN() ? ({男:"Male",女:"Female"}[g]||"") : g;
 const lampName = tp => EN() ? `${tp.en}（${tp.short||tp.name}）` : (tp.short||tp.name);   // 畫面上用三個字（資料裡存全名）
 const lampNameByZh = zh => { const tp=CONFIG.lampForm.types.find(x=>x.name===zh); return tp ? lampName(tp) : zh; };
-const eventName = e => EN() && CONFIG.eventsEn[e.id] ? CONFIG.eventsEn[e.id] : e.name;
+// 英文名稱可以是字串，或 {name, sub}（sub：名稱下面的英文說明）
+const eventEn = e => (EN() && CONFIG.eventsEn[e.id]) || null;
+const eventName = e => { const x=eventEn(e); return x ? (typeof x==="string" ? x : x.name) : e.name; };
+// 卡片上的名稱：英文名稱後面的中文不要從中間斷行
+const eventNameHtml = e => esc(eventName(e)).replace(/([\u3400-\u9fff\uf900-\ufaff]+)$/, '<span class="zhnw">$1</span>');
+const eventSub = e => { const x=eventEn(e); return x && typeof x==="object" ? x.sub||"" : ""; };
 const hasLunar = typeof window.Solar !== "undefined";
 const NOW_Y = new Date().getFullYear();
 const curLunarYear = (()=>{try{ if(hasLunar){const d=new Date();return Solar.fromYmd(d.getFullYear(),d.getMonth()+1,d.getDate()).getLunar().getYear()} }catch(e){} return NOW_Y })();
@@ -889,12 +896,12 @@ const VIEWS = {
     <button class="btn add" data-add="lamps" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
   dou(){ const L=douList(), groups=[...new Set(L.map(x=>Number(x.price)))].sort((a,b)=>b-a);
-    return `<h2>${t("禮斗名單","Who is taking part?")}</h2><p class="lead">${t("每一位可以認一個或多個斗。","Each person can choose one or more Dou.")}${BIRTH_NOTE()}</p>
+    return `<h2>${t("禮斗名單","Who is taking part?")}</h2><p class="lead">${t("每一位可以認一個或多個斗。","Each person can choose one or more Dou lamps.")}${BIRTH_NOTE()}</p>
     ${profChips("dou")}
     ${S.dou.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.dou.length>1?`<button class="linkbtn" data-del="dou:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
       ${personBlock("dou", p, i)}
-      <div class="field" data-err="dou.${p.id}.sel" style="margin:18px 0 0"><span class="legend">${t("要認的斗（可複選）","Dou (choose one or more)")}</span>
+      <div class="field" data-err="dou.${p.id}.sel" style="margin:18px 0 0"><span class="legend">${t("要認的斗（可複選）","Dou lamps (choose one or more)")}</span>
         ${groups.map(pr=>`<div class="dougrp"><div class="dgp">$${pr.toLocaleString()}</div><div class="doupick">${L.filter(x=>Number(x.price)===pr).map(x=>`<label class="pickcard"><input type="checkbox" data-path="dou.${p.id}.sel.${esc(x.name)}"${p.sel&&p.sel[x.name]?" checked":""}><span><b>${esc(x.name)}</b></span></label>`).join("")}</div></div>`).join("")}
       </div>
     </div>`).join("")}
@@ -971,7 +978,7 @@ function summaryHTML(editable){
       ? `${esc(p.name)} (${genderText(p.gender)}) · ${L?zText(zodiacOf(L.y)):""} · age ${ageFor(L)}`
       : `${esc(p.name)}（${p.gender}）・生肖${L?zodiacOf(L.y):""}・${ageFor(L)} 歲`; };
   let h=`<div class="sum"><h3>${t("聯絡人","Contact")} ${go("contact")}</h3><ul><li>${esc(S.contact.name)}・${esc(S.contact.phone)}<span class="sub">${esc(S.contact.address)}</span></li></ul></div>`;
-  if(!isLampForm()){ const ev=curEvent(); h=`<div class="sum"><h3>${isKu()?t("還庫場次","Event"):isDou()?t("禮斗場次","Event"):t("報名法會","Ceremony")}</h3><ul><li>${esc(eventName(ev))}${evWhen(ev)?`<span class="sub">${esc(evWhen(ev))}</span>`:""}${ev.note?`<span class="sub"><b>${esc(ev.note)}</b></span>`:""}</li></ul></div>`+h; }
+  if(!isLampForm()){ const ev=curEvent(); h=`<div class="sum"><h3>${isKu()?t("還庫場次","Event"):isDou()?t("禮斗場次","Event"):t("報名法會","Ceremony")}</h3><ul><li>${esc(eventName(ev))}${eventSub(ev)?`<span class="sub">${esc(eventSub(ev))}</span>`:""}${evWhen(ev)?`<span class="sub">${esc(evWhen(ev))}</span>`:""}${ev.note?`<span class="sub"><b>${esc(ev.note)}</b></span>`:""}</li></ul></div>`+h; }
   if(isDou()){
     h+=`<div class="sum"><h3>${t(`禮斗名單（${S.dou.length} 位）`,`People (${S.dou.length})`)}${go("dou")}</h3><ul>${S.dou.map(p=>{ const L=toLunar(p.birth);
       return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${L?t(`・生肖${zodiacOf(L.y)}・${ganzhi(L.y)}年生`,` · ${zText(zodiacOf(L.y))}`):""}
@@ -1095,7 +1102,7 @@ function validate(k){
     if(p.type==="往生者"){ need(`souls.${p.id}.name`,t("請填往生者姓名。","Please enter the name of the deceased."),p.name.trim()); dateOK(`souls.${p.id}.birth`,p.birth,false); dateOK(`souls.${p.id}.death`,p.death,false); }
     need(`souls.${p.id}.sponsor`,t("請填陽世報恩人。","Please enter who is registering this tablet."),p.sponsor.trim()); });
   if(k==="dou") S.dou.forEach(p=>{ need(`dou.${p.id}.name`,t("請填姓名。","Please enter the name."),p.name.trim()); need(`dou.${p.id}.gender`,t("請選性別。","Please choose a gender."),p.gender); dateOK(`dou.${p.id}.birth`,p.birth,true);
-    need(`dou.${p.id}.sel`,t("請至少選一個斗。","Please choose at least one Dou."),douSel(p).length); });
+    need(`dou.${p.id}.sel`,t("請至少選一個斗。","Please choose at least one Dou lamp."),douSel(p).length); });
   if(k==="ku") S.ku.forEach(p=>{ need(`ku.${p.id}.name`,t("請填姓名。","Please enter the name."),p.name.trim()); need(`ku.${p.id}.gender`,t("請選性別。","Please choose a gender."),p.gender); dateOK(`ku.${p.id}.birth`,p.birth,true);
     if(!kuFixed(kuPrice()) && p.thrown==="yes") need(`ku.${p.id}.bundles`,t("請填捆數，還沒擲杯請選「待擲杯」。","Please enter the number of bundles, or choose \"Not yet cast\"."),/^\d+$/.test(String(p.bundles).trim())&&+p.bundles>0&&+p.bundles<10000); });
   if(k==="meal") S.meals.forEach(m=>{ need(`meals.${m.id}.name`,t("請填姓名。","Please enter the name."),m.name.trim()); need(`meals.${m.id}.amount`,t("請填功德金金額。","Please enter the donation amount."),+m.amount>0); });
@@ -1558,7 +1565,7 @@ function renderEvents(){
   const kus=EVENTS().filter(e=>shownState(e)&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   $("kuCard").hidden = !kus.length;
   $("kuList").innerHTML = kus.map(e=>{ const open=effState(e)==="open", P=kuPrice(e); return `<div class="event">
-      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("還庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
         :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
@@ -1569,7 +1576,7 @@ function renderEvents(){
   const dous=EVENTS().filter(e=>shownState(e)&&evKind(e)==="lidou").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   $("douCard").hidden = !dous.length;
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
-      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       <ul class="items"><li><span>${t(`斗燈 ${L.length} 種`,`${L.length} kinds of Dou lamps`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="lidou-${esc(e.id)}" type="button">${t("報名禮斗","Register")}</button>
@@ -1589,7 +1596,7 @@ function renderEvents(){
   $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
   const fpS=shown.map(e=>JSON.stringify(fahuiP(e))), fpSame=fpS.every(x=>x===fpS[0]);
   $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
-      <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${fpSame?"":`<div class="when">${t(`超渡牌位 $${P.chaodu}・蓮花福慧燈 $${P.lotus}`,`Tablet $${P.chaodu} · Lotus Lamp $${P.lotus}`)}</div>`}
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${t("報名這場法會","Register for this ceremony")}</button>`

@@ -27,7 +27,7 @@ SECTIONS = [
 <li>The contact person's name, phone number and address</li>
 <li>For each person you are registering: name, gender and date of birth (Western or lunar calendar; the birth hour can be left blank)</li></ul>
 One form is for one household (family members at the same address). Relatives and friends at other addresses need their own form.<br>
-<b>What differs between items</b> (choosing lamps, Dou, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Return.</div>
+<b>What differs between items</b> (choosing lamps, Dou lamps, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Return.</div>
 <p class="note"><small>All screenshots use sample data; names, phone numbers and addresses are made up.</small></p>
 
 <h2>1. How to register</h2>
@@ -102,14 +102,14 @@ One form is for one household (family members at the same address). Relatives an
 """},
 {
 "id": "lidou", "file": "en-lidou", "name": "Li Dou", "short": "Li Dou",
-"desc": "Spring and Autumn Blessing Ceremonies (Li Dou): choosing Dou for each person",
+"desc": "Spring and Autumn Blessing Ceremonies (Li Dou): choosing Dou lamps for each person",
 "body": f"""
 <div class="box">Li Dou registration numbers start with <b>D</b>. There are two each year: Spring (before the Universal Deliverance Ceremony) and Autumn (after it). The registration steps are in Getting Started.</div>
-{step(0, "Choose the Dou for each person", """<ul>
-<li>Enter each person's name, gender and birthday, then tick the Dou they will take. Each person can choose several.</li>
-<li>The Dou are grouped by price, shown above each group.</li>
-<li>The amount due is the price of every Dou chosen, added up for everyone.</li>
-<li>For what each Dou means, press "Learn more" in the Li Dou box on the home page.</li></ul>""", "ge_dou_pick.webp")}
+{step(0, "Choose the Dou lamps for each person", """<ul>
+<li>Enter each person's name, gender and birthday, then tick the Dou lamps they will light. Each person can choose several.</li>
+<li>The Dou lamps are grouped by price, shown above each group.</li>
+<li>The amount due is the price of every Dou lamp chosen, added up for everyone.</li>
+<li>For what each Dou lamp means, press "Learn more" in the Li Dou box on the home page.</li></ul>""", "ge_dou_pick.webp")}
 """},
 {
 "id": "pudu", "file": "en-pudu", "name": "Universal Deliverance Ceremony", "short": "Deliverance Ceremony",
@@ -127,16 +127,16 @@ One form is for one household (family members at the same address). Relatives an
 """},
 {
 "id": "huanku", "file": "en-huanku", "name": "Treasury Return", "short": "Treasury return",
-"desc": "Earth Mother's Birthday (bundles decided by casting), Heavenly Pardon Day and Opening of Heaven's Gate (fixed price per person)",
+"desc": "Dimu (Earth Mother's Birthday; bundles decided by casting), Tianshe Ri (Heavenly Pardon Day) and Kai Tianmen (Heaven's Gate opens; fixed price per person)",
 "body": f"""
 <div class="box">Treasury Return registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
-<h2>1. Rites where bundles are cast (e.g. Earth Mother's Birthday)</h2>
+<h2>1. Rites where bundles are cast (e.g. Dimu Zhifu Huanku 地母植福還庫)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
 <li>Each person lights one Lotus Lamp, plus treasury money (the price per bundle is on the registration page).</li>
 <li>The number of bundles is decided by casting divination blocks at the temple. If you haven't cast yet, choose <b>Not yet cast</b>; a volunteer fills in the bundles after you cast at the temple.</li>
 <li>Until then, the amount due on the form includes only the Lotus Lamp. The treasury money is added after casting.</li></ul>""", "ge_ku_pending.webp")}
 {step(0, "Already cast: enter the bundles", "<p>If you already know the number of bundles, choose \"Already cast\" and enter it.</p>", "ge_ku_thrown.webp")}
-<h2>2. Rites with a fixed price per person (Heavenly Pardon Day, Opening of Heaven's Gate)</h2>
-{step(0, "No casting needed", "<p>One price per person. Just enter the name, gender and birthday; there is no casting and no bundles. Heavenly Pardon Day comes several times a year; please check the date on the home page.</p>", "ge_ku_fixed.webp")}
+<h2>2. Rites with a fixed price per person (Tianshe Ri 天赦日, Kai Tianmen 開天門)</h2>
+{step(0, "No casting needed", "<p>One price per person. Just enter the name, gender and birthday; there is no casting and no bundles. Tianshe Ri (Heavenly Pardon Day) comes several times a year; please check the date on the home page.</p>", "ge_ku_fixed.webp")}
 """},
 ]
