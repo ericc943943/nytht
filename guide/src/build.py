@@ -2,12 +2,15 @@
 """手冊產生器：一份內容 → 網頁（每篇一頁）＋ PDF（全本＋每篇一份；每篇從單數頁開始）。
 用法：python3 guide/src/build.py volunteer_zh            # 網頁＋PDF
       python3 guide/src/build.py volunteer_zh --no-pdf   # 只產生網頁
+      python3 guide/src/build.py admin_zh --out /某個資料夾   # 管理手冊：只出 PDF（MANUAL["web"]=False），
+                                                          # 內容和圖片放在網站以外的資料夾（資料夾裡要有 img/）
 PDF 需要 playwright（Chromium）和 pypdf。產生的檔案放在 guide/。
 """
 import sys, os, re, importlib, asyncio, html, tempfile, shutil
 
 SRC = os.path.dirname(os.path.abspath(__file__))
 GUIDE = os.path.dirname(SRC)
+OUT = GUIDE                  # 輸出的資料夾（--out 可以改；裡面要有 img/）
 sys.path.insert(0, SRC)
 
 CSS = open(os.path.join(SRC, "base.css"), encoding="utf-8").read()
@@ -106,17 +109,18 @@ def footer_tpl(M, S):
     return f'''<div style="width:100%;font-size:8.5pt;color:#888;padding:0 0.6in;display:flex;justify-content:space-between;font-family:'Noto Sans CJK TC','PingFang TC',sans-serif">
 <span>{html.escape(M["footer"])}{"・" + name if name else ""}</span><span>{"第 <span class=pageNumber></span> 頁" if S else ""}</span></div>'''
 
-PIMG = os.path.join(GUIDE, ".print-img")
+PIMG = None
 def print_images(htmltext):
     """印 PDF 用：把 img/xxx 換成縮小的 JPEG（PDF 檔小很多）"""
     from PIL import Image
-    os.makedirs(PIMG, exist_ok=True)
+    global PIMG
+    PIMG = os.path.join(OUT, ".print-img"); os.makedirs(PIMG, exist_ok=True)
     def sub(m):
         name = m.group(1)
         if name.endswith(".svg"): return m.group(0)
         out = os.path.join(PIMG, os.path.splitext(name)[0] + ".jpg")
         if not os.path.exists(out):
-            im = Image.open(os.path.join(GUIDE, "img", name)).convert("RGB")
+            im = Image.open(os.path.join(OUT, "img", name)).convert("RGB")
             if im.width > 600: im = im.resize((600, int(im.height * 600 / im.width)), Image.LANCZOS)
             im.save(out, "JPEG", quality=80, optimize=True)
         return f'src=".print-img/{os.path.basename(out)}"'
@@ -130,7 +134,7 @@ async def make_pdfs(M, sections, tmp):
         b = await p.chromium.launch()
         pg = await b.new_page()
         async def render(htmltext, path, S):
-            f = os.path.join(GUIDE, f".print-{os.getpid()}.html")      # 放在 guide/ 裡，img/ 相對路徑才找得到
+            f = os.path.join(OUT, f".print-{os.getpid()}.html")      # 放在輸出資料夾裡，img/ 相對路徑才找得到
             open(f, "w", encoding="utf-8").write(print_images(htmltext))
             await pg.goto("file://" + f); await pg.wait_for_load_state("networkidle")
             await pg.pdf(path=path, format="Letter", print_background=True, display_header_footer=True,
@@ -153,25 +157,30 @@ async def make_pdfs(M, sections, tmp):
     for S in sections:
         w = PdfWriter(); [w.add_page(x) for x in padded(out[S["id"]])]
         name = f'{M["slug"]}-{S["id"]}.pdf'
-        w.write(os.path.join(GUIDE, name))
+        w.write(os.path.join(OUT, name))
     # 全本：封面（含目錄）→ 各篇
     w = PdfWriter()
     for x in padded(os.path.join(tmp, "cover.pdf")): w.add_page(x)
     for S in sections:
         for x in padded(out[S["id"]]): w.add_page(x)
-    w.write(os.path.join(GUIDE, M["slug"] + ".pdf"))
+    w.write(os.path.join(OUT, M["slug"] + ".pdf"))
     return {S["id"]: len(PdfReader(out[S["id"]]).pages) for S in sections}
 
 def main():
+    global OUT
+    if "--out" in sys.argv: OUT = os.path.abspath(sys.argv[sys.argv.index("--out") + 1]); sys.path.insert(0, OUT)
     mod = importlib.import_module(sys.argv[1])
     M, sections = mod.MANUAL, mod.SECTIONS
-    for S in sections:
-        open(os.path.join(GUIDE, S["file"] + ".html"), "w", encoding="utf-8").write(page(M, S, sections))
-    print("網頁：", ", ".join(S["file"] + ".html" for S in sections))
+    if M.get("web", True):
+        for S in sections:
+            open(os.path.join(OUT, S["file"] + ".html"), "w", encoding="utf-8").write(page(M, S, sections))
+        print("網頁：", ", ".join(S["file"] + ".html" for S in sections))
     if "--no-pdf" not in sys.argv:
         tmp = tempfile.mkdtemp()
         try: n = asyncio.run(make_pdfs(M, sections, tmp))
-        finally: shutil.rmtree(tmp); shutil.rmtree(PIMG, ignore_errors=True)
+        finally:
+            shutil.rmtree(tmp)
+            if PIMG: shutil.rmtree(PIMG, ignore_errors=True)
         print("PDF 頁數（補空白頁前）：", n)
 
 if __name__ == "__main__":
