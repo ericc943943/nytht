@@ -1496,7 +1496,7 @@ function renderEvents(){
   $("kuCard").hidden = !kus.length;
   $("kuList").innerHTML = kus.map(e=>{ const open=effState(e)==="open", P=kuPrice(e); return `<div class="event">
       <b>${esc(eventName(e))}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
-      ${kuFixed(P)?`<ul class="items"><li><span>${t("還庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`
+      ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("還庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
         :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${t("登記還庫","Register")}</button>

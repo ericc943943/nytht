@@ -37,6 +37,8 @@ const DEFAULT_SETTINGS = {
     { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", date: "", status: "hidden" },
     { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
     { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
+    { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
+    { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 0 } },
   ],
 };
 // 還庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
@@ -54,6 +56,9 @@ const BUILTIN_EVENTS = [
   { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", price: { chaodu: 160, lotus: 60 } },
   { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
+  // 天赦日：一年好幾次，每次在後台改日期和開放期間；開天門：農曆六月初六，價格開放前再填
+  { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還庫儀式", price: { mode: "fixed", each: 88 } },
+  { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還庫儀式", price: { mode: "fixed", each: 0 } },
 ];
 function applyBuiltins_(s) {
   BUILTIN_EVENTS.forEach(b => {
@@ -61,7 +66,7 @@ function applyBuiltins_(s) {
     if (!e) { e = { id: b.id, name: b.name, date: "", status: "hidden", price: JSON.parse(JSON.stringify(b.price)) }; s.events.push(e); }
     e.builtin = true; e.name = b.name;
     if (b.kind) e.kind = b.kind; else delete e.kind;
-    if (b.price.mode) e.price = Object.assign({}, b.price, e.price || {}, { mode: b.price.mode });   // 地母一定是擲杯計價
+    if (b.price.mode) e.price = Object.assign({}, b.price, e.price || {}, { mode: b.price.mode });   // 地母一定是擲杯計價；天赦日、開天門一定是每位固定價
     if (b.kind === "lidou" && !(e.price && Array.isArray(e.price.dou) && e.price.dou.length)) e.price = { dou: JSON.parse(JSON.stringify(DOU_DEFAULT)) };
   });
   return s;
