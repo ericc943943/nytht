@@ -36,12 +36,12 @@ const DEFAULT_SETTINGS = {
     { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", date: "", status: "hidden", price: { chaodu: 160, lotus: 60 } },
     { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", date: "", status: "hidden" },
     { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
-    { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
-    { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
-    { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
+    { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還祿庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
+    { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還祿庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
+    { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還祿庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
   ],
 };
-// 還庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
+// 還祿庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
 // 內建場次：每年固定辦，不能改名稱和種類、不能移除；日期、價格、開放與否在後台設定
 // 禮斗：預設的斗和價格（每一場可以在後台改、增減）
 const DOU_DEFAULT = [
@@ -55,10 +55,10 @@ const BUILTIN_EVENTS = [
   { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", price: { chaodu: 160, lotus: 60 } },
-  { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
+  { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還祿庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
   // 天赦日：一年好幾次，每次在後台改日期和開放期間；開天門：農曆六月初六。兩場預設每位 $88，後台可改
-  { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還庫儀式", price: { mode: "fixed", each: 88 } },
-  { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還庫儀式", price: { mode: "fixed", each: 88 } },
+  { id: "tianshe-huanku", kind: "huanku", name: "天赦日植福還祿庫儀式", price: { mode: "fixed", each: 88 } },
+  { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還祿庫儀式", price: { mode: "fixed", each: 88 } },
 ];
 function applyBuiltins_(s) {
   BUILTIN_EVENTS.forEach(b => {
@@ -82,7 +82,7 @@ const CODE_TRIES = 3;         // 核對碼打錯幾次，這張支票就只能�
 const SHEET = { reg: "報名", users: "帳號", settings: "設定", audit: "紀錄", handover: "交款" };
 const REG_HEAD = ["報名編號", "報名時間", "表單", "場次", "聯絡人", "電話", "住址", "應繳", "已繳清", "收款時間", "經手人", "語言", "備註", "收款紀錄", "送出代碼", "完整資料", "已取消", "燈位", "點燈年度", "付款方式", "支票戶名", "支票號碼", "支票金額", "支票付", "現金付", "支票備註", "核對碼", "收款明細", "已收"];
 const C = { ref: 1, time: 2, form: 3, event: 4, name: 5, phone: 6, address: 7, total: 8, paid: 9, paidAt: 10, paidBy: 11, lang: 12, note: 13, log: 14, cid: 15, json: 16, cancelled: 17, seats: 18, year: 19, method: 20, checkName: 21, checkNo: 22, checkAmt: 23, checkPart: 24, cashPart: 25, checkNote: 26, code: 27, pays: 28, recv: 29 };
-const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還庫", lidou: "禮斗" };
+const FORM_ZH = { lamp: "點燈", fahui: "法會", huanku: "還祿庫", lidou: "禮斗" };
 const USER_HEAD = ["id", "姓名", "身分", "PIN（加密）", "啟用", "待改PIN", "Email", "點收碼（加密）"];
 const RECV_TRIES = 3;     // 點收碼連續打錯幾次就鎖住（只能請堂主用自己的帳號點收）
 const AUDIT_HEAD = ["時間", "經手人", "動作", "對象", "內容"];
@@ -227,7 +227,7 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／F（法會）／K（還庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：L（點燈）／F（法會）／K（還祿庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
   const prefix = ({ lamp: "L", huanku: "K", lidou: "D" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
@@ -275,7 +275,7 @@ function calcTotals_(d) {
     (d.dou || []).forEach(p => (p.dou || []).forEach(n => { const v = pm[n] || 0; byDou[n] = byDou[n] || { name: n, count: 0, amount: 0 }; byDou[n].count++; byDou[n].amount += v; all += v; }));
     return { byDou: byDou, all: all };
   }
-  if (d.form === "huanku") {   // 還庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
+  if (d.form === "huanku") {   // 還祿庫：每位蓮花燈＋捆數×每捆（待擲杯的先不算捆數）
     const pr = d.kuPrice || KU_PRICE, ku = d.ku || [];
     if (pr.mode === "fixed") return { each: pr.each, persons: ku.length, lotus: 0, bundles: 0, bundleAmt: 0, pending: 0, all: ku.length * pr.each };
     const bundles = ku.reduce((a, p) => a + (p.bundles == null ? 0 : p.bundles), 0);
@@ -313,7 +313,7 @@ function inWindow_(it) {
 const ymd_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
 function cleanWindow_(o, e) { const f = ymd_(e.openFrom), t = ymd_(e.openTo); if (f) o.openFrom = f; else delete o.openFrom; if (t && (!f || t >= f)) o.openTo = t; else delete o.openTo; return o; }
 
-/* ================= 還庫 ================= */
+/* ================= 還祿庫 ================= */
 const evKind_ = ev => ev && ["huanku", "lidou"].includes(ev.kind) ? ev.kind : "fahui";
 // 禮斗的斗清單：[{name, price}]（名稱不能重複）
 function douPriceOf_(ev) {
@@ -599,7 +599,7 @@ function findRefs_(phone, name) {
   return { ok: true, refs: hits };
 }
 // 報名時帶出之前的資料（像網路商店記住地址）：電話＋姓名都對才給。
-// 給住址和之前報過的人（姓名、性別、生日、生肖），不給報名編號、金額、繳費。跨所有項目（點燈、還庫、禮斗、法會的蓮花燈）
+// 給住址和之前報過的人（姓名、性別、生日、生肖），不給報名編號、金額、繳費。跨所有項目（點燈、還祿庫、禮斗、法會的蓮花燈）
 // 同一支電話連續找不到會暫時鎖住（跟忘記報名編號分開算）
 function profile_(phone, name) {
   const norm = x => String(x || "").replace(/\s+/g, "").toLowerCase();
@@ -925,7 +925,7 @@ function saveSettings_(s, me) {
   if (me && (me.role === "owner" || me.role === "admin") && s.handover && typeof s.handover === "object") {
     const h = {}; ["deputyConfirm", "deputyHand", "financeConfirm", "financeHand"].forEach(k => h[k] = s.handover[k] === true); s.handover = h;
   } else if (old.handover) s.handover = old.handover; else delete s.handover;
-  // 場次：法會或還庫；還庫各自的價格（每捆、每位蓮花燈）
+  // 場次：法會或還祿庫；還祿庫各自的價格（每捆、每位蓮花燈）
   s.events = s.events.filter(e => e && e.id && e.name).map(e => {
     const o = { id: String(e.id).slice(0, 60), name: String(e.name).slice(0, 120), date: String(e.date || "").slice(0, 120), status: ["open", "paused", "hidden"].includes(e.status) ? e.status : "hidden" };
     // 開始、結束日期（YYYY-MM-DD）：報名頁照日期排序、自動寫出國曆和農曆日期

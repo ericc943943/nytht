@@ -1,4 +1,4 @@
-# 手冊截圖用的示範後端：原本的 seed 之外，加禮斗、法會、還庫（天赦日每位固定價）的範例
+# 手冊截圖用的示範後端：原本的 seed 之外，加禮斗、法會、還祿庫（天赦日每位固定價）的範例
 import re,sys
 root='/home/claude/nytht/'
 b=open(root+'backend/build-demo.py',encoding='utf-8').read()

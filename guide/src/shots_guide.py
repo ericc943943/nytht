@@ -54,7 +54,7 @@ async def main():
     e=pg.locator(".entry").first
     for d in ["瑤池金母斗","平安斗"]: await e.locator(f"input[data-path$='.sel.{d}']").check()
     await pg.wait_for_timeout(200); await shot(".entry","dou_person")
-    # 還庫：擲杯
+    # 還祿庫：擲杯
     await home(); await pg.click("[data-start='huanku-dimu-huanku']"); await pg.wait_for_timeout(500); await contact()
     await pg.click("[data-pchip='ku:0']"); await pg.wait_for_timeout(300)
     e=pg.locator(".entry").first

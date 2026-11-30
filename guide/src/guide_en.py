@@ -6,7 +6,7 @@ from volunteer_zh import img, step, full, B, BG, BO
 MANUAL = {
     "slug": "guide-en", "lang": "en",
     "title": "Online Registration Guide",
-    "cover_sub": "Lamp lighting, Li Dou, the Universal Deliverance Ceremony and Treasury Return: register on your phone or computer, then pay at the temple",
+    "cover_sub": "Lamp lighting, Li Dou, the Universal Deliverance Ceremony and Treasury Repayment: register on your phone or computer, then pay at the temple",
     "footer": "New York Hua Lian Tsu Hui Temple · Online Registration Guide · Questions: 718-961-1996",
     "back": ("/", "← Registration home"),
     "other_lang": ("/guide", "中文"),
@@ -27,11 +27,11 @@ SECTIONS = [
 <li>The contact person's name, phone number and address</li>
 <li>For each person you are registering: name, gender and date of birth (Western or lunar calendar; the birth hour can be left blank)</li></ul>
 One form is for one household (family members at the same address). Relatives and friends at other addresses need their own form.<br>
-<b>What differs between items</b> (choosing lamps, Dou lamps, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Return.</div>
+<b>What differs between items</b> (choosing lamps, Dou lamps, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Repayment.</div>
 <p class="note"><small>All screenshots use sample data; names, phone numbers and addresses are made up.</small></p>
 
 <h2>1. How to register</h2>
-{step(1, "Choose what to register for", """<p>Each box on the home page is one item: Lamp Lighting, Li Dou, Treasury Return and Ceremonies. The next upcoming ones come first, with dates and prices.</p>
+{step(1, "Choose what to register for", """<p>Each box on the home page is one item: Lamp Lighting, Li Dou, Blessing & Treasury Repayment, and Ceremonies. The next upcoming ones come first, with dates and prices.</p>
 <p>Press the button in that box (e.g. "Register for lamps") to start. "Learn more" shows information about the item.</p>""", "ge_home.webp")}
 {step(2, "Contact person", f"""<p>Enter the contact person's name, phone number and address. The temple uses them to reach you. Press {B("Next")}. The bar at the top shows which step you are on.</p>
 <div class="box"><b>Registered before?</b> Once both the name and phone number are filled in, you may see "We found your earlier details". Press {B("Use these")} and the address is filled in for you. On the next step you can tap a family member's name to add them without entering the birthday again. If it isn't you, press "No thanks".</div>""", "ge_contact_prof.webp")}
@@ -126,11 +126,12 @@ One form is for one household (family members at the same address). Relatives an
 {step(4, "Food offering", "<p>Enter the name and the donation (any amount, in US dollars). You can add several people.</p>", "ge_meal.webp")}
 """},
 {
-"id": "huanku", "file": "en-huanku", "name": "Treasury Return", "short": "Treasury return",
+"id": "huanku", "file": "en-huanku", "name": "Blessing & Treasury Repayment", "short": "Treasury repayment",
 "desc": "Dimu (Earth Mother's Birthday; bundles decided by casting), Tianshe Ri (Heavenly Pardon Day) and Kai Tianmen (Heaven's Gate opens; fixed price per person)",
 "body": f"""
-<div class="box">Treasury Return registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
-<h2>1. Rites where bundles are cast (e.g. Dimu Blessing & Treasury Return 地母植福還庫)</h2>
+<div class="box"><b>What is it?</b> Everyone borrows from the heavenly treasury at birth (受生錢). Some come to repay it (還祿庫, Treasury Repayment), often when life hasn't been going smoothly and the deities advise it. Others come simply to plant more blessings (植福, Blessing), whether or not they owe anything. Together this is often called "replenishing your treasury" (補財庫).</div>
+<div class="box">Registration numbers start with <b>K</b>. One form and one contact person per household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
+<h2>1. Rites where bundles are cast (e.g. Dimu Blessing & Treasury Repayment 地母植福還祿庫)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
 <li>Each person lights one Lotus Lamp, plus treasury money (the price per bundle is on the registration page).</li>
 <li>The number of bundles is decided by casting divination blocks at the temple. If you haven't cast yet, choose <b>Not yet cast</b>; a volunteer fills in the bundles after you cast at the temple.</li>

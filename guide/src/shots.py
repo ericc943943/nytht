@@ -77,7 +77,7 @@ async def main():
         await pg.fill("#ckCode","2222"); await pg.locator("#ckCode").press("Tab"); await pg.wait_for_timeout(600)
     await conf(pg,"K261129-001","code")
     await card(pg,"K261129-001").locator("[data-do=back]").click(); await pg.wait_for_timeout(200)
-    # 還庫：待擲杯 → 填捆數
+    # 還祿庫：待擲杯 → 填捆數
     await search(pg,"吳淑貞"); await cshot(pg,"K261129-002","ku_card")
     await card(pg,"K261129-002").locator("[data-kued]").last.click(); await pg.wait_for_timeout(200)
     await cshot(pg,"K261129-002","ku_edit")

@@ -421,9 +421,9 @@ details.log li{margin:2px 0}
         <button class="btn ghost small" id="tsReset" type="button" data-en="Restore default">恢復預設</button>
       </div>
       <div class="pwcard">
-        <h3 data-en="Ceremonies and treasury returns">法會、還庫場次</h3>
+        <h3 data-en="Ceremonies and treasury repayments">法會、還祿庫場次</h3>
         <div id="evRows" class="evrows"></div>
-        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury return">＋ 新增場次（法會或還庫）</button>
+        <button class="btn ghost" id="evAdd" type="button" data-en="＋ Add a ceremony or treasury repayment">＋ 新增場次（法會或還祿庫）</button>
       </div>
       <button class="btn primary" id="itemsSave" type="button" data-en="Save registration settings">儲存報名項目</button>
       <p class="pwmsg" id="itemsMsg" role="status"></p>
@@ -601,7 +601,7 @@ const genderText = g => EN() ? ({男:"Male",女:"Female"}[g]||"") : (g||"");
 const REL_EN = {值:"own year",沖:"clash",刑:"punishment",害:"harm",破:"break"};
 const HOURS_EN = {子:"11pm–1am",丑:"1–3am",寅:"3–5am",卯:"5–7am",辰:"7–9am",巳:"9–11am",午:"11am–1pm",未:"1–3pm",申:"3–5pm",酉:"5–7pm",戌:"7–9pm",亥:"9–11pm"};
 // 法會的英文名稱（跟報名頁一樣）；後台新增的場次沒有英文名稱，就顯示中文
-const EVENTS_EN = {"2027-zhongyuan":"Golden Mother Birthday Blessing & Universal Deliverance Ceremony","2027-spring-lidou":"Spring Blessing Ceremony (Li Dou)","2027-autumn-lidou":"Autumn Blessing Ceremony (Li Dou)","dimu-huanku":"Dimu Blessing & Treasury Return 地母植福還庫","tianshe-huanku":"Tianshe Ri Blessing & Treasury Return 天赦日植福還庫","kaitianmen-huanku":"Kai Tianmen Blessing & Treasury Return 開天門植福還庫"};
+const EVENTS_EN = {"2027-zhongyuan":"Golden Mother Birthday Blessing & Universal Deliverance Ceremony","2027-spring-lidou":"Spring Blessing Ceremony (Li Dou)","2027-autumn-lidou":"Autumn Blessing Ceremony (Li Dou)","dimu-huanku":"Dimu Blessing & Treasury Repayment 地母植福還祿庫","tianshe-huanku":"Tianshe Ri Blessing & Treasury Repayment 天赦日植福還祿庫","kaitianmen-huanku":"Kai Tianmen Blessing & Treasury Repayment 開天門植福還祿庫"};
 const evName = e => (EN() && EVENTS_EN[e.id]) || e.name;
 
 /* ================= 資料來源 ================= */
@@ -763,8 +763,8 @@ const tsRelText = r => EN() ? (r.includes("值") ? "Own Tai Sui year" + (r.inclu
 function formName(r){ return r.form==="lamp" ? yearTitle(recYear(r)) : evName(SETTINGS.events.find(e=>e.id===r.eventId)||{name:r.formTitle||t("法會","Ceremony")}); }
 // 報名頁的網址（預覽檔是「預覽_報名頁.html」）
 const idxBase = () => /\.html$/.test(location.pathname) ? (decodeURIComponent(location.pathname).includes("預覽") ? "預覽_報名頁.html" : "index.html") : "./";
-// 開放中的還庫場次
-// 用這筆報名的人（點燈、法會的蓮花燈、還庫）在報名頁開一份還庫登記：資料放在這台裝置上，報名頁讀完就刪
+// 開放中的還祿庫場次
+// 用這筆報名的人（點燈、法會的蓮花燈、還祿庫）在報名頁開一份還祿庫登記：資料放在這台裝置上，報名頁讀完就刪
 // 列印報名表：打開報名頁的列印畫面（跟信眾看到的一樣）
 function printURL(r){
   const base = idxBase();
@@ -793,7 +793,7 @@ function cardHTML(r, m){
       ${r.form==="lamp"?`<div class="chips">${sortLamps(p.lampTypes).map(t=>seatChip(p,t)).join("")}</div>`:""}</div>`).join("")}</div>` : "";
   const soulSec = (r.chaodu||[]).length ? `<div class="sec${secDim("超渡牌位")}"><h3>${lampDisp("超渡牌位")}</h3>${r.chaodu.map(c=>`
       <div class="person"><span class="nm">${c.type==="往生者"?`${esc(c.title)} ${hl(c.name,q)}`:(c.name?hl(c.name,q):esc(soulDisp(c.type)))}</span><span class="info">${t("陽世報恩人","Sponsor")} ${hl(c.sponsor,q)}</span>${c.type==="往生者"&&(c.birth||c.death)?`<span class="info dates">${[...dateLines(c.birth,true).map(x=>t("出生 ","Born · ")+x), ...dateLines(c.death).map(x=>t("往生 ","Passed · ")+x)].map(esc).join("<br>")}</span>`:""}</div>`).join("")}</div>` : "";
-  const kuSec = (r.ku||[]).length ? `<div class="sec"><h3>${t("還庫","Treasury return")}${r.kuPrice?`<small>${kuFixed(r)?t(`每位 ${money(r.kuPrice.each)}`,`${money(r.kuPrice.each)} per person`):t(`每捆 ${money(r.kuPrice.bundle)}・蓮花燈 ${money(r.kuPrice.lotus)}`,`${money(r.kuPrice.bundle)} per bundle · Lotus Lamp ${money(r.kuPrice.lotus)}`)}</small>`:""}</h3>${r.ku.map(p=>{
+  const kuSec = (r.ku||[]).length ? `<div class="sec"><h3>${t("還祿庫","Treasury repayment")}${r.kuPrice?`<small>${kuFixed(r)?t(`每位 ${money(r.kuPrice.each)}`,`${money(r.kuPrice.each)} per person`):t(`每捆 ${money(r.kuPrice.bundle)}・蓮花燈 ${money(r.kuPrice.lotus)}`,`${money(r.kuPrice.bundle)} per bundle · Lotus Lamp ${money(r.kuPrice.lotus)}`)}</small>`:""}</h3>${r.ku.map(p=>{
       const ed = KUED && KUED.ref===r.ref && KUED.pid===p.pid;
       const L=p.birth&&p.birth.lunar;
       return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}
@@ -941,7 +941,7 @@ $("segPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-paid
 $("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.item="all"; confirming=null; render(); });
 $("subtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-item]"); if(!b) return; F.item=b.dataset.item; confirming=null; render(); });
 $("list").addEventListener("click", async e=>{
-  // 還庫：填（改）捆數
+  // 還祿庫：填（改）捆數
   const ke=e.target.closest("[data-kued]"); if(ke){ const [ref,pid]=ke.dataset.kued.split("|"); KUED={ref,pid}; confirming=null; render(); $("kuIn")?.focus(); $("kuIn")?.select(); return; }
   if(e.target.closest("[data-kucancel]")){ KUED=null; render(); return; }
   const ks=e.target.closest("[data-kusave],[data-kupend]"); if(ks){ const [ref,pid]=(ks.dataset.kusave||ks.dataset.kupend).split("|"), pend=!!ks.dataset.kupend;
@@ -1204,7 +1204,7 @@ function renderItems(){
   $("lampSeg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.ls===DRAFT.lamp.status));
   $("lampWin").innerHTML = DRAFT.lamp.status==="open" ? openBox(winHTML("lamp", DRAFT.lamp)+lampPriceHTML()) : lampPriceHTML();
   $("evRows").innerHTML = DRAFT.events.map((e,i)=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
-      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["lidou",t("禮斗","Li Dou")],["huanku",t("還庫（補財庫）","Treasury return")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(e.kind||"fahui")===v}"${(used||e.builtin)&&(e.kind||"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+      <div class="seg evkind" role="group" aria-label="${t("種類","Type")}">${[["fahui",t("法會","Ceremony")],["lidou",t("禮斗","Li Dou")],["huanku",t("還祿庫（補財庫）","Treasury repayment")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-kind="${v}" aria-pressed="${(e.kind||"fahui")===v}"${(used||e.builtin)&&(e.kind||"fahui")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${e.id==="tianshe-huanku"?t("（每年固定的場次，名稱不能改；每次天赦日改日期和開放期間）","(held every year; name fixed. Change the date for each Tianshe Day)"):t("（每年固定的場次，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
       <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div><span class="hint" style="margin-top:-4px">${t("只有一天的，「到」不用填。","For a one-day event, leave \"to\" blank.")}</span>
       <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
@@ -1246,8 +1246,8 @@ $("itemsSave").addEventListener("click", async ()=>{
   const urlOK = u => !String(u||"").trim() || /^https:\/\/[^\s"'<>]+$/.test(String(u).trim());
   if(!urlOK(DRAFT.lamp.info) || DRAFT.events.some(e=>!urlOK(e.info))){ m.textContent=t("說明網址要用 https:// 開頭，例如 https://nytht.com/…","The information page must start with https://"); m.className="pwmsg bad"; return; }
   [DRAFT.lamp, ...DRAFT.events].forEach(it=>{ const u=String(it.info||"").trim(); if(u) it.info=u; else delete it.info; });
-  // 每位固定價的還庫，開放報名時價格不能是 0（例：開天門價格還沒定）
-  if(DRAFT.events.some(e=>e.status==="open" && e.kind==="huanku" && e.price?.mode==="fixed" && !(Number(e.price.each)>0))){ m.textContent=t("開放報名的還庫，請填每位的價格。","Please enter the price per person for any treasury return that is open."); m.className="pwmsg bad"; return; }
+  // 每位固定價的還祿庫，開放報名時價格不能是 0（例：開天門價格還沒定）
+  if(DRAFT.events.some(e=>e.status==="open" && e.kind==="huanku" && e.price?.mode==="fixed" && !(Number(e.price.each)>0))){ m.textContent=t("開放報名的還祿庫，請填每位的價格。","Please enter the price per person for any treasury repayment that is open."); m.className="pwmsg bad"; return; }
   const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
   if(badWin(DRAFT.lamp) || DRAFT.events.some(badWin)){ m.textContent=t("開放報名的項目，請設定開放和截止日期（截止要在開放之後）。","For anything open, please set the open and closing dates (closing after opening)."); m.className="pwmsg bad"; return; }
   if(DRAFT.events.some(e=>e.end && (!e.start || e.end<e.start))){ m.textContent=t("結束日期要在開始日期之後。","The end date must be after the start date."); m.className="pwmsg bad"; return; }
@@ -1376,14 +1376,14 @@ $("mySave").addEventListener("click", async ()=>{
 // 給義工看、給師父用的清單：從報名資料重新排版，可直接列印
 const PRICE = {lamp:120, chaodu:160, lotus:60};
 const SOUL_TYPES = ["往生者","歷代祖先","冤親債主","地基主","水子靈"];
-const RKINDS_EN = {lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury return list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Food offering list","Who offered and the amount"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
+const RKINDS_EN = {lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Food offering list","Who offered and the amount"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
 const RKINDS = [
   ["lamp","點燈名冊","依燈種列出點燈的人"],
   ["lotus","蓮花福慧燈名冊","法會的祈福消災點燈"],
   ["chaodu","超渡牌位清單","依超渡對象分類"],
   ["meal","供齋名單","供齋的人和功德金"],
   ["lidou","禮斗名冊","每一種斗有哪些人"],
-  ["huanku","還庫名冊","捆數、應繳、已收、未收"],
+  ["huanku","還祿庫名冊","捆數、應繳、已收、未收"],
   ["money","收款總表","應收、已收、誰經手"],
   ["taisui","流年太歲表","各生肖犯太歲、制改"],
 ];
@@ -1504,7 +1504,7 @@ function itemLines(rs, isLamp){
   if(rs.length && rs.every(r=>r.form==="lidou")){ const by={}; rs.forEach(r=>Object.values(r.totals?.byDou||{}).forEach(x=>{ const o=(by[x.name]=by[x.name]||{n:0,a:0}); o.n+=x.count; o.a+=x.amount; }));
     return Object.entries(by).map(([n,o])=>[esc(n),[o.n+t(" 位",""),"num"],[unit(o.a,o.n),"num"],[money(o.a),"num"], o.a]); }
   if(rs.length && rs.every(r=>r.form==="huanku" && kuFixed(r))){ const n=rs.reduce((a,r)=>a+(r.ku||[]).length,0), a=rs.reduce((x,r)=>x+(r.totals?.all||0),0), each=rs[0].kuPrice.each;
-    return [[t("還庫","Treasury return"),[n+t(" 位",""),"num"],[money(each),"num"],[money(a),"num"], a]]; }
+    return [[t("還祿庫","Treasury repayment"),[n+t(" 位",""),"num"],[money(each),"num"],[money(a),"num"], a]]; }
   if(rs.length && rs.every(r=>r.form==="huanku")){ const nP=rs.reduce((a,r)=>a+(r.ku||[]).length,0), nB=rs.reduce((a,r)=>a+(r.totals?.bundles||0),0), aL=rs.reduce((a,r)=>a+(r.totals?.lotus||0),0), aB=rs.reduce((a,r)=>a+(r.totals?.bundleAmt||0),0), pr=rs[0].kuPrice||{bundle:8,lotus:80};
     return [[t("蓮花燈","Lotus Lamp"),[nP+t(" 位",""),"num"],[money(pr.lotus),"num"],[money(aL),"num"], aL],[t("庫錢","Treasury money"),[nB+t(" 捆",""),"num"],[money(pr.bundle),"num"],[money(aB),"num"], aB]]; }
   // 金額用每筆報名當時的價格加總；單價：全部一樣就寫出來，不一樣寫「—」
@@ -1529,7 +1529,7 @@ function sheetDou(rs){
   const nP = rs.reduce((a,r)=>a+(r.dou||[]).length,0), nD = rs.reduce((a,r)=>a+(r.dou||[]).reduce((x,p)=>x+(p.dou||[]).length,0),0);
   return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} forms</span><span><b>${nD}</b> Dou lamps (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
 }
-// 還庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
+// 還祿庫名冊：一人一列（照手抄單的欄位），已收、未收寫在每份報名的第一位
 function sheetHuanku(rs){
   rs = rs.filter(r=>r.form==="huanku");
   let n=0, sumB=0, sumAmt=0;
@@ -1596,7 +1596,7 @@ function sheetMoney(rs){
   const head = ["",[t("報名編號","Reg. no."),""], ...(multi?[t("項目","Form")]:[]), t("聯絡人","Contact"),t("電話","Phone"),[t("應繳","Due"),"num"],[t("現金","Cash"),"num"],[t("支票","Check"),"num"],[t("未收","Outstanding"),"num"],t("收款日期","Paid on"),t("經手","Handled by")];
   const dRows = list.map((r,i)=>{ const xs=xsOf(r), cash=xs.reduce((a,x)=>a+cashOfP(x),0), ck=xs.reduce((a,x)=>a+ckOfP(x),0), nos=[...new Set(xs.filter(x=>isCkP(x.p)).map(x=>x.p.checkNo))];
     const dates = xs.map(x=>x.p.at?fmtDate(x.p.at):"").filter(Boolean), whos=[...new Set(xs.map(x=>x.p.by).filter(Boolean))];
-    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("還庫","Treasury"):r.form==="lidou"?t("禮斗","Li Dou"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
+    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("還祿庫","Treasury"):r.form==="lidou"?t("禮斗","Li Dou"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
      [money(cash),"num"], [`${money(ck)}${nos.length?`<br><small>#${nos.map(esc).join(", #")}</small>`:""}`,"num"],
      [balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:"—","num"],
      dates.length?[dates.join("<br>"),"nw"]:[`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"], [`${whos.map(esc).join("、")}${xs.length&&hoRefTag(r.ref)?`<br><small>${hoRefTag(r.ref)}</small>`:""}`,"nw"]]; });

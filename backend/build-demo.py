@@ -123,7 +123,7 @@ window.DemoBackend = (function () {
         { pid: "s8", name: "黃美華", gender: "女", birth: B(1991, 7, 15), zodiac: "羊", age_xu: 37, lampTypes: ["太歲燈", "光明燈"] }] },
     ];
     const refs = samples.map(s => submit_(Object.assign({ form: "lamp", eventId: null, formTitle: "啟點光明燈暨安奉太歲", note: "", lang: "zh", chaodu: [], meals: [] }, s)).ref);
-    // 還庫範例：陳惠君 60 捆（先付支票 $100，還欠 $460）；吳家兩位（一位 6 捆、一位待擲杯）
+    // 還祿庫範例：陳惠君 60 捆（先付支票 $100，還欠 $460）；吳家兩位（一位 6 捆、一位待擲杯）
     const ku = [
       { contact: { name: "陳惠君", phone: "(718) 555-0418", address: "範例地址" }, ku: [{ pid: "k1", name: "陳惠君", gender: "女", birth: B(1972, 3, 8), bundles: 60 }] },
       { contact: { name: "吳淑貞", phone: "(347) 555-0521", address: "範例地址" }, ku: [
