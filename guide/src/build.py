@@ -84,7 +84,7 @@ def page(M, S, sections, mode="web"):
     css = CSS + EXTRA_CSS + (PRINT_CSS if mode == "print" else "")
     robots = '<meta name="robots" content="noindex">'
     return f'''<!DOCTYPE html>
-<html lang="{M["lang"]}"><head><meta charset="utf-8"><base href="/guide/"><title>{html.escape(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">{robots}<style>{css}</style></head>
+<html lang="{M["lang"]}"><head><meta charset="utf-8">{'<base href="/guide/">' if mode == "web" else ""}<title>{html.escape(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">{robots}<style>{css}</style></head>
 <body>{body}</body></html>'''
 
 def cover_page(M, sections):
