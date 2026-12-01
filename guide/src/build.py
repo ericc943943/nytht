@@ -74,7 +74,7 @@ def page(M, S, sections, mode="web"):
     secs = [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<h2>(.*?)</h2>", S["body"])]
     seccover = f'''<div class="seccover"><img src="{LOGO}" alt=""><div class="mt">{html.escape(M["title"])}</div><h1>{html.escape(S["name"])}</h1>
 <div class="sd">{html.escape(S["desc"])}</div><ol class="stoc">{"".join(f"<li>{html.escape(x)}</li>" for x in secs)}</ol>
-<div class="sn">{L(M, "這一篇可以單獨拆開來印。", "This section can be printed on its own.") if len(sections) > 1 else ""}<br>{L(M, "手冊裡的截圖都是示範資料，人名、電話、地址都是虛構的。", "All screenshots use sample data; names, phone numbers and addresses are made up.")}</div></div>''' if mode == "print" else ""
+<div class="sn">{L(M, "這一篇可以單獨拆開來印。", "This section can be printed on its own.") if len(sections) > 1 else ""}{"<br>" + L(M, "手冊裡的截圖都是示範資料，人名、電話、地址都是虛構的。", "All screenshots use sample data; names, phone numbers and addresses are made up.") if M.get("shots", True) else ""}</div></div>''' if mode == "print" else ""
     body = f'''<div class="wrap">{top}{seccover}
 <div class="cover"><img class="logo" src="{LOGO}" alt="{L(M, "紐約花蓮慈惠堂", "New York Hua Lian Tsu Hui Temple")}">
 <div class="t"><h1>{html.escape(M["title"])}</h1><div class="sec">{html.escape(S["name"])}</div><div class="sub">{html.escape(S["desc"])}</div></div></div>

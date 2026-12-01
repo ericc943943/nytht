@@ -34,7 +34,7 @@ SECTIONS = [
 <h2>1. Logging in</h2>
 {step(1, "Tap your name", "<p>Everyone's name is listed. Tap your own.</p>", "ve_login.webp")}
 {step(2, "Enter your PIN", f"""<p>Enter your PIN (4–8 digits) and press {B("Log in")}.</p>
-<ul><li>The first time, you will be asked to change it to a PIN only you know, and to leave your email (tick "I don't have email" if you have none).</li>
+<ul><li>The first time, you will be asked to change it to a PIN only you know, and to enter your email.</li>
 <li>After 8 wrong tries it locks for 15 minutes. If you need in sooner, ask the temple head or the website admin to reset it.</li></ul>""", "ve_pin.webp")}
 {step(0, "The buttons at the top", """<ul><li><b>中文</b>: switch to Chinese. <b>Larger text</b>: bigger text.</li>
 <li><b>Reports</b>: my collections and the registers. <b>Records</b>: what you have handled.</li>

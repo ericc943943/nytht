@@ -195,9 +195,9 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .pwcard input{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface)}
 .pwmsg{font-weight:700;margin:0;min-height:1.4em}
 .evrows{display:grid;gap:12px}
-#forceStep,#pinStep{display:grid;gap:10px}
-#forceStep[hidden],#pinStep[hidden]{display:none}
-#forceStep p{margin:0 0 4px}
+#forceStep,#pinStep,#mailStep{display:grid;gap:10px}
+#forceStep[hidden],#pinStep[hidden],#mailStep[hidden]{display:none}
+#forceStep p,#mailStep p{margin:0 0 4px}
 .who{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:10px}
 .who button{min-height:3.2rem;border:2px solid var(--line);border-radius:12px;background:var(--surface);font-size:1.05rem;font-weight:700;cursor:pointer}
 .who button.adm{border-color:#356D82}
@@ -390,8 +390,13 @@ details.log li{margin:2px 0}
       <input type="password" id="fpNew2" inputmode="numeric" autocomplete="new-password">
       <label for="fpEmail"><b data-en="Your email">您的 Email</b></label>
       <input type="email" id="fpEmail" inputmode="email" autocomplete="email" placeholder="name@example.com">
-      <label class="nomail"><input type="checkbox" id="fpNoEmail"> <span data-en="I don't have email">我沒有 Email</span></label>
       <button class="btn primary" id="fpSave" type="button" data-en="Save and continue">儲存並進入</button>
+    </div>
+    <div id="mailStep" hidden>
+      <p><b id="mailName"></b><span data-en=", please add your email to continue.">，請先留下您的 Email 再進入。</span></p>
+      <label for="msEmail"><b data-en="Your email">您的 Email</b></label>
+      <input type="email" id="msEmail" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <button class="btn primary" id="msSave" type="button" data-en="Save and continue">儲存並進入</button>
     </div>
     <div class="err" id="loginErr" role="alert"></div>
     <p id="demoLoginNote" hidden data-en="Demo PINs: Admin 8888; temple head 堂主 6666; deputy 副堂主 7777; volunteers 王師姐 1234, 李師兄 5678; finance 陳師姐 2468; site admin 林網管 1357.">示範版 PIN：管理員 8888；堂主 6666；副堂主 7777；義工 王師姐 1234、李師兄 5678；財務 陳師姐 2468；網站管理員 林網管 1357。</p>
@@ -450,7 +455,7 @@ details.log li{margin:2px 0}
     <div class="settings" style="margin-top:0">
       <h2 data-en="My email">我的 Email</h2>
       <div class="pwcard">
-        <label for="myEmail" data-en="Email (leave blank if you don't have one)">Email（沒有可以留空）</label><input type="email" id="myEmail" inputmode="email" autocomplete="email">
+        <label for="myEmail" data-en="Email">Email</label><input type="email" id="myEmail" inputmode="email" autocomplete="email">
         <button class="btn ghost" id="myEmailSave" type="button" data-en="Save my email">儲存我的 Email</button>
         <p class="pwmsg" id="myEmailMsg" role="status"></p>
       </div>
@@ -1157,19 +1162,25 @@ $("loginBtn").addEventListener("click", async ()=>{
   if(!u){ $("loginErr").textContent=t("PIN 碼不正確，請再試一次。","Wrong PIN. Please try again."); $("pw").value=""; return; }
   setSess({uid:u.id, pin, role:u.role, name:u.name, email:u.email||""}); sessChecks(null);
   if(u.mustChange){ $("pinStep").hidden=true; $("forceStep").hidden=false; $("forceName").textContent=u.name; $("loginErr").textContent=""; $("fpNew").focus(); return; }
+  if(!u.email){ $("pinStep").hidden=true; $("mailStep").hidden=false; $("mailName").textContent=u.name; $("loginErr").textContent=""; $("msEmail").focus(); return; }
   enter();
 });
 const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-$("fpNoEmail").addEventListener("change", ()=>{ $("fpEmail").disabled=$("fpNoEmail").checked; if($("fpNoEmail").checked) $("fpEmail").value=""; });
 $("fpSave").addEventListener("click", async ()=>{
   const a=$("fpNew").value.trim(), b=$("fpNew2").value.trim();
   if(!/^\d{4,8}$/.test(a)){ $("loginErr").textContent=t("PIN 碼要 4～8 位數字。","The PIN must be 4–8 digits."); return; }
   if(a!==b){ $("loginErr").textContent=t("兩次輸入的 PIN 碼不一樣，請再輸入一次。","The two PINs don't match. Please enter them again."); return; }
-  // 第一次登入要填 Email（交款等通知、紀錄用）；真的沒有就勾「我沒有 Email」
-  const mail=$("fpNoEmail").checked?"":$("fpEmail").value.trim();
-  if(!$("fpNoEmail").checked && !EMAIL_RE.test(mail)){ $("loginErr").textContent=t("請填您的 Email；沒有的話請勾「我沒有 Email」。","Please enter your email, or tick \"I don't have email\"."); $("fpEmail").focus(); return; }
+  // 第一次登入一定要填 Email（每個人都要有）
+  const mail=$("fpEmail").value.trim();
+  if(!EMAIL_RE.test(mail)){ $("loginErr").textContent=t("請填您的 Email。","Please enter your email."); $("fpEmail").focus(); return; }
   try{ await API.userOp("changeMyPin",{cur:sess().pin, pin:a, email:mail}); setSess({...sess(), pin:a, email:mail}); $("forceStep").hidden=true; enter(); }
   catch(err){ $("loginErr").textContent = err.message==="same" ? t("請換一組和管理員設定的不一樣的 PIN 碼。","Please choose a PIN different from the one the admin set.") : err.message==="email" ? t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it.") : t("更改失敗，請稍後再試。","Couldn't change it. Please try again later."); }
+});
+$("msSave").addEventListener("click", async ()=>{
+  const v=$("msEmail").value.trim();
+  if(!EMAIL_RE.test(v)){ $("loginErr").textContent=t("請填您的 Email。","Please enter your email."); $("msEmail").focus(); return; }
+  try{ await API.userOp("setMyEmail",{email:v}); setSess({...sess(), email:v}); $("mailStep").hidden=true; enter(); }
+  catch(err){ $("loginErr").textContent=t("儲存失敗，請稍後再試。","Couldn't save. Please try again later."); }
 });
 $("pw").addEventListener("keydown", e=>{ if(e.key==="Enter") $("loginBtn").click(); });
 $("logoutBtn").addEventListener("click", ()=>{ setSess(null); sessChecks(null); location.reload(); });
@@ -1372,7 +1383,7 @@ $("nuAdd").addEventListener("click", async ()=>{
 });
 $("myEmailSave").addEventListener("click", async ()=>{
   const v=$("myEmail").value.trim(), m=$("myEmailMsg"), say=(x,ok)=>{ m.textContent=x; m.className="pwmsg "+(ok?"ok":"bad"); };
-  if(v && !EMAIL_RE.test(v)) return say(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
+  if(!EMAIL_RE.test(v)) return say(t("Email 格式不對，請再檢查一次。","That email doesn't look right. Please check it."),false);
   try{ await API.userOp("setMyEmail",{email:v}); setSess({...sess(), email:v}); say(t("已儲存。","Saved."),true); }
   catch(err){ say(t("儲存失敗，請稍後再試。","Couldn't save. Please try again later."),false); }
 });
