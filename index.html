@@ -175,6 +175,14 @@ textarea{min-height:5rem;resize:vertical}
 .invalid{border-color:var(--err)!important}
 .errmsg{color:var(--err);font-size:.9rem;font-weight:500}
 .row{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+fieldset.addr{border:0;padding:0;margin:0 0 18px;min-width:0}
+fieldset.addr .legend{margin-bottom:8px;padding:0}
+fieldset.addr .field{margin-bottom:12px}
+.addrrow{display:grid;gap:10px;grid-template-columns:1fr 5.5rem 7.5rem}
+@media (max-width:480px){ .addrrow{grid-template-columns:1fr 1fr} .addrrow > .field:first-child{grid-column:span 2} }
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+label.chk{display:flex;gap:8px;align-items:center;font-size:.95rem;color:var(--muted)}
+label.chk input{width:1.2rem;height:1.2rem;accent-color:var(--red)}
 .row .wide{grid-column:span 2}
 input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;color:inherit}
 .mini{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--muted);font-weight:400}
@@ -544,6 +552,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
     <div class="nav">
       <button class="btn primary" id="printBtn" type="button" data-en="Print form">列印報名表</button>
       <button class="btn ghost" id="editBtn" type="button" data-en="Make changes" hidden>修改報名</button>
+      <button class="btn ghost" id="ctBtn" type="button" data-en="Edit contact" hidden>修改聯絡人</button>
       <button class="btn ghost" id="addBtn" type="button" hidden></button>
     </div>
     <div class="pdfmodal" id="pdfModal" hidden role="dialog" aria-modal="true" aria-labelledby="pdfMsg">
@@ -764,6 +773,7 @@ const dateLines = (L, S, birth) => [L?t("農曆 ","Lunar: ")+lunarText(L,birth):
 
 /* ================= 步驟 ================= */
 function steps(){
+  if(S.ctOnly) return [{k:"contact",t:t("聯絡人","Contact")}];   // 已繳費：只能改聯絡人
   if(isDou()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"dou",t:t("禮斗名單","People")},{k:"review",t:t("核對送出","Review")}];
   if(isKu()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"ku",t:t("還祿庫名單","People")},{k:"review",t:t("核對送出","Review")}];
   if(isLampForm()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"lamp",t:t("點燈名單","Lamp list")},{k:"review",t:t("核對送出","Review")}];
@@ -783,10 +793,11 @@ function render(){
   const st=steps(); if(S.step>=st.length) S.step=st.length-1;
   const cur=st[S.step];
   $("stepBar").innerHTML = st.map((x,i)=>`<span class="${i<=S.step?"on":""}"></span>`).join("");
-  $("stepInfo").textContent = (S.editRef ? t(`修改報名 ${S.editRef}｜`,`Editing ${S.editRef} | `) : "") + t(`${formTitle()}｜第 ${S.step+1} 步，共 ${st.length} 步・${cur.t}`, `${formTitle()} | Step ${S.step+1} of ${st.length} · ${cur.t}`);
+  if(S.ctOnly){ $("stepInfo").textContent=t(`修改聯絡人｜${S.editRef}`,`Edit contact | ${S.editRef}`); }
+  else $("stepInfo").textContent = (S.editRef ? t(`修改報名 ${S.editRef}｜`,`Editing ${S.editRef} | `) : "") + t(`${formTitle()}｜第 ${S.step+1} 步，共 ${st.length} 步・${cur.t}`, `${formTitle()} | Step ${S.step+1} of ${st.length} · ${cur.t}`);
   $("prevBtn").textContent = S.step===0 ? t("回首頁","Home") : t("上一步","Back");
   $("nextBtn").disabled = false;
-  $("nextBtn").textContent = cur.k==="review" ? (S.editRef ? t("儲存修改","Save changes") : t("確認送出","Submit")) : t("下一步","Next");
+  $("nextBtn").textContent = S.ctOnly ? t("儲存修改","Save changes") : cur.k==="review" ? (S.editRef ? t("儲存修改","Save changes") : t("確認送出","Submit")) : t("下一步","Next");
   const addNote = S.addTo && !S.editRef ? `<div class="addnote">${t(`追加報名（原編號 ${S.addTo}）。聯絡人已填好，只要填追加的人和燈，會產生新的報名編號。`,`Adding to ${S.addTo}. Contact details are filled in — just add the people and lamps. It gets a new registration number.`)}</div>` : "";
   $("panel").innerHTML = `<section class="panel">${addNote}${VIEWS[cur.k]()}</section>`;
   if(cur.k==="lamp") S.lamps.forEach(p=>updDerived("lamp",p.id));
@@ -880,13 +891,36 @@ function personBlock(coll, p, i){ return `
       ${dateBlock(`${coll}.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{time:true})}
       <div class="derived" id="dv-${p.id}"></div>`; }
 const BIRTH_NOTE = () => t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。"," The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).");
+/* ---------- 住址：美國分成街道、城市、州、郵遞區號四格；住在美國以外的打勾，用一格自己寫 ---------- */
+const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
+// 舊資料只有一整串住址：試著拆成四格（拆不開就整串放在街道，讓信眾自己補）
+function parseAddr(s){ s=String(s||"").trim();
+  const m=s.match(/^(.+?),\s*([^,]+?),\s*([A-Za-z]{2})\.?\s*,?\s*(\d{5}(?:-\d{4})?)\s*(?:,\s*(?:USA?|United States))?\s*$/i);
+  return m ? {street:m[1].trim(), city:m[2].trim(), state:m[3].toUpperCase(), zip:m[4]} : {street:s, city:"", state:"NY", zip:""}; }
+function ensureAddr(c){ if(!c.a) c.a=parseAddr(c.address); if(!c.a.state) c.a.state="NY"; }
+function composeAddr(){ const c=S.contact; if(c.abroad) return; const a=c.a||{};
+  c.address=[a.street, a.city, [a.state, a.zip].filter(Boolean).join(" ")].map(x=>String(x||"").trim()).filter(Boolean).join(", "); }
+function addrFields(c){ ensureAddr(c); const a=c.a;
+  const box=(k,label,inner)=>`<div class="field" data-err="contact.a.${k}"><label for="f-contact.a.${k}">${label}</label>${inner}</div>`;
+  const inp=(k,attrs)=>`<input id="f-contact.a.${k}" type="text" data-path="contact.a.${k}" value="${esc(a[k]||"")}" ${attrs}>`;
+  return `<fieldset class="addr"><legend class="legend">${t("住址","Address")}</legend>
+    ${c.abroad ? `<div class="field" data-err="contact.address"><label class="sr" for="f-contact.address">${t("住址","Address")}</label>
+      <textarea id="f-contact.address" data-path="contact.address" autocomplete="street-address" placeholder="${t("請寫完整住址，包含國家","Full address, including the country")}">${esc(c.address)}</textarea></div>`
+    : `${box("street",t("街道、門牌（有公寓號碼也請寫）","Street address (with apartment number)"),inp("street",'autocomplete="street-address" placeholder="'+t("例：1082 Pierce Ave, Apt 2B","e.g. 1082 Pierce Ave, Apt 2B")+'"'))}
+      <div class="addrrow">
+        ${box("city",t("城市","City"),inp("city",'autocomplete="address-level2" placeholder="'+t("例：Flushing","e.g. Flushing")+'"'))}
+        ${box("state",t("州","State"),`<select id="f-contact.a.state" data-path="contact.a.state" autocomplete="address-level1">${US_STATES.map(s=>`<option${s===a.state?" selected":""}>${s}</option>`).join("")}</select>`)}
+        ${box("zip",t("郵遞區號","ZIP code"),inp("zip",'inputmode="numeric" autocomplete="postal-code" maxlength="10" placeholder="11356"'))}
+      </div>`}
+    <label class="chk"><input type="checkbox" data-path="contact.abroad"${c.abroad?" checked":""}> ${t("住在美國以外","I live outside the U.S.")}</label>
+  </fieldset>`; }
+
 const VIEWS = {
   contact(){ const c=S.contact; return `
     <h2>${t("主要聯絡人","Contact person")}</h2><p class="lead">${t("堂裡需要聯絡您時會用到。本表限同一住址使用。","The temple will use this to reach you. Family members at the same address can share one form.")}</p>
     ${text("contact.name",t("聯絡人姓名","Full name"),c.name,{attrs:'autocomplete="name"'})}
     ${text("contact.phone",t("聯絡電話","Phone number"),c.phone,{type:"tel",attrs:'autocomplete="tel" inputmode="tel"'})}
-    <div class="field" data-err="contact.address"><label for="f-contact.address">${t("住址","Address")}</label>
-      <textarea id="f-contact.address" data-path="contact.address" autocomplete="street-address">${esc(c.address)}</textarea></div>
+    ${addrFields(c)}
     ${profBox()}`; },
 
   pick(){ const w=S.want; const card=(k,ti,sm)=>`<label class="pickcard"><input type="checkbox" data-path="want.${k}"${w[k]?" checked":""}><span><b>${ti}</b><small>${sm}</small></span></label>`;
@@ -1071,6 +1105,8 @@ document.addEventListener("input", e=>{
   const p=e.target.dataset.path; if(!p) return;
   const v = e.target.type==="checkbox" ? e.target.checked : e.target.value;
   setPath(p,v);
+  if(p==="contact.abroad"){ if(v) S.contact.address=""; composeAddr(); save(); render(); return; }
+  if(p.indexOf("contact.a.")===0) composeAddr();
   if(/\.age$/.test(p)){ const id=p.split(".")[1]; find("souls",id)._autoAge=false; }
   e.target.classList.remove("invalid");
   const box=e.target.closest("[data-err]"); if(box){ const m=box.querySelector(".errmsg"); if(m) m.remove(); }
@@ -1093,7 +1129,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.fillsp){ find("souls",t.dataset.fillsp).sponsor=S.contact.name; save(); render(); }
   if(t.dataset.fillmeal){ find("meals",t.dataset.fillmeal).name=S.contact.name; save(); render(); }
   if(t.dataset.goto){ S.step=+t.dataset.goto; save(); render(); window.scrollTo({top:0}); }
-  if(t.dataset.prof){ if(t.dataset.prof==="apply"){ if(S.prof.address) S.contact.address=S.prof.address; S.profAsk="applied"; } else S.profAsk="no"; save(); render(); }
+  if(t.dataset.prof){ if(t.dataset.prof==="apply"){ if(S.prof.address){ S.contact.address=S.prof.address; delete S.contact.a; S.contact.abroad=false; } S.profAsk="applied"; } else S.profAsk="no"; save(); render(); }
   if(t.dataset.pchip){ const [c,i]=t.dataset.pchip.split(":"); addProfPerson(c,+i); save(); render(); }
 });
 
@@ -1109,7 +1145,11 @@ function validate(k){
   if(k==="contact"){ const c=S.contact;
     need("contact.name",t("請填聯絡人姓名。","Please enter your name."),c.name.trim());
     need("contact.phone",t("請填聯絡電話。","Please enter a phone number."),c.phone.replace(/\D/g,"").length>=7);
-    need("contact.address",t("請填住址。","Please enter your address."),c.address.trim()); }
+    if(c.abroad) need("contact.address",t("請填完整住址，包含國家。","Please enter your full address, including the country."),c.address.trim().length>=8);
+    else { const a=c.a||parseAddr(c.address);
+      need("contact.a.street",t("請填街道和門牌號碼。","Please enter the street address."),/\d/.test(a.street||"")&&(a.street||"").trim().length>=4);
+      need("contact.a.city",t("請填城市。","Please enter the city."),(a.city||"").trim());
+      need("contact.a.zip",t("請填 5 位數的郵遞區號。","Please enter a 5-digit ZIP code."),/^\d{5}(-\d{4})?$/.test((a.zip||"").trim())); } }
   if(k==="pick") need("want",t("請至少勾選一個項目。","Please choose at least one item."),S.want.lamp||S.want.chaodu||S.want.meal);
   if(k==="lamp") S.lamps.forEach(p=>{ need(`lamps.${p.id}.name`,t("請填姓名。","Please enter the name."),p.name.trim()); need(`lamps.${p.id}.gender`,t("請選性別。","Please choose a gender."),p.gender); dateOK(`lamps.${p.id}.birth`,p.birth,true); if(isLampForm()) need(`lamps.${p.id}.types`,t("請至少勾選一盞燈。","Please check at least one lamp."),lampTypeNames(p).length); });
   if(k==="chaodu") S.souls.forEach(p=>{
@@ -1169,6 +1209,20 @@ async function submit(){
     showRecord(j.record, editing?"edited":"new");
   }catch(e){
     btn.disabled=false; btn.textContent=editing?t("儲存修改","Save changes"):t("確認送出","Submit");
+    $("panel").insertAdjacentHTML("afterbegin",`<p class="errmsg" role="alert" style="font-size:1rem">${ERR_MSG(e.code)}</p>`);
+    window.scrollTo({top:0});
+  }
+}
+
+// 已繳費的報名：信眾只能改聯絡人（姓名、電話、住址），金額和燈號不變
+async function submitContact(){
+  const btn=$("nextBtn"); btn.disabled=true; btn.textContent=t("儲存中…","Saving…");
+  try{
+    const c=S.contact, j=await apiPost({action:"updateContact", ref:S.editRef, phone:S.editPhone, contact:{name:c.name.trim(), phone:c.phone.trim(), address:c.address.trim()}});
+    if(!j.ok){ const er=new Error(j.error||"fail"); er.code=j.error; throw er; }
+    LOOKUP_PHONE=j.record.contact.phone; keepSlip(j.record); showRecord(j.record,"edited");
+  }catch(e){
+    btn.disabled=false; btn.textContent=t("儲存修改","Save changes");
     $("panel").insertAdjacentHTML("afterbegin",`<p class="errmsg" role="alert" style="font-size:1rem">${ERR_MSG(e.code)}</p>`);
     window.scrollTo({top:0});
   }
@@ -1502,6 +1556,7 @@ function showRecord(r, mode){
   if(wl && !r.cancelled) m += t("　標示「候補」的燈目前已額滿，堂裡會另外安排，再與您聯絡。"," Lamps marked \"Waitlist\" are currently full; the temple will arrange a spot and contact you.");
   msg.textContent = m; msg.classList.toggle("warn", !!r.cancelled);
   $("editBtn").hidden = !!(r.paid || r.cancelled || r.received>0);
+  $("ctBtn").hidden = !(r.paid || r.received>0) || !!r.cancelled;
   // 已繳費後還想加點：另填一份，聯絡人帶好、記下原編號
   const addKey = formKey(r);
   $("addBtn").hidden = !(r.paid && !r.cancelled && isOpen(addKey));
@@ -1550,6 +1605,7 @@ $("nextBtn").addEventListener("click", ()=>{
   const cur=steps()[S.step];
   document.querySelectorAll(".errmsg").forEach(x=>x.remove());
   const errs=validate(cur.k); if(errs.length) return showErrors(errs);
+  if(S.ctOnly) return submitContact();
   if(cur.k==="review") return submit();
   S.step++; save(); render(); window.scrollTo({top:0});
 });
@@ -1657,6 +1713,7 @@ $("addBtn").addEventListener("click", ()=>{ if(!CUR) return;
   S=freshState(keyToForm(key)[0], CUR.eventId);
   S.contact={name:CUR.contact.name||"", phone:CUR.contact.phone||"", address:CUR.contact.address||""};
   S.addTo=CUR.ref; S.step=1; save(); show("form"); render(); });
+$("ctBtn").addEventListener("click", ()=>{ if(!CUR) return; S=recordToState(CUR); S.editRef=CUR.ref; S.editPhone=LOOKUP_PHONE||CUR.contact.phone; S.ctOnly=true; S.step=0; show("form"); render(); });
 $("editBtn").addEventListener("click", ()=>{ if(!CUR) return; S=recordToState(CUR); S.editRef=CUR.ref; S.editPhone=LOOKUP_PHONE||CUR.contact.phone; S.step=0; show("form"); render(); });
 $("lookupBtn").addEventListener("click", ()=>{ $("lkErr").textContent=""; show("lookup"); $("lkRef").focus(); });
 // 忘記報名編號：電話＋聯絡人姓名找回

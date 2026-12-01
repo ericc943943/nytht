@@ -146,7 +146,7 @@ function doGet(e) {
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
         if (!me) return out_({ ok: false, error: "auth" });
-        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku", "lidou"], rows: listRows_().map(d => viewFor_(me, d)) });
+        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact"], rows: listRows_().map(d => viewFor_(me, d)) });
       }
       case "findCheck": {  // 收支票時：這張支票是不是已經用在別的報名表
         const me = checkLogin_(p.uid, p.pin);
@@ -179,6 +179,7 @@ function doPost(e) {
     lock.waitLock(20000);
     if (!body.action) return out_(submit_(body));           // 報名頁送出
     if (body.action === "update") return out_(update_(body)); // 信眾修改自己的報名
+    if (body.action === "updateContact") return out_(updateContact_(body)); // 信眾修改聯絡人（已繳費也可以）
     const me = checkLogin_(body.uid, body.pin);
     if (!me) return out_({ ok: false, error: "auth" });
     switch (body.action) {
@@ -186,6 +187,7 @@ function doPost(e) {
       case "setCancelled": return out_(setCancelled_(me, body.ref, !!body.cancelled));
       case "assignSeats":  return out_(assignWaitlist_(me, body.ref));
       case "setCard":      return out_(setCard_(me, body.ref, !!body.given));
+      case "editContact":  return out_(editContact_(me, body.ref, body.contact));
       case "editPay":      return out_(editPay_(me, body.ref, body));
       case "setBundles":   return out_(setBundles_(me, body.ref, body.pid, body.bundles));
       case "setCheckNote": if (!canMoney_(me)) return out_({ ok: false, error: "auth" });
@@ -869,6 +871,38 @@ function setCheckNote_(me, no, name, note, quiet) {
   return { ok: true };
 }
 // 發點燈卡：只有已繳清的點燈報名可以標記；紀錄在處理紀錄裡
+// 修改聯絡人（姓名、電話、住址）：已繳費的也可以改；金額、燈位都不動。改了什麼、原本是什麼都記在紀錄裡
+// 後台：管錢的人（管理員、堂主、副堂主、財務）；信眾：用報名編號＋電話（updateContact_）
+function setContact_(f, c, by, byId) {
+  c = c || {};
+  const cut = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+  const nc = { name: cut(c.name, 60), phone: cut(c.phone, 30), address: cut(c.address, 200) };
+  if (!nc.name || nc.phone.replace(/\D/g, "").length < 7 || !nc.address) return { ok: false, error: "bad-data" };
+  const d = f.rec, old = d.contact || {}, from = {};
+  Object.keys(nc).forEach(k => { if ((old[k] || "") !== nc[k]) from[k] = old[k] || ""; });
+  if (!Object.keys(from).length) return { ok: true, record: d };
+  d.contact = Object.assign({}, old, nc);
+  writeData_(f, d);
+  const e = { action: "contact", by: by, at: new Date().toISOString(), fields: Object.keys(from), from: from };
+  if (byId) e.byId = byId;
+  addLog_(f, e);
+  d.payLog = f.rec.payLog;
+  return { ok: true, record: d };
+}
+function editContact_(me, ref, c) {
+  if (!canMoney_(me)) return { ok: false, error: "auth" };
+  const f = findRow_(ref);
+  if (!f) return { ok: false, error: "not-found" };
+  return setContact_(f, c, me.name, me.id);
+}
+function updateContact_(b) {
+  const look = lookup_(b.ref, b.phone);
+  if (!look.ok) return look;
+  const f = findRow_(b.ref);
+  if (f.rec.cancelled) return { ok: false, error: "cancelled" };
+  const r = setContact_(f, b.contact, "信眾");
+  return r.ok ? { ok: true, record: publicRecord_(r.record) } : r;
+}
 function setCard_(me, ref, given) {
   const f = findRow_(ref);
   if (!f) return { ok: false, error: "not-found" };
