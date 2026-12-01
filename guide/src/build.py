@@ -83,6 +83,14 @@ def page(M, S, sections, mode="web"):
 <div class="foot">{html.escape(M["footer"])}{L(M, "・" + M["updated"] + "更新", " · Updated " + M["updated"])}</div></div>'''
     css = CSS + EXTRA_CSS + (PRINT_CSS if mode == "print" else "")
     robots = '<meta name="robots" content="noindex">'
+    if mode == "web":   # 分頁小圖示；信眾手冊另加分享預覽（後台手冊不加）
+        robots += '<link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png"><link rel="apple-touch-icon" href="/img/icon-180.png">'
+        if M["slug"].startswith("guide-"):
+            d = html.escape(S["desc"])
+            robots += ('<meta property="og:type" content="website"><meta property="og:site_name" content="紐約花蓮慈惠堂 New York Hua Lian Tsu Hui Temple">'
+                       f'<meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{d}">'
+                       '<meta property="og:image" content="https://nytht.vercel.app/img/og-share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+                       '<meta name="twitter:card" content="summary_large_image">')
     return f'''<!DOCTYPE html>
 <html lang="{M["lang"]}"><head><meta charset="utf-8">{'<base href="/guide/">' if mode == "web" else ""}<title>{html.escape(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">{robots}<style>{css}</style></head>
 <body>{body}</body></html>'''
