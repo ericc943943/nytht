@@ -108,6 +108,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hochips button[aria-pressed=true]{background:#356D82;color:#fff;border-color:#356D82}
 .homsg{font-weight:700}.homsg.err{color:var(--danger,#b3261e)}.homsg.ok{color:#2E7D4F}
 .hopol label{display:flex;gap:8px;align-items:center;padding:4px 0}.hopol input{width:20px;height:20px}
+.poltab{width:100%;border-collapse:collapse;margin:4px 0 2px;font-size:.95rem}
+.poltab th,.poltab td{border-bottom:1px solid var(--line);padding:9px 6px;text-align:center;vertical-align:middle}
+.poltab thead th{font-size:.82rem;font-weight:600;color:var(--muted);line-height:1.3}
+.poltab tbody th{text-align:left;font-weight:600;white-space:nowrap}
+.poltab tr.fixed{color:var(--muted)}.poltab tr.fixed input{opacity:.55}
+.polnote{font-size:.8rem;color:var(--muted);margin:6px 0 0}
 #hoPrint{display:none}
 @media print{ body.hoprint > *:not(#hoPrint){display:none!important} body.hoprint #hoPrint{display:block!important} }
 #hoPrint .slip{font-size:12pt;color:#000}#hoPrint h2{font-size:18pt;margin:0 0 4px}#hoPrint table{width:100%;border-collapse:collapse;margin:10px 0}
@@ -1991,10 +1997,17 @@ function renderHO(){
       [money(b.cash),"num"],[`${b.checks}${t(" 張 "," × ")}${money(b.check)}`,"num"],[money(b.cash+b.check),"num"],[acts(b),"nw"]]))}</div></div>`);
   // 7. 交款職責（堂主、管理員）
   if(H.canPolicy){ const P=H.policy||{};
-    const cb=(k,zh,en)=>`<label><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""}> ${t(zh,en)}</label>`;
-    out.push(`<div class="hocard hopol"><h3>${t("交款職責","Hand-over roles")}<small>${t("堂主一定可以點收，自己收的款不用交","The temple head can always check in and never hands over")}</small></h3>
-      ${cb("deputyConfirm","副堂主可以點收、入帳","Deputy can check in and deposit")}${cb("deputyHand","副堂主自己收的款要交給堂主","Deputy hands over their own payments")}
-      ${cb("financeConfirm","財務可以點收、入帳","Finance can check in and deposit")}${cb("financeHand","財務自己收的款要交給堂主","Finance hands over their own payments")}
+    // 表格：每一列一個職位，每一欄一種權限；堂主固定，只顯示不能改
+    const cb=(k,label)=>`<td><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""} aria-label="${label}"></td>`;
+    const fixed=(on,label)=>`<td><input type="checkbox" ${on?"checked":""} disabled aria-label="${label}"></td>`;
+    const c1=t("可以點收、入帳","Check in & deposit"), c2=t("自己收的款要交給堂主","Hands own payments to head");
+    out.push(`<div class="hocard hopol"><h3>${t("交款職責","Hand-over roles")}</h3>
+      <table class="poltab"><thead><tr><th></th><th>${t("可以<br>點收、入帳","Check in<br>& deposit")}</th><th>${t("自己收的款<br>要交給堂主","Hands own<br>payments to head")}</th></tr></thead><tbody>
+        <tr class="fixed"><th>${t("堂主","Temple head")}</th>${fixed(true,c1)}${fixed(false,c2)}</tr>
+        <tr><th>${t("副堂主","Deputy")}</th>${cb("deputyConfirm",t("副堂主","Deputy")+" "+c1)}${cb("deputyHand",t("副堂主","Deputy")+" "+c2)}</tr>
+        <tr><th>${t("財務","Finance")}</th>${cb("financeConfirm",t("財務","Finance")+" "+c1)}${cb("financeHand",t("財務","Finance")+" "+c2)}</tr>
+      </tbody></table>
+      <p class="polnote">${t("堂主固定，不能改。","The temple head's row is fixed.")}</p>
       <div class="hoact"><button class="btn ghost" type="button" data-hdo="policy">${t("儲存","Save")}</button><span class="homsg" data-hmsg="policy"></span></div></div>`);
   }
   body.innerHTML=out.join("");

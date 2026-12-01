@@ -209,6 +209,8 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .check{display:flex;align-items:center;gap:8px;cursor:pointer}
 .check input{width:1.3rem;height:1.3rem;accent-color:var(--red)}
 .derived{display:flex;flex-wrap:wrap;gap:8px 18px;background:var(--gold-soft);border-radius:10px;padding:10px 14px;font-size:.95rem}
+.derived .calboth{flex-basis:100%}
+.derived .calchk{flex-basis:100%;font-size:.85rem;color:var(--muted);margin-top:-4px}
 .derived b{color:var(--gold)}
 .derived:empty{display:none}
 .derived .ts{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;color:var(--red);font-weight:700;border-top:1px dashed var(--line);padding-top:8px}
@@ -439,7 +441,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
         <h2 id="lampTitle"></h2>
         <div class="lampprice" id="lampPrice"></div>
         <ul class="chips row" id="lampChips"></ul>
-        <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，國曆或農曆都可以。</p>
+        <p class="desc" data-en="Light lamps to pray for your family's blessings and Tai Sui protection. Each person can have one or more lamps. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too.">為家人點燈祈福、安奉太歲。每一位可以點一盞或多盞燈。請準備每位的生日，以農曆為主，國曆也可以。</p>
         <div class="when win" id="lampWin" hidden></div>
         <a class="infolink" id="lampInfo" target="_blank" rel="noopener" hidden></a>
         <button class="btn primary block" data-start="lamp" id="lampBtn" type="button">點燈報名</button>
@@ -462,14 +464,14 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
       <article class="formcard" id="douCard" hidden>
         <div class="eyebrow" data-en="LI DOU">禮斗</div>
         <h2 data-en="Li Dou Blessing Ceremony">祈安禮斗法會</h2>
-        <p class="desc" data-en="Pray to the Star Lords of the Five Dippers to dispel misfortune and bring blessings and peace. Each person can choose one or more Dou lamps. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">拜請五斗星君，消災解厄、植福保泰。每一位可以認一個或多個斗。請準備每位的生日，國曆或農曆都可以。</p>
+        <p class="desc" data-en="Pray to the Star Lords of the Five Dippers to dispel misfortune and bring blessings and peace. Each person can choose one or more Dou lamps. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too.">拜請五斗星君，消災解厄、植福保泰。每一位可以認一個或多個斗。請準備每位的生日，以農曆為主，國曆也可以。</p>
         <div class="events" id="douList"></div>
       </article>
 
       <article class="formcard" id="kuCard" hidden>
         <div class="eyebrow" data-en="REPLENISHING YOUR TREASURY">還祿庫（補財庫）</div>
         <h2 data-en="Treasury Repayment &amp; Blessing">植福還祿庫儀式</h2>
-        <p class="desc" data-en="Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. Family members at the same address can share one form. Please have each person's birthday ready — either the Western or the lunar calendar is fine.">人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，國曆或農曆都可以。</p>
+        <p class="desc" data-en="Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. Family members at the same address can share one form. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too.">人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，以農曆為主，國曆也可以。</p>
         <div class="events" id="kuList"></div>
       </article>
     </section>
@@ -890,7 +892,7 @@ function personBlock(coll, p, i){ return `
         </div></div>
       ${dateBlock(`${coll}.${p.id}.birth`, p.birth, t("出生日期","Date of birth"),{time:true})}
       <div class="derived" id="dv-${p.id}"></div>`; }
-const BIRTH_NOTE = () => t("生日用國曆或農曆都可以，堂裡會依生肖與年紀辦理制改。"," The birthday can be on the Western or the lunar calendar. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).");
+const BIRTH_NOTE = () => t("生日以農曆為主；只知道國曆的話，填國曆也可以，會自動換算。堂裡會依生肖與年紀辦理制改。"," The lunar birthday is preferred. If you only know the Western date, enter that and it will be converted. The temple uses each person's zodiac sign and age for the ceremony. Ages are counted the traditional Chinese way (everyone is 1 at birth and a year older each Lunar New Year).");
 /* ---------- 住址：美國分成街道、城市、州、郵遞區號四格；住在美國以外的打勾，用一格自己寫 ---------- */
 const US_STATES = "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split(" ");
 // 舊資料只有一整串住址：試著拆成四格（拆不開就整串放在街道，讓信眾自己補）
@@ -1069,6 +1071,9 @@ function summaryHTML(editable){
 
 /* ---------- 自動顯示生肖、年齡、享年 ---------- */
 // 填國曆就顯示換算的農曆，填農曆就顯示換算的國曆
+// 活人的生日：國曆、農曆兩個都列出來，下面請信眾核對
+const CAL_CHECK = b => { const L=toLunar(b), S=L&&toSolar(b); if(!L||!S) return "";
+  return `<span class="calboth">${t("國曆 ","Western: ")}${solarText(S)}<br>${t("農曆 ","Lunar: ")}${lunarText(L)}</span><span class="calchk">${t("請核對生日是否正確，若有出入，以農曆生日為主。","Please check the dates. If they don't match, go by the lunar birthday.")}</span>`; };
 function otherCal(b, pre){ const L=toLunar(b); if(!L) return "";
   const x = b.cal==="solar" ? t("農曆 ","Lunar: ")+lunarText(L) : (()=>{ const S=toSolar(b); return S?t("國曆 ","Western: ")+solarText(S):""; })();
   return x ? `<span>${pre?pre+" ":""}${x}</span>` : ""; }
@@ -1080,12 +1085,12 @@ const kuZodiac = p => { const L=toLunar(p.birth); return L ? zodiacOf(L.y) : p.z
 function updDerived(kind,id){
   const el=$("dv-"+id); if(!el) return;
   if(kind==="ku"||kind==="dou"){ const p=find(kind,id), L=toLunar(p.birth), z=kind==="ku"?kuZodiac(p):(L?zodiacOf(L.y):"");
-    el.innerHTML = (z?`<span>${t("生肖","Zodiac")} <b>${zText(z)}</b></span>`:"") + (L?`<span>${t(`${ganzhi(L.y)}年生`,`Born in the ${ganzhi(L.y)} year`)}</span>`+otherCal(p.birth):"");
+    el.innerHTML = (z?`<span>${t("生肖","Zodiac")} <b>${zText(z)}</b></span>`:"") + (L?`<span>${t(`${ganzhi(L.y)}年生`,`Born in the ${ganzhi(L.y)} year`)}</span>`+CAL_CHECK(p.birth):"");
     return; }
   if(kind==="lamp"){ const p=find("lamps",id); const L=toLunar(p.birth);
     el.innerHTML = L ? (EN()
-      ? `<span>Zodiac <b>${zText(zodiacOf(L.y))}</b></span><span>Age in ${isLampForm()?lampYear():curLunarYear} <b>${ageFor(L)}</b></span>${otherCal(p.birth)}${taisuiHint(p,L)}`
-      : `<span>生肖 <b>${zodiacOf(L.y)}</b></span><span>${isLampForm()?`${lampYear()} 年`:""} <b>${ageFor(L)}</b> 歲</span>${otherCal(p.birth)}${taisuiHint(p,L)}`) : "";
+      ? `<span>Zodiac <b>${zText(zodiacOf(L.y))}</b></span><span>Age in ${isLampForm()?lampYear():curLunarYear} <b>${ageFor(L)}</b></span>${CAL_CHECK(p.birth)}${taisuiHint(p,L)}`
+      : `<span>生肖 <b>${zodiacOf(L.y)}</b></span><span>${isLampForm()?`${lampYear()} 年`:""} <b>${ageFor(L)}</b> 歲</span>${CAL_CHECK(p.birth)}${taisuiHint(p,L)}`) : "";
   } else { const p=find("souls",id); if(p.type!=="往生者"){el.innerHTML="";return}
     const b=toLunar(p.birth), d=toLunar(p.death);
     if(b&&d){ const a=d.y-b.y+1; const inp=document.querySelector(`[data-path="souls.${id}.age"]`);
