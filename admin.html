@@ -267,9 +267,10 @@ details.log li{margin:2px 0}
 @media (max-width:440px){.evdates input{font-size:.85rem;padding:4px 4px}}
 .evdates label{flex:1 1 0;min-width:0}
 .evdates input{width:100%;min-width:0;font-size:.95rem}
-.evdates > span{padding-bottom:.7rem}
+.evdates > span{flex:none;align-self:flex-end;line-height:2.8rem}
 .evdates label{display:flex;flex-direction:column;gap:4px}
-.evdates input{min-height:2.8rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px}
+.evdates input{min-height:2.8rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:8px;box-sizing:border-box;display:block;-webkit-appearance:none;appearance:none;background:var(--surface);color:var(--ink)}
+.evdates input::-webkit-date-and-time-value{text-align:left}
 .openbox{background:var(--gold-soft);border-radius:10px;padding:10px 12px;display:grid;gap:8px;margin-top:6px}
 .openbox .evdates.win{background:none;padding:0;margin:0}
 .evrow input[readonly]{background:var(--line);color:var(--muted)}
@@ -1298,6 +1299,7 @@ function renderItems(){
   const KL = {fahui:t("法會","Ceremonies"), lidou:t("禮斗","Li Dou"), huanku:t("還祿庫（補財庫）","Treasury repayment")};
   const KA = {fahui:t("＋ 新增法會","＋ Add a ceremony"), lidou:t("＋ 新增禮斗","＋ Add a Li Dou"), huanku:t("＋ 新增還祿庫","＋ Add a treasury repayment")};
   if(!lampTab){ $("evHead").textContent = KL[SETUI.kind]; $("evAdd").textContent = KA[SETUI.kind]; }
+  $("evAdd").hidden = lampTab || SETUI.kind!=="fahui";   // 禮斗、還祿庫固定內建那幾場，不能新增
   // 小分頁順序：常辦的在前（天赦日、開天門），一年一次的地母聖誕放後面；其他照原本順序
   const EV_ORDER = {"2027-spring-lidou":1,"2027-autumn-lidou":2,"tianshe-huanku":1,"kaitianmen-huanku":2,"dimu-huanku":3};
   let shown = DRAFT.events.map((e,i)=>[e,i]).filter(([e])=>evKindOf(e)===SETUI.kind)
