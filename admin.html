@@ -555,7 +555,7 @@ details.log li{margin:2px 0}
   <!-- 紀錄：報名處理紀錄＋帳號與設定的變動 -->
   <section id="logView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Records">紀錄 <span class="busy" id="logBusy" hidden data-en="Updating…">更新資料中…</span></h2>
+      <h2 data-en="Records">紀錄</h2>
       <p class="hint" id="logHint"></p>
       <div class="rlabel" data-en="Which records?">要看哪一種？</div>
       <div class="subtabs" id="logTabs" role="group" aria-label="紀錄種類"></div>
@@ -578,7 +578,7 @@ details.log li{margin:2px 0}
   <!-- 報表 -->
   <section id="reportView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Reports">報表 <span class="busy" id="rBusy" hidden data-en="Updating…">更新資料中…</span></h2>
+      <h2 data-en="Reports">報表</h2>
       <div class="rlabel" data-en="Which report?">要哪一種報表？</div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
       <div id="rScopeWrap"><div class="rlabel" data-en="Which item?">哪一個項目？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
@@ -1932,14 +1932,17 @@ function renderReport(){
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
 }
-// 打開報表：先用手上已經有的資料馬上畫出來，同時在背景重新讀（設定、報名、交款一起讀），讀到再更新
+// 打開報表：讀資料時，選項和報表的位置都先顯示「載入中…」，讀完再一次畫出來（設定、報名、交款一起讀）
 async function openReport(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("reportView").hidden=false;
-  window.scrollTo(0,0); renderReport(); $("rBusy").hidden=false;
+  window.scrollTo(0,0);
+  const wait=`<div class="empty">${t("載入中…","Loading…")}</div>`;
+  ["rScopeWrap","rEvDateWrap","rYearWrap","rTypeWrap","rSortWrap","rPaidWrap","rDateWrap"].forEach(id=>$(id).hidden=true);
+  $("rKinds").innerHTML=wait; $("sheet").innerHTML=wait;
   const [, rows, ho] = await Promise.allSettled([API.getSettings(), API.list(), FEAT.includes("handover") ? API.handover() : Promise.resolve(null)]);
   if(rows.status==="fulfilled") ROWS = rows.value;
-  if(ho.status==="fulfilled") HO_RPT = ho.value;
-  $("rBusy").hidden=true; if(!$("reportView").hidden) renderReport();
+  HO_RPT = ho.status==="fulfilled" ? ho.value : null;
+  if(!$("reportView").hidden) renderReport();
 }
 $("reportBtn").addEventListener("click", openReport);
 $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainView").hidden=false; render(); });
@@ -1974,7 +1977,8 @@ function renderLog(){
     : LG.tab==="money" ? t("交款、點收、入帳、支票註記，和核對碼、點收碼打錯，不能刪改。","Hand-overs, check-ins, deposits, check notes, and wrong codes. Can't be edited or deleted.")
     : canMoney() ? t("所有人的處理紀錄，不能刪改。按報名編號可以打開那一筆。","Everyone's records. Can't be edited or deleted. Tap a registration number to open it.")
     : t("您經手的紀錄。按報名編號可以打開那一筆。","Records you handled. Tap a registration number to open it.");
-  if(LG.tab==="reg"){
+  if(LG.tab==="reg" && LG.loading){ $("logList").innerHTML = `<div class="empty">${t("載入中…","Loading…")}</div>`; }
+  else if(LG.tab==="reg"){
     $("logList").innerHTML = logRows(regLog(), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by||(l.action==="edit"?t("信眾","Devotee"):"—"))}</span><span class="act">${esc(LOG_TEXT(l))}</span><span class="ref"><button type="button" data-open="${esc(l.ref)}">${esc(l.ref)}</button> ${esc(l.contact)}</span></div>`);
   } else if(LG.err){ $("logList").innerHTML = `<div class="empty"><b>${t("讀不到紀錄","Couldn't load records")}</b>${t("請確認網路，或重新登入。","Please check the network, or log in again.")}</div>`; }
   else if(!LG.audit){ $("logList").innerHTML = `<div class="empty">${t("載入中…","Loading…")}</div>`; }
@@ -1983,7 +1987,7 @@ function renderLog(){
 async function loadAudit(){ LG.audit=null; LG.err=false; renderLog(); try{ LG.audit=await API.audit(); }catch(e){ LG.err=true; } if(!$("logView").hidden) renderLog(); }
 async function openLog(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("hoView").hidden=true; $("logView").hidden=false; window.scrollTo(0,0);
-  renderLog(); $("logBusy").hidden=false; try{ ROWS = await API.list(); }catch(e){} $("logBusy").hidden=true; renderLog();
+  LG.loading=true; renderLog(); try{ ROWS = await API.list(); }catch(e){} LG.loading=false; renderLog();
   if(LG.tab!=="reg") loadAudit();
 }
 $("logBtn").addEventListener("click", openLog);
