@@ -1512,7 +1512,10 @@ $("itemsSave").addEventListener("click", async ()=>{
   // 每位固定價的還祿庫，開放報名時價格不能是 0（例：開天門價格還沒定）
   { const e=DRAFT.events.find(e=>e.status==="open" && e.kind==="huanku" && e.price?.mode==="fixed" && !(Number(e.price.each)>0));
     if(e) return bad(e, "開放報名時，請填每位的價格。", "please enter the price per person before opening.", `[data-ev="${DRAFT.events.indexOf(e)}"][data-pf="each"]`); }
-  const badWin = it => it.status==="open" && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
+  // 只檢查這次有動過的項目：別的項目原本的設定（例：以前開放、沒設日期的）不擋這次儲存
+  const orig = (()=>{ try{ const o=JSON.parse(SETUI.snap||"{}"); return {lamp:o.lamp, ev:Object.fromEntries((o.events||[]).map(e=>[e.id,e]))}; }catch(e){ return {ev:{}}; } })();
+  const touched = it => { const o = it===DRAFT.lamp ? orig.lamp : orig.ev[it.id]; return !o || o.status!==it.status || o.openFrom!==it.openFrom || o.openTo!==it.openTo; };
+  const badWin = it => it.status==="open" && touched(it) && (!it.openFrom || !it.openTo || it.openTo<it.openFrom);
   { const w=[DRAFT.lamp, ...DRAFT.events].find(badWin);
     if(w){ const ix=DRAFT.events.indexOf(w), pre = `[data-win="${ix<0?"lamp":ix}"]`;
       return bad(w, !w.openFrom||!w.openTo ? "設成「開放報名」，要填開放日和截止日（或改成暫停、不顯示）。" : "截止日要在開放日之後。", "set the opening and closing dates (or pause / hide it).", `${pre}[data-wf="${!w.openFrom?"openFrom":"openTo"}"]`); } }
