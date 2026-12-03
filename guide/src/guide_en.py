@@ -19,7 +19,7 @@ SECTIONS = [
 "id": "common", "file": "en", "href": "/guide/en", "name": "Getting Started", "short": "Getting started",
 "desc": "Registration steps, using your earlier details, entering birthdays, your form and receipt code, paying, looking up and changing, FAQ",
 "body": f"""
-<div class="box"><div>Registration site: <span class="url">nytht.vercel.app</span></div>
+<div class="box"><div>Registration site: <span class="url">register.nytht.org</span></div>
 <div><small>If the text is too small, press "Larger" at the top right. To switch to Chinese, press "中文" at the top left.</small></div>
 <a class="go" href="/">Go to registration</a></div>
 

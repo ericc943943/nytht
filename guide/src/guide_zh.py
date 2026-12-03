@@ -18,7 +18,7 @@ SECTIONS = [
 "id": "common", "file": "index", "href": "/guide", "name": "共通篇", "short": "共通",
 "desc": "報名步驟、套用之前的資料、生日怎麼填、報名表和核對碼、繳費、查詢和修改、常見問題",
 "body": f"""
-<div class="box"><div>報名網址：<span class="url">nytht.vercel.app</span></div>
+<div class="box"><div>報名網址：<span class="url">register.nytht.org</span></div>
 <div><small>字太小可以按右上角「字放大」；需要英文請按左上角「EN」。</small></div>
 <a class="go" href="/">前往報名</a></div>
 

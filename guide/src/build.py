@@ -89,7 +89,7 @@ def page(M, S, sections, mode="web"):
             d = html.escape(S["desc"])
             robots += ('<meta property="og:type" content="website"><meta property="og:site_name" content="紐約花蓮慈惠堂 New York Hua Lian Tsu Hui Temple">'
                        f'<meta property="og:title" content="{html.escape(title)}"><meta property="og:description" content="{d}">'
-                       '<meta property="og:image" content="https://nytht.vercel.app/img/og-share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+                       '<meta property="og:image" content="https://register.nytht.org/img/og-share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
                        '<meta name="twitter:card" content="summary_large_image">')
     return f'''<!DOCTYPE html>
 <html lang="{M["lang"]}"><head><meta charset="utf-8">{'<base href="/guide/">' if mode == "web" else ""}<title>{html.escape(title)}</title><meta name="viewport" content="width=device-width,initial-scale=1">{robots}<style>{css}</style></head>

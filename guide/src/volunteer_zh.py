@@ -35,7 +35,7 @@ SECTIONS = [
 "id": "common", "file": "volunteer", "name": "共通篇", "short": "共通",
 "desc": "登入、找報名、收款（現金、支票、部分繳費）、交款、紀錄、報表",
 "body": f"""
-<div class="box"><div>後台網址：<span class="url">nytht.vercel.app/admin</span></div>
+<div class="box"><div>後台網址：<span class="url">register.nytht.org/admin</span></div>
 <div><small>手機、平板、電腦都可以用。字太小請按「字放大」，要英文請按「EN」。</small></div>
 <a class="go" href="/admin">前往後台</a></div>
 
@@ -148,10 +148,10 @@ SECTIONS = [
 
 <h2>十三、堂裡的共用平板</h2>
 {step(0, "給信眾現場報名的平板", """<p>要設成共用裝置，信眾的資料才不會留在平板上：</p>
-<ul><li>設定：在平板上打開 nytht.vercel.app，按最下面的小字「設成共用裝置」→「確定」。</li>
+<ul><li>設定：在平板上打開 register.nytht.org，按最下面的小字「設成共用裝置」→「確定」。</li>
 <li>設好後最下面會寫「共用裝置：這台平板不保存報名資料」。</li>
 <li>信眾送出後請他列印或用自己的手機拍下報名表，再按「下一位」。放著不動也會自動清掉。</li>
-<li>取消：在平板上打開 nytht.vercel.app/?kiosk=0（平板上沒有取消按鈕，免得信眾按到）。</li></ul>""", "v_zh_kiosk_footer.webp")}
+<li>取消：在平板上打開 register.nytht.org/?kiosk=0（平板上沒有取消按鈕，免得信眾按到）。</li></ul>""", "v_zh_kiosk_footer.webp")}
 
 <h2>十四、身分</h2>
 <p><small>堂主、副堂主、財務的工作另有「管理手冊」。</small></p>

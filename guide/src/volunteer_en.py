@@ -20,7 +20,7 @@ SECTIONS = [
 "id": "common", "file": "volunteer-en", "name": "Getting Started", "short": "Getting started",
 "desc": "Logging in, finding registrations, receiving payments (cash, check, part payment), handing over, records, reports",
 "body": f"""
-<div class="box"><div>Admin site: <span class="url">nytht.vercel.app/admin</span></div>
+<div class="box"><div>Admin site: <span class="url">register.nytht.org/admin</span></div>
 <div><small>Works on phones, tablets and computers. If the text is small, press "Larger text"; for Chinese, press "中文".</small></div>
 <a class="go" href="/admin">Go to admin</a></div>
 
@@ -133,10 +133,10 @@ SECTIONS = [
 
 <h2>13. The temple's shared tablet</h2>
 {step(0, "A tablet for devotees to register on site", """<p>Set it as a shared device so devotees' details aren't kept on it:</p>
-<ul><li>To set it: on the tablet, open nytht.vercel.app and press the small link at the very bottom, "Set as shared device" → "OK".</li>
+<ul><li>To set it: on the tablet, open register.nytht.org and press the small link at the very bottom, "Set as shared device" → "OK".</li>
 <li>Afterwards, the bottom says "Shared device: nothing is kept on this tablet".</li>
 <li>After a devotee submits, have them print it or take a photo of the form with their own phone, then press "Next person". It also clears itself if left alone.</li>
-<li>To undo: on the tablet, open nytht.vercel.app/?kiosk=0 (there is no button for this on the tablet, so devotees can't press it).</li></ul>""", "v_en_kiosk_footer.webp")}
+<li>To undo: on the tablet, open register.nytht.org/?kiosk=0 (there is no button for this on the tablet, so devotees can't press it).</li></ul>""", "v_en_kiosk_footer.webp")}
 
 <h2>14. Roles</h2>
 <p><small>The temple head, deputy and finance have a separate admin manual.</small></p>
