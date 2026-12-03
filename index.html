@@ -6,11 +6,11 @@
 <title>慈惠堂線上點燈和法會報名</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/img/icon-32.png">
 <link rel="apple-touch-icon" href="/img/icon-180.png">
-<meta name="description" content="點燈、禮斗、法會、還祿庫線上報名。填好報名表，再到堂裡繳費。">
+<meta name="description" content="點燈、禮斗、法會線上報名。填好報名表，再到堂裡繳費。">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="紐約花蓮慈惠堂 New York Hua Lian Tsu Hui Temple">
 <meta property="og:title" content="紐約花蓮慈惠堂｜線上點燈和法會報名">
-<meta property="og:description" content="點燈、禮斗、法會、還祿庫線上報名。填好報名表，再到堂裡繳費。">
+<meta property="og:description" content="點燈、禮斗、法會線上報名。填好報名表，再到堂裡繳費。">
 <meta property="og:url" content="https://register.nytht.org/">
 <meta property="og:image" content="https://register.nytht.org/img/og-share.jpg">
 <meta property="og:image:width" content="1200">
@@ -86,7 +86,7 @@ html[lang="en"] .slip-head .doc{letter-spacing:.03em;font-size:1.1rem}
 .items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .items li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px dashed var(--line)}
 .items li span:last-child{color:var(--gold);font-weight:700;white-space:nowrap}
-html[lang=en] .items li span:last-child,#kuList .items li span:last-child{white-space:normal;text-align:right}   /* 英文、還祿庫的價格說明較長時換行 */
+html[lang=en] .items li span:last-child,.kucard .items li span:last-child{white-space:normal;text-align:right}   /* 英文、還祿庫的價格說明較長時換行 */
 .items li span:first-child{min-width:3em}   /* 左邊的「每位」不被擠成直的 */
 .chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .chips li{background:var(--gold-soft);color:var(--ink);border-radius:999px;padding:4px 14px;font-size:.95rem}
@@ -470,12 +470,6 @@ footer a{color:inherit}
         <div class="events" id="douList"></div>
       </article>
 
-      <article class="formcard" id="kuCard" hidden>
-        <div class="eyebrow" data-en="REPLENISHING YOUR TREASURY">還祿庫（補財庫）</div>
-        <h2 data-en="Treasury Repayment &amp; Blessing">植福還祿庫儀式</h2>
-        <p class="desc" data-en="Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. Family members at the same address can share one form. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too.">人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，以農曆為主，國曆也可以。</p>
-        <div class="events" id="kuList"></div>
-      </article>
     </section>
 
     <section class="formcard helpcard" id="helpCard">
@@ -738,6 +732,16 @@ const kuPrice = ev => Object.assign({}, KU_DEF, (ev||curEvent()).price||{});
 // 價格以後台設定為準（沒設定就用上面 CONFIG 的預設）
 const lampP = tp => { const v=((SETTINGS.lamp||{}).prices||{})[tp.name]; return v!=null && v!=="" ? Number(v) : tp.price; };
 const fahuiP = ev => { const p=((ev||curEvent())||{}).price||{}; return {chaodu: p.chaodu!=null ? Number(p.chaodu) : CONFIG.prices.chaodu, lotus: p.lotus!=null ? Number(p.lotus) : CONFIG.prices.lamp}; };
+// 地母法會、天赦日、開天門各自一張卡片，名稱各用各的；「還祿庫」只用在地母法會（擲杯計價的那種）
+const KU_INFO = {
+  "dimu-huanku": { tag:["地母法會","DI MU'S BIRTHDAY"], desc:["人出生時都向天庫借了受生錢。借得多、希望能更順利的，可以還祿庫；只是希望更好的，無論有沒有欠，都可以植福。一張表限同一住址的家人。請準備每位的生日，以農曆為主，國曆也可以。","Everyone borrows from the heavenly treasury at birth. Some come to repay it (還祿庫), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福), whether or not they owe anything. Family members at the same address can share one form. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too."] },
+  "tianshe-huanku": { tag:["天赦日","TIAN SHE RI"], desc:["天赦日是上天赦罪賜福、消災解厄的日子，也是祈求轉運、補財庫、求平安的好時機。一張表限同一住址的家人。請準備每位的生日，以農曆為主，國曆也可以。","On the Day of Heavenly Pardon, heaven forgives and bestows blessings — a good day to pray for better fortune, replenish your treasury and ask for peace. Family members at the same address can share one form. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too."] },
+  "kaitianmen-huanku": { tag:["開天門","KAI TIAN MEN"], desc:["一年一次的上天赦罪日：玉皇上帝開恩赦罪、賜福民間，是年中補運消災的好時機。一張表限同一住址的家人。請準備每位的生日，以農曆為主，國曆也可以。","Once a year, the Jade Emperor opens the gate of heaven to pardon and bless the world — a good time mid-year to renew your fortune and dispel misfortune. Family members at the same address can share one form. Please have each person's birthday ready — the lunar date is preferred, but the Western date is fine too."] },
+};
+// 這一場（或這份報名）的稱呼：地母用「還祿庫」，天赦日、開天門用自己的名字，其他就叫「法會」
+const KU_WORD = {"dimu-huanku":["還祿庫","Treasury Repayment"],"tianshe-huanku":["天赦日","Tian She Ri"],"kaitianmen-huanku":["開天門","Kai Tian Men"]};
+const kuWord = id => KU_WORD[id] ? t(KU_WORD[id][0],KU_WORD[id][1]) : t("法會","Ceremony");
+const kuPeople = id => id==="dimu-huanku" ? t("還祿庫名單","People") : t("參加名單","People");
 const kuFixed = P => P && P.mode==="fixed";   // 每位固定價（天赦日、開天門）：不用擲杯
 const formTitleZh = () => isLampForm() ? CONFIG.lampForm.title : curEvent().name;   // 存檔用，一律中文
 const formTitle = () => isLampForm() ? `${yearText(lampYear())} ${t(CONFIG.lampForm.title, CONFIG.lampForm.titleEn)}` : eventName(curEvent());
@@ -779,7 +783,7 @@ const dateLines = (L, S, birth) => [L?t("農曆 ","Lunar: ")+lunarText(L,birth):
 function steps(){
   if(S.ctOnly) return [{k:"contact",t:t("聯絡人","Contact")}];   // 已繳費：只能改聯絡人
   if(isDou()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"dou",t:t("禮斗名單","People")},{k:"review",t:t("核對送出","Review")}];
-  if(isKu()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"ku",t:t("還祿庫名單","People")},{k:"review",t:t("核對送出","Review")}];
+  if(isKu()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"ku",t:kuPeople((curEvent()||{}).id)},{k:"review",t:t("核對送出","Review")}];
   if(isLampForm()) return [{k:"contact",t:t("聯絡人","Contact")},{k:"lamp",t:t("點燈名單","Lamp list")},{k:"review",t:t("核對送出","Review")}];
   const s=[{k:"contact",t:t("聯絡人","Contact")},{k:"pick",t:t("選擇項目","Choose items")}];
   if(S.want.lamp) s.push({k:"lamp",t:t("點燈","Lotus lamps")});
@@ -962,7 +966,7 @@ const VIEWS = {
     </div>`).join("")}
     <button class="btn add" data-add="dou" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  ku(){ const P=kuPrice(), F=kuFixed(P); return `<h2>${t("還祿庫名單","Who is taking part?")}</h2><p class="lead">${F?t(`每位 $${P.each}。`,`$${P.each} per person. `):t(`每一位點一盞蓮花燈 $${P.lotus}，庫錢每捆 $${P.bundle}。捆數在堂裡擲杯決定，還沒擲杯的選「待擲杯」。`,`Each person: one Lotus Lamp ($${P.lotus}) plus treasury money at $${P.bundle} per bundle. The number of bundles is decided by casting divination blocks at the temple — choose "Not yet cast" if you haven't.`)}${BIRTH_NOTE()}</p>
+  ku(){ const P=kuPrice(), F=kuFixed(P); return `<h2>${(curEvent()||{}).id==="dimu-huanku"?t("還祿庫名單","Who is taking part?"):t("參加名單","Who is taking part?")}</h2><p class="lead">${F?t(`每位 $${P.each}。`,`$${P.each} per person. `):t(`每一位點一盞蓮花燈 $${P.lotus}，庫錢每捆 $${P.bundle}。捆數在堂裡擲杯決定，還沒擲杯的選「待擲杯」。`,`Each person: one Lotus Lamp ($${P.lotus}) plus treasury money at $${P.bundle} per bundle. The number of bundles is decided by casting divination blocks at the temple — choose "Not yet cast" if you haven't.`)}${BIRTH_NOTE()}</p>
     ${profChips("ku")}
     ${S.ku.map((p,i)=>`<div class="entry">
       <div class="entry-head"><h3>${t(`第 ${i+1} 位`,`Person ${i+1}`)}</h3>${S.ku.length>1?`<button class="linkbtn" data-del="ku:${p.id}" type="button">${t("刪除這位","Remove")}</button>`:""}</div>
@@ -1033,7 +1037,7 @@ function summaryHTML(editable){
       ? `${esc(p.name)} (${genderText(p.gender)}) · ${L?zText(zodiacOf(L.y)):""} · age ${ageFor(L)}`
       : `${esc(p.name)}（${p.gender}）・生肖${L?zodiacOf(L.y):""}・${ageFor(L)} 歲`; };
   let h=`<div class="sum"><h3>${t("聯絡人","Contact")} ${go("contact")}</h3><ul><li>${esc(S.contact.name)}・${esc(S.contact.phone)}<span class="sub">${esc(S.contact.address)}</span></li></ul></div>`;
-  if(!isLampForm()){ const ev=curEvent(); h=`<div class="sum"><h3>${isKu()?t("還祿庫場次","Event"):isDou()?t("禮斗場次","Event"):t("報名法會","Ceremony")}</h3><ul><li>${esc(eventName(ev))}${eventSub(ev)?`<span class="sub">${esc(eventSub(ev))}</span>`:""}${evWhen(ev)?`<span class="sub">${esc(evWhen(ev))}</span>`:""}${ev.note?`<span class="sub"><b>${esc(ev.note)}</b></span>`:""}</li></ul></div>`+h; }
+  if(!isLampForm()){ const ev=curEvent(); h=`<div class="sum"><h3>${isKu()?t("場次","Event"):isDou()?t("禮斗場次","Event"):t("報名法會","Ceremony")}</h3><ul><li>${esc(eventName(ev))}${eventSub(ev)?`<span class="sub">${esc(eventSub(ev))}</span>`:""}${evWhen(ev)?`<span class="sub">${esc(evWhen(ev))}</span>`:""}${ev.note?`<span class="sub"><b>${esc(ev.note)}</b></span>`:""}</li></ul></div>`+h; }
   if(isDou()){
     h+=`<div class="sum"><h3>${t(`禮斗名單（${S.dou.length} 位）`,`People (${S.dou.length})`)}${go("dou")}</h3><ul>${S.dou.map(p=>{ const L=toLunar(p.birth);
       return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${L?t(`・生肖${zodiacOf(L.y)}・${ganzhi(L.y)}年生`,` · ${zText(zodiacOf(L.y))}`):""}
@@ -1042,10 +1046,10 @@ function summaryHTML(editable){
     h+=`<div class="total"><span>${t("合計","Total")}</span><span class="amt">${usd(T.all)}</span></div>`;
     return h; }
   if(isKu()){ const P=kuPrice(), F=kuFixed(P);
-    h+=`<div class="sum"><h3>${t(`還祿庫名單（${S.ku.length} 位）`,`People (${S.ku.length})`)}${go("ku")}</h3><ul>${S.ku.map(p=>{ const L=toLunar(p.birth), z=kuZodiac(p);
+    h+=`<div class="sum"><h3>${kuPeople((curEvent()||{}).id)}${t(`（${S.ku.length} 位）`,` (${S.ku.length})`)}${go("ku")}</h3><ul>${S.ku.map(p=>{ const L=toLunar(p.birth), z=kuZodiac(p);
       return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${z?t(`・生肖${z}`,` · ${zText(z)}`):""}${L?t(`・${ganzhi(L.y)}年生`,` · born ${ganzhi(L.y)} year`):""}
         ${F?"":`<span class="sub"><b>${p.thrown==="yes"?t(`庫錢 ${+p.bundles||0} 捆`,`${+p.bundles||0} bundles`):t("待擲杯","Not yet cast")}</b></span>`}${birthLine(p)}</li>`; }).join("")}</ul></div>`;
-    if(F) h+=`<div class="sum"><ul style="margin:8px 0"><li class="amt-line"><span>${t(`還祿庫 × ${S.ku.length} 位`,`× ${S.ku.length}`)}</span><span>${usd(T.all)}</span></li></ul></div>`;
+    if(F) h+=`<div class="sum"><ul style="margin:8px 0"><li class="amt-line"><span>${t(`${kuWord((curEvent()||{}).id)} × ${S.ku.length} 位`,`× ${S.ku.length}`)}</span><span>${usd(T.all)}</span></li></ul></div>`;
     else h+=`<div class="sum"><ul style="margin:8px 0"><li class="amt-line"><span>${t(`蓮花燈 × ${S.ku.length} 位`,`Lotus Lamp × ${S.ku.length}`)}</span><span>${usd(T.lotus)}</span></li>${T.bundles?`<li class="amt-line"><span>${t(`庫錢 ${T.bundles} 捆 × $${P.bundle}`,`Treasury money: ${T.bundles} bundles × $${P.bundle}`)}</span><span>${usd(T.bundleAmt)}</span></li>`:""}</ul></div>`;
     h+=`<div class="total"><span>${T.pending?t("目前應繳","Due so far"):t("合計","Total")}</span><span class="amt">${usd(T.all)}</span></div>`;
     if(T.pending) h+=`<p class="note">${t(`還有 ${T.pending} 位待擲杯，擲杯後會加上庫錢的費用。`,`${T.pending} ${T.pending>1?"people have":"person has"} not cast yet; the bundles will be added after casting.`)}</p>`;
@@ -1279,7 +1283,7 @@ const dateText = iso => iso ? new Date(iso).toLocaleDateString(t("zh-TW","en-US"
 function chargeLinesOf(r, short){
   const T=r.totals||{};
   if(r.form==="lidou") return Object.values(T.byDou||{}).map(x=>[`${esc(x.name)}${x.count>1?` × ${x.count}`:""}`, x.amount]);
-  if(r.form==="huanku" && kuFixed(r.kuPrice)) return [[t(`還祿庫 × ${(r.ku||[]).length} 位 × $${r.kuPrice.each}`,`× ${(r.ku||[]).length} × $${r.kuPrice.each}`), T.all]];
+  if(r.form==="huanku" && kuFixed(r.kuPrice)) return [[t(`${kuWord(r.eventId)} × ${(r.ku||[]).length} 位 × $${r.kuPrice.each}`,`× ${(r.ku||[]).length} × $${r.kuPrice.each}`), T.all]];
   if(r.form==="huanku"){ const P=Object.assign({},KU_DEF,r.kuPrice||{}), n=(r.ku||[]).length;
     return [[t(`蓮花燈 × ${n} 位`,`Lotus Lamp × ${n}`), T.lotus], ...(T.bundles?[[t(`庫錢 ${T.bundles} 捆 × $${P.bundle}`,`Treasury money ${T.bundles} × $${P.bundle}`), T.bundleAmt]]:[])]; }
   if(r.form==="lamp") return CONFIG.lampForm.types.map(tp=>{ const n=(r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tp.name)).length;
@@ -1322,7 +1326,7 @@ function formHTML(r){
       ${kuFixed(r.kuPrice)?"":`<div class="f-pl"><span>${p.bundles==null?`<span class="wait">${t("待擲杯","Not yet cast")}</span>`:t(`庫錢 <b>${p.bundles}</b> 捆`,`<b>${p.bundles}</b> bundles`)}</span><span>${t("蓮花燈","Lotus Lamp")}</span></div>`}
     </div>`; }).join("");
   const sec = (title, body, cls) => body ? `<div class="f-sec${cls?" "+cls:""}"><h4>${title}</h4>${body}</div>` : "";
-  const docName = isLamp?t(`${recYear(r)} 點燈報名表`,`${recYear(r)} Lamp Registration`):isKuR?t("還祿庫登記表","Treasury Repayment & Blessing Form"):isDouR?t("禮斗報名表","Li Dou Registration"):t("法會報名表","Ceremony Registration");
+  const docName = isLamp?t(`${recYear(r)} 點燈報名表`,`${recYear(r)} Lamp Registration`):isKuR?(r.eventId==="dimu-huanku"?t("還祿庫登記表","Treasury Repayment & Blessing Form"):t(`${kuWord(r.eventId)}報名表`,`${kuWord(r.eventId)} Registration`)):isDouR?t("禮斗報名表","Li Dou Registration"):t("法會報名表","Ceremony Registration");
   const top = `<section class="regform">
     <div class="f-head f-band"><img class="f-logo" src="${logo}" alt="紐約花蓮慈惠堂">
       <div class="f-mid"><div class="f-title">${esc(recTitle(r))}${EN()?`<br><span style="font-size:.9em">${esc(recTitleZh(r))}</span>`:""}</div>
@@ -1331,7 +1335,7 @@ function formHTML(r){
     </div>
     ${sec(t("報名聯絡人","Contact"), `<div class="f-contact"><div><b>${esc(r.contact.name)}</b>　<span style="white-space:nowrap">${esc(r.contact.phone)}</span></div><div class="f-sub">${esc(r.contact.address)}</div></div>`, "f-sec-contact")}
     ${sec(isLamp?t("點燈名單與燈號","Lamps and lamp numbers"):t("蓮花福慧燈","Lotus Lamp"), persons?`<div class="f-people">${persons}</div>`:"")}
-    ${sec(t("還祿庫名單","People"), kus?`<div class="f-people">${kus}</div>`:"")}
+    ${sec(kuPeople(r.eventId), kus?`<div class="f-people">${kus}</div>`:"")}
     ${sec(t("禮斗名單","People"), dous?`<div class="f-people">${dous}</div>`:"")}
     ${sec(t("超渡牌位","Memorial tablets"), souls)}
     ${sec(t("供齋","Food offering"), meals)}
@@ -1362,7 +1366,7 @@ function formHTML(r){
   <section class="stub">
     <div class="f-head f-band"><img class="f-logo" src="${logo}" alt="紐約花蓮慈惠堂">
       <div class="f-mid stub-who"><span class="lbl">${t("報名聯絡人","Contact")}</span> <b>${esc(r.contact.name)}</b></div>
-      <div class="f-right"><div class="f-hr"><div class="f-ref stub-ref">${esc(r.ref)}</div><span class="lbl">${isLamp?t(`${recYear(r)} 點燈收執聯`,`${recYear(r)} Lamp Receipt`):isKuR?t("還祿庫收執聯","Treasury Repayment Receipt"):isDouR?t("禮斗收執聯","Li Dou Receipt"):t("收執聯","Receipt")}${isLamp?`<br>${t("憑此編號領取點燈卡","Show this No. to collect your lamp cards")}`:""}</span></div></div>
+      <div class="f-right"><div class="f-hr"><div class="f-ref stub-ref">${esc(r.ref)}</div><span class="lbl">${isLamp?t(`${recYear(r)} 點燈收執聯`,`${recYear(r)} Lamp Receipt`):isKuR?(r.eventId==="dimu-huanku"?t("還祿庫收執聯","Treasury Repayment Receipt"):t(`${kuWord(r.eventId)}收執聯`,`${kuWord(r.eventId)} Receipt`)):isDouR?t("禮斗收執聯","Li Dou Receipt"):t("收執聯","Receipt")}${isLamp?`<br>${t("憑此編號領取點燈卡","Show this No. to collect your lamp cards")}`:""}</span></div></div>
     </div>
     <div class="stub-list">${stubList}</div>
     <div class="f-total"><span class="tot-l">${t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${codeHTML(r)}</div>
@@ -1382,7 +1386,7 @@ function qrSVG(text){ try{ if(typeof qrcode==="function"){ const q=qrcode(0,"M")
 
 let CUR=null, CUR_MODE="new", LOOKUP_PHONE="";
 // 存成 PDF 時用網頁標題當檔名：每張報名表一個名字，例「2027點燈報名表_L261104-001_鄭煒平」
-const fileTitle = r => `${r.form==="lamp" ? recYear(r)+"點燈報名表" : r.form==="huanku" ? "還祿庫登記表" : r.form==="lidou" ? "禮斗報名表" : "法會報名表"}_${r.ref}_${String(r.contact&&r.contact.name||"").trim()}`.replace(/[\\/:*?"<>|\s]+/g,"");
+const fileTitle = r => `${r.form==="lamp" ? recYear(r)+"點燈報名表" : r.form==="huanku" ? (r.eventId==="dimu-huanku" ? "還祿庫登記表" : (KU_WORD[r.eventId]||["法會"])[0]+"報名表") : r.form==="lidou" ? "禮斗報名表" : "法會報名表"}_${r.ref}_${String(r.contact&&r.contact.name||"").trim()}`.replace(/[\\/:*?"<>|\s]+/g,"");
 // 列印前先用「列印時的樣式」量一次上半部高度，決定收執聯放同一張還是下一張的底部。
 // 做法：把 @media print 裡的規則複製一份，前面加上 html.pmeasure，量完就拿掉。
 // 紙張可用範圍：Letter 11 吋高，上下各留 0.6 吋 → 9.8 吋；iPhone 實際可用的比這少一點，所以抓 9.4 吋、多留一點空間。
@@ -1649,16 +1653,21 @@ const infoLink = e => infoUrl(e) ? `<a class="infolink" href="${esc(infoUrl(e))}
 function renderEvents(){
   const shownState = e => !["hidden","ended"].includes(effState(e));
   const kus=EVENTS().filter(e=>shownState(e)&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
-  $("kuCard").hidden = !kus.length;
-  $("kuList").innerHTML = kus.map(e=>{ const open=effState(e)==="open", P=kuPrice(e); return `<div class="event">
-      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
-      ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("還祿庫","Per person")}</span><span>${t(`每位 $${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
+  const home=$("lampCard").parentNode; home.querySelectorAll(".kucard").forEach(x=>x.remove());
+  kus.forEach(e=>{ const open=effState(e)==="open", P=kuPrice(e), I=KU_INFO[e.id], a=document.createElement("article");
+    a.className="formcard kucard"; a.id="kuCard-"+e.id;
+    a.innerHTML = `${I?`<div class="eyebrow">${esc(t(I.tag[0],I.tag[1]))}</div>`:""}<h2>${eventNameHtml(e)}</h2>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}
+      ${I?`<p class="desc">${esc(t(I.desc[0],I.desc[1]))}</p>`:""}
+      <div class="events"><div class="event">
+      ${open?"":`<b><span class="closedtag">${t("未開放","Closed")}</span></b>`}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`$${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
         :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
       ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
-      ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${t("登記還祿庫","Register")}</button>
+      ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${kuFixed(P)?t("我要報名","Register"):t("登記還祿庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放登記","Not open")}</button>`}
-    </div>`; }).join("");
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
+    </div></div>`;
+    home.appendChild(a); });
   const dous=EVENTS().filter(e=>shownState(e)&&evKind(e)==="lidou").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   $("douCard").hidden = !dous.length;
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
@@ -1676,7 +1685,7 @@ function renderEvents(){
   const best = list => list.map(evRank).sort(cmpRank)[0] || [9,0];
   const box=$("lampCard").parentNode;
   // 「我需要點什麼燈？」一律緊接在點燈卡片後面
-  [["lampCard",lampRank],["douCard",best(dous)],["kuCard",best(kus)],["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>{ box.appendChild($(id)); if(id==="lampCard") box.appendChild($("helpCard")); });
+  [["lampCard",lampRank],["douCard",best(dous)],...kus.map(e=>["kuCard-"+e.id,evRank(e)]),["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>{ box.appendChild($(id)); if(id==="lampCard") box.appendChild($("helpCard")); });
   // 所有法會都設為「不顯示」時，整張法會卡片收起來，首頁只剩點燈
   $("fahuiCard").hidden = !shown.length;
   $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");

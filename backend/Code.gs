@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS = {
     { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", date: "", status: "hidden" },
     { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還祿庫儀式", date: "", start: "2026-11-26", status: "open", price: { bundle: 8, lotus: 80 } },
     { id: "tianshe-huanku", kind: "huanku", name: "天赦日補財庫祈福法會", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
-    { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還祿庫儀式", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
+    { id: "kaitianmen-huanku", kind: "huanku", name: "開天門祭改消災法會", date: "", status: "hidden", price: { mode: "fixed", each: 88 } },
   ],
 };
 // 還祿庫（地母、禮斗、天赦日、開天門用的表）：每捆庫錢、每位蓮花燈的預設價格；每一場可以在後台各自設定
@@ -56,9 +56,9 @@ const BUILTIN_EVENTS = [
   { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-zhongyuan", name: "瑤池金母聖誕祈福消災超渡暨普渡大法會", price: { chaodu: 160, lotus: 60 } },
   { id: "dimu-huanku", kind: "huanku", name: "無上虛空地母元君聖誕暨啟建植福還祿庫儀式", price: { mode: "cast", bundle: 8, lotus: 80 } },
-  // 天赦日：一年好幾次，每次在後台改日期和開放期間；開天門：農曆六月初六。兩場預設每位 $88，後台可改
+  // 天赦日：一年好幾次，每次在後台改日期和開放期間；開天門：農曆四月初四。兩場預設每位 $88，後台可改
   { id: "tianshe-huanku", kind: "huanku", name: "天赦日補財庫祈福法會", price: { mode: "fixed", each: 88 } },
-  { id: "kaitianmen-huanku", kind: "huanku", name: "開天門植福還祿庫儀式", price: { mode: "fixed", each: 88 } },
+  { id: "kaitianmen-huanku", kind: "huanku", name: "開天門祭改消災法會", price: { mode: "fixed", each: 88 } },
 ];
 function applyBuiltins_(s) {
   BUILTIN_EVENTS.forEach(b => {
