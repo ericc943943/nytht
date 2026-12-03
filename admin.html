@@ -173,7 +173,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .tabseg .dot{color:#2e8b57;margin-left:3px}
 /* 報名項目：整齊的格子 */
 .itemgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-@media (max-width:560px){ .itemgrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+
 .itemgrid button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px 8px;font:inherit;font-weight:700;cursor:pointer;min-height:52px;line-height:1.3}
 .itemgrid button[aria-pressed="true"]{background:#356D82;border-color:#356D82;color:#fff}
 .itemgrid .dot{color:#2e8b57;margin-left:4px}
@@ -1629,7 +1629,7 @@ function renderSetTabs(){
   const d = SETUI.tab!=="items" && itemsDirty();
   $("setDirty").hidden = !d; if(d) $("setDirty").textContent = t("報名項目改了還沒儲存：回到「報名項目」按最下面的「儲存報名項目」。","Registration settings have unsaved changes: go back to \"Registration items\" and press Save.");
 }
-// 報名項目：一項一格，排成整齊的格子（電腦三欄、手機兩欄）：點燈、天赦日、開天門、地母、瑤池金母、春季禮斗、秋季禮斗、自己新增的，最後「＋ 新增項目」
+// 報名項目：一項一格，排成整齊的格子（一列三個）：點燈、天赦日、開天門、地母、瑤池金母、春季禮斗、秋季禮斗、自己新增的，最後「＋ 新增項目」
 const ITEM_ORDER = {"tianshe-huanku":1,"kaitianmen-huanku":2,"dimu-huanku":3,"2027-zhongyuan":4,"2027-spring-lidou":5,"2027-autumn-lidou":6};
 function renderItemTabs(){
   const dot = st => st==="open" ? `<span class="dot" title="${t("開放報名中","Open")}">●</span>` : "";
