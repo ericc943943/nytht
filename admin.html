@@ -362,6 +362,21 @@ details.log li{margin:2px 0}
 .unp{color:var(--red);font-weight:700}
 @media (max-width:480px){ .sheet{padding:16px 12px} }
 .sh-foot{margin-top:16px;font-size:.8rem;color:var(--muted);text-align:right}
+/* 電腦、平板：報表像試算表一樣攤開，字小一點，整張表盡量一次看完 */
+@media (min-width:700px){
+  .wrap:has(#reportView:not([hidden])){max-width:1320px}
+  .rpt-ctl{max-width:1280px}
+  .sheet{max-width:1280px;padding:18px 20px}
+  .sh-head h2{font-size:1.3rem}
+  .sh-sum{font-size:.9rem}
+  .rsec h3{font-size:1rem}
+  .rt{font-size:.82rem;line-height:1.35}
+  .rt th{font-size:.78rem}
+  .rt th,.rt td{padding:3px 6px}
+  .rt td.nm{font-size:.88rem}
+  .rt td.mono{font-size:.78rem}
+  .rt td.addr{white-space:nowrap}
+}
 @media print{
   @page{size:letter;margin:14mm 12mm}
   html,:root.big{font-size:12pt}
@@ -377,6 +392,7 @@ details.log li{margin:2px 0}
   .rt tfoot td{border-top-color:#000}
   .unp{color:#000}
   .tw{overflow:visible}
+  .rt{font-size:9pt;line-height:1.3}.rt th{font-size:8.5pt}.rt th,.rt td{padding:2px 4px}.rt td.nm{font-size:9.5pt}.rt td.mono{font-size:8.5pt}
   .rsec.pb{break-before:page}
   tr{break-inside:avoid}
   .rsec h3{break-after:avoid}
@@ -565,7 +581,7 @@ details.log li{margin:2px 0}
       <div id="rSortWrap"><div class="rlabel" data-en="Sort by">排列順序</div>
         <div class="seg" id="rSort" role="group" aria-label="排列順序"><button type="button" data-rsort="seat" data-en="Lamp number">依燈號</button><button type="button" data-rsort="ref" data-en="Signup order (families together)">依報名先後（一家人排一起）</button><button type="button" data-rsort="zodiac" data-en="Zodiac sign">依生肖</button></div></div>
       <div id="rPaidWrap"><div class="rlabel" data-en="Who to list?">要列出哪些人？</div>
-        <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (incl. unpaid)">全部（含未繳費）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button></div></div>
+        <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (incl. unpaid)">全部（含未繳費）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
       <div id="rDateWrap"><div class="rlabel" data-en="Only payments received on one day? <span class=&quot;hint&quot;>(leave blank for all days)</span>">只看某一天收的款？<span class="hint">（不選就是全部）</span></div>
         <div class="rdate"><input type="date" id="rDate" aria-label="收款日期"><button class="btn ghost small" id="rToday" type="button" data-en="Today">今天</button><button class="btn ghost small" id="rDateClr" type="button" data-en="All dates">全部日期</button></div></div>
       <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
@@ -1580,7 +1596,7 @@ const RKINDS = [
   ["money","收款總表","應收、已收、誰經手"],
   ["taisui","流年太歲表","各生肖犯太歲、制改"],
 ];
-const R = {kind:"lamp", scope:"", type:"all", paidOnly:false, date:"", sort:"seat", year:0};
+const R = {kind:"lamp", scope:"", type:"all", paidOnly:false, unpaidOnly:false, date:"", sort:"seat", year:0};
 const lampYears = () => [...new Set([curYear(), ...ROWS.filter(r=>r.form==="lamp").map(recYear)])].sort((a,b)=>b-a);
 // 有法會開放／暫停中，或已經有法會報名資料時，才顯示法會的三種報表
 const hasFahui = () => evList().some(e=>!["huanku","lidou"].includes(e.kind));
@@ -1613,6 +1629,7 @@ function rRows(){
   const sc = R.kind==="lamp" ? "lamp" : R.scope || "lamp";
   let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && dateOk(r, sc, R.edate) && (r.form!=="lamp" || recYear(r)===R.year)));   // 取消的不列
   if(R.paidOnly && R.kind!=="money") rs = rs.filter(r=>r.paid);
+  if(R.unpaidOnly && R.kind!=="money") rs = rs.filter(r=>balOf(r)>0);   // 未繳清：沒付或只付一部分
   return rs.slice().sort((a,b)=>a.submittedAt.localeCompare(b.submittedAt));
 }
 // 點燈名冊、蓮花福慧燈名冊共用：一人一列
@@ -1733,11 +1750,11 @@ function sheetHuanku(rs){
       rows.push([[n,"num"],[esc(p.name),"nm"],[esc(zText(p.zodiac||"")),"c"], [i?"":esc(r.contact.address||""),"addr"], i?"":[esc(r.contact.phone),"nw"],
         ...(FX?[]:[[kuFixed(r)?"—":p.bundles==null?`<span class="unp">${t("待擲杯","Not cast")}</span>`:p.bundles,"num"],[money(kuFixed(r)?0:pr.lotus),"num"]]),[p.bundles==null&&!kuFixed(r)?`${money(amt)}<small>＋</small>`:money(amt),"num"],
         i?["","num"]:[money(recvOf(r)),"num"], i?["","num"]:[balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:money(Math.max(0,balOf(r))),"num"], i?"":[esc(r.ref),"mono"]]); }); });
-  const recv=rs.reduce((a,r)=>a+recvOf(r),0), due=rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), pend=rs.reduce((a,r)=>a+kuPendN(r),0);
+  const recv=rs.reduce((a,r)=>a+recvOf(r),0), due=rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), pend=rs.reduce((a,r)=>a+kuPendN(r),0), wv=rs.reduce((a,r)=>a+waiveOf(r),0);
   const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("＋蓮花燈","+ Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
   const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td><td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
-  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt)}</b></span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
-    `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt)}</b></span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
+  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt-wv)}</b>${wv?`（已扣減免 ${money(wv)}）`:""}</span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
+    `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt-wv)}</b>${wv?` (after ${money(wv)} waived)`:""}</span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
   return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上庫錢。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
 }
 // 收款總表：以「每一次收款」為單位（一份報名可以分好幾次收）
@@ -1859,14 +1876,14 @@ function renderReport(){
   $("rSort").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rsort===R.sort));
   $("rType").innerHTML = [["all",t("依燈種分開","Separate by lamp type")],["sum",t("總表（一人一列）","Summary (one row per person)")],...LAMP_TYPES.map(x=>[x,lampDisp(x)])].map(([v,nm])=>`<button type="button" data-rt="${esc(v)}" aria-pressed="${R.type===v}">${esc(nm)}</button>`).join("");
   $("rPaidWrap").hidden = R.kind==="money" || TS;
-  $("rPaid").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", (b.dataset.rp==="paid")===R.paidOnly));
+  $("rPaid").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rp===(R.paidOnly?"paid":R.unpaidOnly?"unpaid":"all")));
   $("rDateWrap").hidden = R.kind!=="money"; $("rDate").value = R.date;
   // 清單
   const rs = rRows();
   const s = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, taisui:sheetTaisui})[R.kind](rs);
   const now = new Date();
   const demoTxt = DEMO?t("示範資料","Demo data"):"";
-  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), R.kind==="money"?"":(R.paidOnly?t("只列已繳清","Paid only"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
+  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), R.kind==="money"?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
   $("sheet").innerHTML = `<div class="sh-head"><div class="sh-org">${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple 紐約花蓮慈惠堂")}</div><h2>${esc(s.title)}</h2><div class="sh-sub">${sub}</div></div>
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
@@ -2154,7 +2171,7 @@ $("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-red]
 $("rType").addEventListener("click", e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; R.type=b.dataset.rt; renderReport(); });
 $("rYear").addEventListener("click", e=>{ const b=e.target.closest("[data-ry]"); if(!b) return; R.year=Number(b.dataset.ry); renderReport(); });
 $("rSort").addEventListener("click", e=>{ const b=e.target.closest("[data-rsort]"); if(!b) return; R.sort=b.dataset.rsort; renderReport(); });
-$("rPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-rp]"); if(!b) return; R.paidOnly=b.dataset.rp==="paid"; renderReport(); });
+$("rPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-rp]"); if(!b) return; R.paidOnly=b.dataset.rp==="paid"; R.unpaidOnly=b.dataset.rp==="unpaid"; renderReport(); });
 $("rDate").addEventListener("change", e=>{ R.date=e.target.value; renderReport(); });
 $("rToday").addEventListener("click", ()=>{ R.date=ymd(new Date()); renderReport(); });
 $("rDateClr").addEventListener("click", ()=>{ R.date=""; renderReport(); });
