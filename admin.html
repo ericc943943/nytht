@@ -91,6 +91,15 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hohand{display:grid;gap:10px;border:2px solid #356D82;border-radius:12px;padding:12px 14px;background:#eef5f7}
 .hohand h4{margin:0;font-size:1.05rem}
 .hohand input[type=password]{min-height:3.2rem;font-size:1.4rem;letter-spacing:.3em;padding:0 12px;border:2px solid var(--line);border-radius:10px;max-width:12em}
+/* 款項在哪裡：點開看每一筆，小字寫點收的人和日期 */
+.howtog{background:none;border:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.howtog .hn{color:var(--muted);font-size:.85rem;font-weight:400;margin-left:4px}
+tr.howsub td{font-size:.88rem;background:#fafbfc}
+tr.howsub td.nm{padding-left:1.6em}
+.howst{display:block;color:var(--muted);font-size:.82rem}
+.horec details{margin-top:4px} .horec summary{color:var(--muted);font-size:.88rem;cursor:pointer}
+.horec .howl{display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding:5px 0;font-size:.88rem}
+@media print{tr.howsub{display:none}}
 /* 交款與入帳紀錄：手機上改成一筆一張小卡 */
 .horecs{display:none}
 @media (max-width:640px){
@@ -1698,7 +1707,7 @@ const paidCell = r => r.paid ? [t("已繳","Paid"),"c"] : recvOf(r)>0 ? [`<span 
 function table(head, rows, foot){
   const cell = (x,tag) => Array.isArray(x) ? `<${tag} class="${x[1]}">${x[0]}</${tag}>` : `<${tag}>${x}</${tag}>`;
   return `<div class="tw"><table class="rt"><thead><tr>${head.map(h=>cell(h,"th")).join("")}</tr></thead><tbody>${
-    rows.length ? rows.map(c=>c.grp?`<tr class="grp ${c.cls||""}"><td colspan="${head.length}">${c.grp}</td></tr>`:`<tr>${c.map(x=>cell(x,"td")).join("")}</tr>`).join("")
+    rows.length ? rows.map(c=>c.grp?`<tr class="grp ${c.cls||""}"><td colspan="${head.length}">${c.grp}</td></tr>`:`<tr${c.cls?` class="${c.cls}"`:""}${c.attr||""}>${c.map(x=>cell(x,"td")).join("")}</tr>`).join("")
                 : `<tr><td colspan="${head.length}" class="none">${t("目前沒有","None yet")}</td></tr>`}</tbody>${foot||""}</table></div>`;
 }
 function rRows(){
@@ -2059,25 +2068,45 @@ function hoItemHTML(i, grp){
 }
 // 款項在哪裡：各經手人手上、交款待確認、堂主手上（未入帳）、已入帳，各分現金和支票
 // 手機上：款項在哪裡改成一列一張小卡（表格太寬）
-function hoWhereCards(items){
-  const card=(name,l)=>{ const x=hoSum(l); return `<div class="horec"><div class="r1"><span>${name}</span><span>${money(x.all)}</span></div>
-    <div class="r2">${t("現金","Cash")} ${money(x.cash)}・${t("支票","Checks")} ${x.n}${t(" 張 "," × ")}${money(x.check)}</div></div>`; };
-  const by={}; items.filter(i=>i.state==="held").forEach(i=>{ const h=i.holder||i.by; (by[h.id]=by[h.id]||{name:h.name,l:[]}).l.push(i); });
-  return [...Object.keys(by).map(k=>card(esc(by[k].name),by[k].l)), card(t("（待點收）","(Waiting to be checked)"),items.filter(i=>i.state==="pending")),
-    card(`<b>${t("已點收、待入帳","Checked in, not deposited")}</b>`,items.filter(i=>i.state==="boss")), card(t("已入帳","Deposited"),items.filter(i=>i.state==="banked"))].join("");
+// 每一筆的小字：點收的人和日期；沒經過點收、直接算點收的人手上的（例：堂主自己收的）寫「某某自收」
+const hoMD = iso => { const d=new Date(iso); return isNaN(d) ? "" : `${d.getMonth()+1}/${d.getDate()}`; };
+const hoStTxt = i => i.to ? t(`點收：${esc(i.to)} ${i.stAt?hoMD(i.stAt):""}`,`Checked in by ${esc(i.to)} ${i.stAt?hoMD(i.stAt):""}`).trim()
+  : (i.state==="boss" ? t(`${esc(i.by.name)}自收 ${i.at?hoMD(i.at):""}`,`Collected by ${esc(i.by.name)} ${i.at?hoMD(i.at):""}`).trim() : "");
+// 分組：還在誰手上（held，照 holder）→ 待點收 → 已點收、待入帳（照點收的人）→ 已入帳
+function hoWhereGroups(items, mineOnly){
+  const G=[], byKey=(list,keyOf,label)=>{ const m={}; list.forEach(i=>{ const k=keyOf(i); (m[k.id]=m[k.id]||{name:k.name,l:[]}).l.push(i); });
+    Object.keys(m).forEach(k=>G.push({name:label(esc(m[k].name)), l:m[k].l})); };
+  const held=items.filter(i=>i.state==="held"), boss=items.filter(i=>i.state==="boss");
+  if(mineOnly) G.push({name:t("還在我手上","Still with me"), l:held}); else byKey(held, i=>i.holder||i.by, n=>n);
+  G.push({name:t("（待點收）","(Waiting to be checked)"), l:items.filter(i=>i.state==="pending")});
+  if(mineOnly) G.push({name:t("已交付","Handed over"), l:items.filter(i=>i.state==="boss"||i.state==="banked")});
+  else { const bl=t("已點收、待入帳","Checked in, not deposited");
+    if(boss.length) byKey(boss, i=>{ const n=i.to||i.by.name; return {id:"n:"+n,name:n}; }, n=>`<b>${bl}｜${n}</b>`);
+    else G.push({name:`<b>${bl}</b>`, l:[]});
+    G.push({name:t("已入帳","Deposited"), l:items.filter(i=>i.state==="banked")}); }
+  return G;
+}
+let HOW_N=0;   // 點開明細用的編號
+const hoTog = (g,name,n) => n ? `<button class="howtog" type="button" data-howd="${g}" aria-expanded="false">${name}<span class="hn">${n}${t(" 筆 ▸"," ▸")}</span></button>` : name;
+// 手機上：款項在哪裡改成一列一張小卡（表格太寬）
+function hoWhereCards(items, mineOnly){
+  return hoWhereGroups(items, mineOnly).map(g=>{ const x=hoSum(g.l), st=g.l.filter(i=>i.state!=="banked");
+    return `<div class="horec"><div class="r1"><span>${g.name}</span><span>${money(x.all)}</span></div>
+    <div class="r2">${t("現金","Cash")} ${money(x.cash)}・${t("支票","Checks")} ${x.n}${t(" 張 "," × ")}${money(x.check)}</div>
+    ${st.length?`<details><summary>${t(`明細（${st.length} 筆）`,`Details (${st.length})`)}</summary>${st.map(i=>`<div class="howl"><span>${hoKindTxt(i)}・${hoDesc(i)}${hoStTxt(i)?`<span class="howst">${hoStTxt(i)}</span>`:""}</span><span>${money(i.amount)}</span></div>`).join("")}</details>`:""}</div>`; }).join("");
 }
 function hoWhereTable(items, mineOnly){
-  const row=(name,l)=>{ const x=hoSum(l); return [[name,"nm"],[money(x.cash),"num"],[`${x.n}${t(" 張 "," × ")}${money(x.check)}`,"num"],[money(x.all),"num"]]; };
   const rows=[];
-  if(mineOnly) rows.push(row(t("還在我手上","Still with me"),items.filter(i=>i.state==="held")));
-  else { const by={}; items.filter(i=>i.state==="held").forEach(i=>{ const h=i.holder||i.by; (by[h.id]=by[h.id]||{name:h.name,l:[]}).l.push(i); });
-    Object.keys(by).forEach(k=>rows.push(row(esc(by[k].name),by[k].l))); }
-  rows.push(row(t("（待點收）","(Waiting to be checked)"),items.filter(i=>i.state==="pending")));
-  if(mineOnly) rows.push(row(t("已交付","Handed over"),items.filter(i=>i.state==="boss"||i.state==="banked")));
-  else { rows.push(row(`<b>${t("已點收、待入帳","Checked in, not deposited")}</b>`,items.filter(i=>i.state==="boss")));
-    rows.push(row(t("已入帳","Deposited"),items.filter(i=>i.state==="banked"))); }
+  hoWhereGroups(items, mineOnly).forEach(g=>{ const x=hoSum(g.l), d=g.l.filter(i=>i.state!=="banked"), id="hw"+(++HOW_N);   // 已入帳的筆數多，不展開
+    rows.push([[hoTog(id,g.name,d.length),"nm"],[money(x.cash),"num"],[`${x.n}${t(" 張 "," × ")}${money(x.check)}`,"num"],[money(x.all),"num"]]);
+    d.forEach(i=>{ const r=[[`${hoKindTxt(i)}・${hoDesc(i)}${hoStTxt(i)?`<span class="howst">${hoStTxt(i)}</span>`:""}`,"nm"],[i.kind==="cash"?money(i.amount):"","num"],[i.kind==="check"?money(i.amount):"","num"],["","num"]];
+      r.cls="howsub"; r.attr=` data-howg="${id}" hidden`; rows.push(r); }); });
   return table([t("在誰手上","Held by"),[t("現金","Cash"),"num"],[t("支票","Checks"),"num"],[t("合計","Total"),"num"]], rows);
 }
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-howd]"); if(!b) return;
+  const open=b.getAttribute("aria-expanded")!=="true"; b.setAttribute("aria-expanded",open);
+  b.querySelector(".hn").textContent = b.querySelector(".hn").textContent.replace(/[▸▾]/, open?"▾":"▸");
+  document.querySelectorAll(`[data-howg="${b.dataset.howd}"]`).forEach(r=>r.hidden=!open); });
 // 報表用：這張報名表的款走到哪裡了（待確認／已交／已入帳；還在經手人手上就不標）
 let HO_RPT=null;
 function hoRefTag(ref){
