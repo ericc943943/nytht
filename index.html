@@ -1667,7 +1667,7 @@ function evWhen(e){
 // 首頁分頁：開放（或即將開放）的項目一項一個分頁，只有一項就不顯示分頁
 // 網址 ?tab=lamp／lidou／tianshe／kaitianmen／dimu／fahui（fahui＝第一個不是點燈的）／pudu…
 const TAB_SLUG = {"lampCard":"lamp","douCard":"lidou","kuCard-dimu-huanku":"dimu","kuCard-tianshe-huanku":"tianshe","kuCard-kaitianmen-huanku":"kaitianmen","fahuiCard":"events"};
-const SHORT_EV = {"2027-zhongyuan":["普渡法會","Pudu"],"2027-spring-lidou":["春季禮斗","Li Dou"],"2027-autumn-lidou":["秋季禮斗","Li Dou"],"dimu-huanku":["地母法會","Di Mu"],"tianshe-huanku":["天赦日","Tian She Ri"],"kaitianmen-huanku":["開天門","Kai Tian Men"]};
+const SHORT_EV = {"2027-zhongyuan":["母娘法會","Golden Mother"],"2027-spring-lidou":["春季禮斗","Li Dou"],"2027-autumn-lidou":["秋季禮斗","Li Dou"],"dimu-huanku":["地母法會","Di Mu"],"tianshe-huanku":["天赦日","Tian She Ri"],"kaitianmen-huanku":["開天門","Kai Tian Men"]};
 const shortOf = e => (e.short||"").trim() || (SHORT_EV[e.id] ? t(SHORT_EV[e.id][0],SHORT_EV[e.id][1]) : eventName(e));
 // 網址要的分頁（設定讀完以前可能還沒有那一項，所以一直記著）；HOME_TAB＝信眾自己點的分頁
 const URL_TAB = (()=>{ try{ return (new URLSearchParams(location.search).get("tab")||"").toLowerCase(); }catch(e){ return ""; } })();
