@@ -241,6 +241,7 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .addnote{background:var(--red-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:500}
 .profbox{background:var(--red-soft);border-radius:12px;padding:14px 16px;margin:4px 0 8px}
 .owenote{border:1.5px solid #d9b98a;background:#fff8ec;border-radius:12px;padding:12px 16px;margin:8px 0}
+.evnote.daynote{background:#fff8ec;border:1.5px solid #d9b98a}
 .profbox b{display:block;font-size:1.05rem;margin-bottom:4px}
 .profbox .pl{margin:2px 0}
 .profbox .btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
@@ -1011,7 +1012,7 @@ const VIEWS = {
     </div>`).join("")}
     <button class="btn add" data-add="meals" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  review(){ return `<h2>${t("請核對資料","Please review")}</h2><p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
+  review(){ return `<h2>${t("請核對資料","Please review")}</h2>${!isLampForm() && isEvDay(curEvent()) ? `<div class="owenote daynote" role="status">${dayNote()}</div>` : ""}<p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
     ${summaryHTML(true)}
     <div class="field" style="margin-top:18px"><label for="f-note">${t("備註","Notes")}<span class="hint">${t("（選填）"," (optional)")}</span></label>
       <textarea id="f-note" data-path="note">${esc(S.note)}</textarea></div>
@@ -1577,6 +1578,8 @@ function showRecord(r, mode){
       + (r.code ? t(`核對碼 ${r.code}，請記下來（只顯示這一次）。`,` Your receipt code is ${r.code} — please write it down (shown only this once).`) : "");
   if(!r.paid && r.received>0 && !r.cancelled) m += t(`　已收 $${r.received}，還差 $${r.balance}。`,` Paid so far: $${r.received}; still due: $${r.balance}.`);
   if(wl && !r.cancelled) m += t("　標示「候補」的燈目前已額滿，堂裡會另外安排，再與您聯絡。"," Lamps marked \"Waitlist\" are currently full; the temple will arrange a spot and contact you.");
+  const evR = r.form!=="lamp" && EVENTS().find(e=>e.id===r.eventId);
+  if(evR && isEvDay(evR) && !r.paid && !r.cancelled && (r.eventDate||evR.start)===evR.start) m += "　" + dayNote();
   msg.textContent = m; msg.classList.toggle("warn", !!r.cancelled);
   $("editBtn").hidden = !!(r.paid || r.cancelled || r.received>0);
   $("ctBtn").hidden = !(r.paid || r.received>0) || !!r.cancelled;
@@ -1676,6 +1679,9 @@ function applyHomeTabs(){
 }
 document.addEventListener("click", e=>{ const b=e.target.closest("[data-hometab]"); if(!b) return; HOME_TAB=b.dataset.hometab; applyHomeTabs();
   const bar=$("homeTabs"); if(bar.getBoundingClientRect().top<0) bar.scrollIntoView({block:"start"}); });
+// 法會當天報名：提醒法會開始前到堂裡繳費；不能去要打電話給堂裡（今天在這一場的日期之間）
+const isEvDay = e => !!(e && e.start) && ymdNow()>=e.start && ymdNow()<=(e.end||e.start);
+const dayNote = () => t(`今天是法會當天。請在法會開始前到堂裡現場繳費；如果今天不克前往，請務必致電 ${CONFIG.phone} 通知堂裡，討論因應辦法。`,`Today is the ceremony day. Please pay at the temple before the ceremony begins. If you cannot come today, please be sure to call the temple at ${CONFIG.phone} to discuss what to do.`);
 // 官網說明頁（後台設定網址；沒設定就不顯示）
 const infoUrl = e => { const u=String(e&&e.info||"").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; };
 const infoLink = e => infoUrl(e) ? `<a class="infolink" href="${esc(infoUrl(e))}" target="_blank" rel="noopener">${t("了解更多 ›","Learn more ›")}</a>` : "";
@@ -1691,7 +1697,7 @@ function renderEvents(){
       ${open?"":`<b><span class="closedtag">${t("未開放","Closed")}</span></b>`}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`$${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
         :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote()}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${kuFixed(P)?t("我要報名","Register"):t("登記還祿庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
@@ -1702,7 +1708,7 @@ function renderEvents(){
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
       <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       <ul class="items"><li><span>${t(`斗燈 ${L.length} 種`,`${L.length} kinds of Dou lamps`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote()}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="lidou-${esc(e.id)}" type="button">${t("報名禮斗","Register")}</button>
         <p class="note" data-resume="lidou-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="lidou-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
@@ -1722,7 +1728,7 @@ function renderEvents(){
   $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
       <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${fpSame?"":`<div class="when">${t(`超渡牌位 $${P.chaodu}・蓮花福慧燈 $${P.lotus}`,`Tablet $${P.chaodu} · Lotus Lamp $${P.lotus}`)}</div>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote()}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${t("報名這場法會","Register for this ceremony")}</button>`
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
