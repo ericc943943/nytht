@@ -149,6 +149,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .tabs button small{font-size:.78rem;color:var(--muted)}
 .tabs button small .red{color:var(--red);font-weight:700}
 .tabs button[aria-selected="true"]{background:#356D82;border-color:#356D82;color:#fff}
+.tabs button.tmore{border-style:dashed;color:var(--muted)}
 .tabs button[aria-selected="true"] small{color:#dfeef3}
 .tabs button[aria-selected="true"] small .red{color:#ffd9d4}
 .subtabs{display:flex;flex-wrap:wrap;gap:8px}
@@ -765,7 +766,7 @@ const kuPending = r => r.form==="huanku" && !kuFixed(r) && (r.ku||[]).some(p=>p.
 const kuPendN = r => r.form==="huanku" && !kuFixed(r) ? (r.ku||[]).filter(p=>p.bundles==null).length : 0;
 
 /* ================= 狀態 ================= */
-let ROWS = [], F = {q:"", paid:"all", form:"all", item:"all"}, confirming = null, KUED = null;
+let ROWS = [], F = {q:"", paid:"all", form:"all", item:"all", year:null, older:false}, confirming = null, KUED = null;
 const LAMP_TYPES = ["光明燈","文昌燈","太歲燈","財神燈"];   // 照燈種代碼 01、02、03、05
 // 燈名一律三個字；舊資料的全名也換成三個字顯示
 const lampShort = t => String(t).replace("個人光明燈","光明燈").replace("五路財神燈","財神燈");
@@ -775,7 +776,10 @@ const FAHUI_ITEMS = ["超渡牌位","蓮花福慧燈","供齋"];
 // 同一個項目的不同場次（天赦日一年好幾次、每年的地母）用日期分開看：報名時記下活動日期 eventDate
 const occOf = r => r.eventDate || "";
 const dateLbl = d => d ? d.split("-").map(Number).join("/") : t("未記日期","No date");
-function evDates(id){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
+// 法會、還祿庫、禮斗的分頁照年份分（例：地母法會 2026）：年份看場次的國曆日期，沒記日期就看報名日期
+const evYear = r => Number((occOf(r)||r.submittedAt||"").slice(0,4)) || new Date().getFullYear();
+const yearOk = r => F.year==null || r.form==="lamp" || evYear(r)===F.year;
+function evDates(id){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id && (id!==F.form || yearOk(r))).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
 function defDate(id){ const ds=evDates(id), st=(SETTINGS.events.find(e=>e.id===id)||{}).start||""; return ds.includes(st)?st:ds[0]; }
 // 選定的場次（日期）：項目只有一個場次時是 null（不分）；"*"＝全部場次
 function pickDate(id, cur){ const ds=evDates(id); if(ds.length<2) return null; return cur==="*"||ds.includes(cur) ? cur : defDate(id); }
@@ -995,7 +999,7 @@ function render(){
   const res = ROWS.map(r=>[r,match(r,F.q)]).filter(([r,m])=>m
       && (F.paid==="void" ? r.cancelled : F.paid==="nocard" ? !r.cancelled && r.paid && r.form==="lamp" && !r.cardAt : F.paid==="kupend" ? !r.cancelled && kuPending(r)
           : !r.cancelled && (F.paid==="all" || (F.paid==="paid")===!!r.paid))
-      && inTab(r,F.form) && dateOk(r,F.form,F.date) && hasItem(r,F.item))
+      && inTab(r,F.form) && yearOk(r) && dateOk(r,F.form,F.date) && hasItem(r,F.item))
     .sort((a,b)=>b[0].submittedAt.localeCompare(a[0].submittedAt));
   const unpaid = res.filter(([r])=>!r.paid);
   const unpaidAmt = money(unpaid.reduce((a,[r])=>a+Math.max(0,balOf(r)),0));
@@ -1011,13 +1015,22 @@ function renderTabs(){
   const ds = F.date==null ? [] : evDates(F.form);
   $("dtabs").hidden = !ds.length;
   $("dtabs").innerHTML = ds.length ? `<span class="dlbl">${t("場次","Date")}</span>` + [...ds.map(d=>[d,dateLbl(d)]),["*",t("全部場次","All dates")]].map(([v,nm])=>{
-    const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===F.form && (v==="*"||occOf(r)===v)).length;
+    const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===F.form && yearOk(r) && (v==="*"||occOf(r)===v)).length;
     return `<button type="button" data-date="${esc(v)}" aria-pressed="${F.date===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join("") : "";
   const evs=SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
-  const tabs=[["all",t("全部","All")],["lamp",`${t("點燈","Lamps")} ${curYear()}`],...evs.map(e=>[e.id,evShort(e)])];
-  const cnt=tb=>{ if(LOADING) return t("載入中…","Loading…"); const rs=ROWS.filter(r=>inTab(r,tb)&&!r.cancelled); const u=rs.filter(r=>!r.paid).length;
+  // 每個項目一年一格；一定顯示今年以後的、還有人未繳清的、正在看的，其他舊年份收進「更早」
+  const thisY=new Date().getFullYear(), tabs=[["all",null,t("全部","All")],["lamp",null,`${t("點燈","Lamps")} ${curYear()}`]], older=[];
+  const rsOf=(id,y)=>ROWS.filter(r=>!r.cancelled && (id==="all" || inTab(r,id)) && (y==null || evYear(r)===y));
+  evs.forEach(e=>{ const ys=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===e.id).map(evYear))];
+    const sy=Number((e.start||"").slice(0,4)); if(sy && !ys.includes(sy)) ys.push(sy);   // 新的一場開放報名了，還沒人報也先有一格
+    if(!ys.length) ys.push(thisY);
+    ys.sort((a,b)=>b-a).forEach(y=>{ const tb=[e.id,y,`${evShort(e)} ${y}`];
+      (y>=thisY || rsOf(e.id,y).some(r=>!r.paid) || (F.form===e.id && F.year===y) ? tabs : older).push(tb); }); });
+  const cnt=(id,y)=>{ if(LOADING) return t("載入中…","Loading…"); const rs=rsOf(id,y); const u=rs.filter(r=>!r.paid).length;
     return t(`${rs.length} 筆`,`${rs.length}`)+(u?`・<span class="red">${t(`${u} 未繳清`,`${u} unpaid`)}</span>`:""); };
-  $("tabs").innerHTML=tabs.map(([v,nm])=>`<button type="button" role="tab" data-tab="${esc(v)}" aria-selected="${F.form===v}"><b>${esc(nm)}</b><small>${cnt(v)}</small></button>`).join("");
+  const btn=([v,y,nm])=>`<button type="button" role="tab" data-tab="${esc(v)}"${y!=null?` data-year="${y}"`:""} aria-selected="${F.form===v && (y==null || F.year===y)}"><b>${esc(nm)}</b><small>${cnt(v,y)}</small></button>`;
+  $("tabs").innerHTML=tabs.map(btn).join("") + (older.length ? (F.older ? older.map(btn).join("") : "")
+    + `<button type="button" class="tmore" data-older="1"><b>${F.older?t("收起 ◂","Hide ◂"):t("更早 ▸","Older ▸")}</b><small>${F.older?"":t(`${older.length} 個`,`${older.length}`)}</small></button>` : "");
   const evK = SETTINGS.events.find(e=>e.id===F.form);
   const items = F.form==="all" || (evK && ["huanku","lidou"].includes(evK.kind)) ? [] : F.form==="lamp" ? LAMP_TYPES : FAHUI_ITEMS;
   // 狀態按鈕跟著分頁：「未領卡」只在點燈、「待擲杯」只在擲杯計價的還祿庫（例：地母法會）
@@ -1068,7 +1081,8 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && SCAN) stopScan(
 $("clearQ").addEventListener("click", ()=>{ $("q").value=""; F.q=""; $("clearQ").hidden=true; render(); $("q").focus(); });
 $("segPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-paid]"); if(!b) return; F.paid=b.dataset.paid;
   $("segPaid").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
-$("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.item="all"; F.date=null; confirming=null; render(); });
+$("tabs").addEventListener("click", e=>{ if(e.target.closest("[data-older]")){ F.older=!F.older; renderTabs(); return; }
+  const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.year=b.dataset.year?Number(b.dataset.year):null; F.item="all"; F.date=null; confirming=null; render(); });
 $("dtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-date]"); if(!b) return; F.date=b.dataset.date; confirming=null; render(); });
 $("subtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-item]"); if(!b) return; F.item=b.dataset.item; confirming=null; render(); });
 $("list").addEventListener("click", async e=>{
@@ -2044,7 +2058,7 @@ $("logBack").addEventListener("click", ()=>{ $("logView").hidden=true; $("mainVi
 $("logTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-lt]"); if(!b) return; LG.tab=b.dataset.lt; if(LG.tab!=="reg" && !LG.audit) loadAudit(); else renderLog(); });
 $("logKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-lk]"); if(!b) return; LG.kind=b.dataset.lk; renderLog(); });
 $("logList").addEventListener("click", e=>{ const b=e.target.closest("[data-open]"); if(!b) return;
-  $("logView").hidden=true; $("mainView").hidden=false; F.form="all"; F.item="all"; F.paid="all";
+  $("logView").hidden=true; $("mainView").hidden=false; F.form="all"; F.year=null; F.item="all"; F.paid="all";
   document.querySelectorAll("#segPaid button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.paid==="all"));
   $("q").value=b.dataset.open; $("q").dispatchEvent(new Event("input")); window.scrollTo(0,0); });
 $("rPrint").addEventListener("click", ()=>window.print());
