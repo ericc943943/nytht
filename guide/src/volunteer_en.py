@@ -11,7 +11,7 @@ MANUAL = {
     "back": ("/admin", "← Back to admin"),
     "other_lang": ("/guide/volunteer", "中文"),
     "pdf_name": "Volunteer_Manual",
-    "updated": "November 2026",
+    "updated": "December 2026",
 }
 
 SECTIONS = [

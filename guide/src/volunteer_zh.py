@@ -10,7 +10,7 @@ MANUAL = {
     "back": ("/admin", "← 回後台"),
     "other_lang": ("/guide/volunteer-en", "English"),
     "pdf_name": "報名後台_義工手冊",
-    "updated": "2026 年 11 月",
+    "updated": "2026 年 12 月",
 }
 
 def img(name, cls="shot", alt=""):

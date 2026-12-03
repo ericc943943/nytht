@@ -10,7 +10,7 @@ MANUAL = {
     "back": ("/", "← 回報名首頁"),
     "other_lang": ("/guide/en", "English"),
     "pdf_name": "慈惠堂線上報名使用說明",
-    "updated": "2026 年 11 月",
+    "updated": "2026 年 12 月",
 }
 
 SECTIONS = [

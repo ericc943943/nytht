@@ -11,7 +11,7 @@ MANUAL = {
     "back": ("/", "← Registration home"),
     "other_lang": ("/guide", "中文"),
     "pdf_name": "Tsu_Hui_Temple_Online_Registration_Guide",
-    "updated": "November 2026",
+    "updated": "December 2026",
 }
 
 SECTIONS = [

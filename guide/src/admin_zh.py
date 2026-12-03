@@ -12,7 +12,7 @@ MANUAL = {
     "footer": "紐約花蓮慈惠堂　報名後台　管理手冊（內部使用）",
     "back": ("/admin", "← 回後台"), "other_lang": ("", ""),
     "pdf_name": "報名後台_管理手冊",
-    "updated": "2026 年 11 月",
+    "updated": "2026 年 12 月",
 }
 
 SECTIONS = [
