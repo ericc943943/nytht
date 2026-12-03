@@ -1449,7 +1449,9 @@ function evPriceHTML(e, i, used){
   if(e.kind!=="huanku"){ const P=Object.assign({chaodu:160, lotus:60}, e.price||{});
     return `<div class="evprice"><label>${t("超渡牌位","Memorial tablet")} $<input data-ev="${i}" data-pf="chaodu" value="${esc(P.chaodu)}" inputmode="decimal"></label><label>${t("蓮花福慧燈","Lotus Lamp")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label><span class="hint">${t("供齋：功德金隨喜","Food offering: any amount")}</span></div>`; }
   const P=Object.assign({bundle:8,lotus:80},e.price||{}), fx=P.mode==="fixed";
-  return `<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯（捆數）","By casting (bundles)")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(fx?"fixed":"cast")===v}"${(used||e.builtin)&&(fx?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>
+  // 內建的項目計價方式固定（天赦日、開天門每位固定價；地母擲杯算捆數），不給選
+  const fixedMode = e.builtin && ["tianshe-huanku","kaitianmen-huanku","dimu-huanku"].includes(e.id);
+  return `${fixedMode?"":`<div class="seg evkind" role="group" aria-label="${t("計價方式","Pricing")}">${[["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯（捆數）","By casting (bundles)")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mode="${v}" aria-pressed="${(fx?"fixed":"cast")===v}"${(used||e.builtin)&&(fx?"fixed":"cast")!==v?" disabled":""}>${lb}</button>`).join("")}</div>`}
     ${fx?`<div class="evprice"><label>${t("每位","Per person")} $<input data-ev="${i}" data-pf="each" value="${esc(P.each??"")}" inputmode="decimal"></label></div>`
       :`<div class="evprice"><label>${t("庫錢每捆","Per bundle")} $<input data-ev="${i}" data-pf="bundle" value="${esc(P.bundle)}" inputmode="decimal"></label><label>${t("蓮花燈每位","Lotus Lamp per person")} $<input data-ev="${i}" data-pf="lotus" value="${esc(P.lotus)}" inputmode="decimal"></label></div>`}`;
 }
