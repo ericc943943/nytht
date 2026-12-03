@@ -75,10 +75,11 @@ html[lang="en"] .slip-head .doc{letter-spacing:.03em;font-size:1.1rem}
 .hero h1{font-size:1.75rem;margin:8px 0 12px;color:var(--red)}
 .hero p{margin:0 auto;max-width:30em;color:var(--muted)}
 .services{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:28px 0}
-.hometabs{display:flex;gap:8px;overflow-x:auto;margin:22px 0 -14px;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+/* 首頁分頁：一樣寬、平均分整列；超過 4 個換行 */
+.hometabs{display:grid;gap:10px;margin:22px 0 -12px}
 .hometabs[hidden]{display:none}
-.hometabs button{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;font-size:1.02rem;color:var(--ink,#2a2520);cursor:pointer}
-.hometabs button[aria-selected="true"]{background:#356D82;border-color:#356D82;color:#fff}
+.hometabs button{min-width:0;border:2px solid #356D82;background:#fff;border-radius:14px;padding:14px 8px;font:inherit;font-weight:700;font-size:1.12rem;color:#356D82;cursor:pointer;box-shadow:0 2px 6px rgba(53,109,130,.12);line-height:1.3}
+.hometabs button[aria-selected="true"]{background:#356D82;color:#fff;box-shadow:0 3px 10px rgba(53,109,130,.3)}
 .services .offtab{display:none!important}
 .svc{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
 .svc .num{grid-row:span 3;font-family:var(--serif);font-size:1.3rem;color:var(--red);width:1.6em;height:1.6em;border-radius:50%;background:var(--red-soft);display:grid;place-items:center}
@@ -1681,7 +1682,7 @@ function applyHomeTabs(){
   let bar=$("homeTabs"); if(!bar){ bar=document.createElement("div"); bar.id="homeTabs"; bar.className="hometabs"; bar.setAttribute("role","tablist"); box.parentNode.insertBefore(bar, box); }
   if(cards.length<2){ bar.hidden=true; box.querySelectorAll(".formcard").forEach(c=>c.classList.remove("offtab")); return; }
   let act = cards.find(c=>c.id===HOME_TAB) || cards.find(c=>slug(c)===URL_TAB) || (URL_TAB==="fahui" && cards.find(c=>c.id!=="lampCard")) || cards[0];
-  bar.hidden=false;
+  bar.hidden=false; bar.style.gridTemplateColumns = `repeat(${Math.min(cards.length, cards.length===5||cards.length===6 ? 3 : 4)},minmax(0,1fr))`;
   bar.innerHTML = cards.map(c=>`<button type="button" role="tab" data-hometab="${esc(c.id)}" aria-selected="${c===act}">${esc(label(c))}</button>`).join("");
   box.querySelectorAll(".formcard").forEach(c=>c.classList.toggle("offtab", c.id==="helpCard" ? act.id!=="lampCard" : c!==act));
 }
