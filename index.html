@@ -235,6 +235,7 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .note{font-size:.88rem;color:var(--muted);margin-top:12px}
 .addnote{background:var(--red-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:500}
 .profbox{background:var(--red-soft);border-radius:12px;padding:14px 16px;margin:4px 0 8px}
+.owenote{border:1.5px solid #d9b98a;background:#fff8ec;border-radius:12px;padding:12px 16px;margin:8px 0}
 .profbox b{display:block;font-size:1.05rem;margin-bottom:4px}
 .profbox .pl{margin:2px 0}
 .profbox .btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
@@ -851,11 +852,14 @@ async function checkProfile(){
   try{ j=await apiGet({action:"profile", phone:S.contact.phone, name:S.contact.name.trim()}); }catch(e){ return; }
   if(S.profKey!==k) return;   // 等回應時又改了
   const ok = j && j.ok && Array.isArray(j.people) && (j.people.length || j.address);
+  S.unpaidN = j && j.ok ? Number(j.unpaid)||0 : 0;   // 之前還有幾份沒繳清（修改自己的報名時不問）
   S.prof = ok ? {address:j.address||"", people:j.people} : null; S.profAsk = ok ? "ask" : "";
   save();
   const k2=steps()[S.step].k, typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if(k2==="contact" || (["lamp","ku","dou"].includes(k2) && !typing)) render();
 }
+// 之前的報名還沒繳清：提醒來堂裡時一併辦理（報名照樣可以送出）
+const oweNote = () => !S.unpaidN || S.editRef ? "" : `<div class="owenote" role="status">${t(`提醒您：您之前的報名還有 ${S.unpaidN} 份尚未繳清，來堂裡時請一併辦理，謝謝。`,`Reminder: ${S.unpaidN} of your earlier ${S.unpaidN>1?"registrations are":"registration is"} not yet paid in full. Please take care of ${S.unpaidN>1?"them":"it"} when you visit the temple. Thank you.`)}</div>`;
 function profBox(){
   const P=S.prof; if(!P || S.profAsk!=="ask") return "";
   const names=P.people.map(p=>esc(p.name)).join("、");
@@ -923,7 +927,7 @@ const VIEWS = {
     ${text("contact.name",t("聯絡人姓名","Full name"),c.name,{attrs:'autocomplete="name"'})}
     ${text("contact.phone",t("聯絡電話","Phone number"),c.phone,{type:"tel",attrs:'autocomplete="tel" inputmode="tel"'})}
     ${addrFields(c)}
-    ${profBox()}`; },
+    ${profBox()}${oweNote()}`; },
 
   pick(){ const w=S.want; const card=(k,ti,sm)=>`<label class="pickcard"><input type="checkbox" data-path="want.${k}"${w[k]?" checked":""}><span><b>${ti}</b><small>${sm}</small></span></label>`;
     return `<h2>${t("要報名哪些項目？","What would you like to register for?")}</h2><p class="lead">${t("可以勾選一項或多項。","Choose one or more.")}</p>
@@ -997,7 +1001,7 @@ const VIEWS = {
     </div>`).join("")}
     <button class="btn add" data-add="meals" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  review(){ return `<h2>${t("請核對資料","Please review")}</h2><p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>
+  review(){ return `<h2>${t("請核對資料","Please review")}</h2><p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
     ${summaryHTML(true)}
     <div class="field" style="margin-top:18px"><label for="f-note">${t("備註","Notes")}<span class="hint">${t("（選填）"," (optional)")}</span></label>
       <textarea id="f-note" data-path="note">${esc(S.note)}</textarea></div>

@@ -636,7 +636,8 @@ function profile_(phone, name) {
     if (!o.zodiac && p.zodiac) o.zodiac = p.zodiac;
   }));
   const address = (hits.find(d => d.contact && d.contact.address) || { contact: {} }).contact.address || "";
-  return { ok: true, address: address, people: people.slice(0, 30) };
+  // 還有幾份沒繳清（只給筆數，不給項目和金額）：信眾報名時提醒來堂裡一併辦理
+  return { ok: true, address: address, people: people.slice(0, 30), unpaid: hits.filter(d => !d.paid).length };
 }
 // 繳費前可以修改；修改後重新計算金額，原本的燈位盡量保留
 function update_(b) {
