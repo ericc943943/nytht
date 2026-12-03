@@ -150,11 +150,24 @@ const BUILTIN_EVENTS = [
   { id: "tianshe-huanku", kind: "huanku", name: "天赦日補財庫祈福法會", price: { mode: "fixed", each: 88 } },
   { id: "kaitianmen-huanku", kind: "huanku", name: "開天門祭改消災法會", price: { mode: "fixed", each: 88 } },
 ];
+// 報名內容（模組）：person 每一位怎麼算（""／fixed／cast／dou）＋ lamp 蓮花福慧燈、chaodu 超渡牌位（迴向對象 souls）、meal 供齋
+function cleanMods_(m) {
+  if (!m || typeof m !== "object") return null;
+  const num = v => { const n = Number(v); return isFinite(n) && n >= 0 ? n : 0; };
+  const o = { person: ["fixed", "cast", "dou"].indexOf(m.person) >= 0 ? m.person : "" };
+  if (o.person === "fixed") o.each = num(m.each);
+  if (o.person === "cast") { o.bundle = num(m.bundle); o.castLotus = num(m.castLotus); }
+  if (o.person === "dou") o.dou = (Array.isArray(m.dou) ? m.dou : []).filter(x => x && String(x.name || "").trim()).slice(0, 60).map(x => ({ name: String(x.name).trim().slice(0, 30), price: num(x.price) }));
+  ["lamp", "chaodu", "meal"].forEach(k => { if (m[k] && m[k].on) { o[k] = { on: true }; if (k !== "meal") o[k].price = num(m[k].price); } });
+  if (o.chaodu) o.chaodu.souls = (Array.isArray(m.chaodu.souls) ? m.chaodu.souls : []).map(x => String(x).trim().slice(0, 20)).filter(Boolean).slice(0, 20);
+  return o;
+}
 function applyBuiltins_(s) {
   BUILTIN_EVENTS.forEach(b => {
     let e = s.events.find(x => x.id === b.id);
     if (!e) { e = { id: b.id, name: b.name, date: "", status: "hidden", price: JSON.parse(JSON.stringify(b.price)) }; s.events.push(e); }
     e.builtin = true; e.name = b.name;
+    if (e.mods) return;   // 後台勾過報名內容的：kind、price 照後台換算的，不再套預設
     if (b.kind) e.kind = b.kind; else delete e.kind;
     if (b.price.mode) e.price = Object.assign({}, b.price, e.price || {}, { mode: b.price.mode });   // 地母一定是擲杯計價；天赦日、開天門一定是每位固定價
     if (b.kind === "lidou" && !(e.price && Array.isArray(e.price.dou) && e.price.dou.length)) e.price = { dou: JSON.parse(JSON.stringify(DOU_DEFAULT)) };
@@ -1109,6 +1122,7 @@ function saveSettings_(s, me) {
     if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); }
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
+    { const md = cleanMods_(e.mods); if (md) o.mods = md; }   // 報名內容（模組）
     { const L = String(e.letter || "").trim().toUpperCase(); if (/^[A-Z]$/.test(L) && !BUILTIN_EVENTS.some(b => b.id === o.id) && (RESERVED_LETTERS.indexOf(L) < 0 || L === "Y")) o.letter = L; }   // 自己新增的項目的編號字母（Y 留給天公生）
     if (String(e.short || "").trim()) o.short = String(e.short).trim().slice(0, 8);   // 簡稱（後台分頁、報表用）
     if (infoUrl_(e.info)) o.info = infoUrl_(e.info);   // 官網說明頁網址（報名頁顯示「了解更多」）
