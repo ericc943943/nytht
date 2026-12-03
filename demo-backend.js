@@ -138,6 +138,9 @@ const DOU_DEFAULT = [
   ["天上聖母斗", 420], ["觀世音菩薩斗", 420], ["王三娘斗", 420], ["二郎神斗", 420], ["齊天大聖斗", 420], ["地藏王斗", 420],
   ["土地正神斗", 420], ["靖姑斗", 420], ["濟公活佛斗", 420], ["關聖帝君斗", 420], ["平安斗", 260],
 ].map(([name, price]) => ({ name: name, price: price }));
+// 內建項目的編號字母；保留字母（自己新增的項目不能用）：這些＋L 點燈、D 禮斗、F 舊的法會、I/O（像 1、0）
+const EV_LETTER = { "dimu-huanku": "H", "tianshe-huanku": "T", "kaitianmen-huanku": "K", "2027-zhongyuan": "M" };
+const RESERVED_LETTERS = "LDFHTKMYIO";
 const BUILTIN_EVENTS = [
   { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
@@ -324,11 +327,11 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／D（禮斗）／K（地母還祿庫）／T（天赦日）／F（其他法會，含開天門）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：字母（見 EV_LETTER）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  // K 只給擲杯計價的還祿庫（地母聖誕）；天赦日用 T；開天門這類每位固定價的也算法會，用 F
-  const kuEv = d.form === "huanku" ? (st.events.find(x => x.id === d.eventId) || {}) : null;
-  const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : d.eventId === "tianshe-huanku" ? "T" : d.form === "huanku" && ((kuEv.price || {}).mode || "cast") !== "fixed" ? "K" : "F";
+  // 編號開頭：L 點燈、D 禮斗、H 地母、T 天赦日、K 開天門、M 瑤池金母（普渡）；自己新增的用後台設定的字母（沒設就 F）
+  const ev0 = d.form === "lamp" ? null : (st.events.find(x => x.id === d.eventId) || {});
+  const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : EV_LETTER[d.eventId] || (/^[A-Z]$/.test(ev0.letter || "") ? ev0.letter : "F");
   const prefix = letter + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
   if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => {
@@ -363,7 +366,7 @@ function submit_(d) {
 // 只留下報名需要的欄位（金額、燈位、繳費狀態一律由後端決定）
 function cleanData_(d) {
   // 追加報名：記下原本的報名編號（格式不對就不記）
-  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFKDT]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
+  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[A-Z]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
   normLamps_(d);
   if (d.form === "huanku") normKu_(d); else delete d.ku;
   if (d.form === "lidou") normDou_(d); else delete d.dou;
@@ -1106,6 +1109,7 @@ function saveSettings_(s, me) {
     if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); }
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
+    { const L = String(e.letter || "").trim().toUpperCase(); if (/^[A-Z]$/.test(L) && !BUILTIN_EVENTS.some(b => b.id === o.id) && (RESERVED_LETTERS.indexOf(L) < 0 || L === "Y")) o.letter = L; }   // 自己新增的項目的編號字母（Y 留給天公生）
     if (String(e.short || "").trim()) o.short = String(e.short).trim().slice(0, 8);   // 簡稱（後台分頁、報表用）
     if (infoUrl_(e.info)) o.info = infoUrl_(e.info);   // 官網說明頁網址（報名頁顯示「了解更多」）
     if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
