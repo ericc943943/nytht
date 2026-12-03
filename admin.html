@@ -1453,16 +1453,38 @@ function renderItems(){
   $("evRows").innerHTML = shown.map(([e,i])=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${e.id==="tianshe-huanku"?t("（每年固定的項目，名稱不能改；每次天赦日改日期和開放期間）","(held every year; name fixed. Change the date for each Tian She Ri)"):t("（每年固定的項目，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
       <label for="evh${i}"><b>${t("簡稱","Short name")}</b> <span class="hint">${e.builtin?t("（後台分頁、報表用，最多 8 個字；不填就用預設）","(for tabs and reports; up to 8 characters; leave blank for the default)"):t("（必填，後台分頁、報表用，最多 8 個字）","(required; for tabs and reports; up to 8 characters)")}</span></label><input id="evh${i}" data-ev="${i}" data-f="short" maxlength="8" placeholder="${esc((EV_SHORT[e.id]&&EV_SHORT[e.id][0])||t("例：天公法會","e.g. 天公法會"))}" value="${esc(e.short||"")}">
-      <div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b><input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}"></label><span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label></div><span class="hint" style="margin-top:-4px">${t("只有一天的，「到」不用填。","For a one-day event, leave \"to\" blank.")}</span>
-      <div class="evdates"><label for="evtf${i}"><b>${t("法會時間","Time")}</b><input type="time" id="evtf${i}" data-ev="${i}" data-f="timeFrom" value="${esc(e.timeFrom||"")}"></label><span>～</span><label for="evtt${i}"><b>${t("到","to")}</b><input type="time" id="evtt${i}" data-ev="${i}" data-f="timeTo" value="${esc(e.timeTo||"")}"></label></div>
-      <span class="hint" style="margin-top:-4px">${t("選填。報名頁會顯示時間、提醒信眾在這之前到堂裡繳費；法會當天報名頁的按鈕變成「現場報名」，到結束時間自動關閉（沒填結束就到開始時間）。","Optional. Shown on the signup page and in reminders. On the day, the button becomes \"Register today\" and closes at the end time (or the start time if no end).")}</span>
-      ${e.id==="tianshe-huanku"?`<label for="evts${i}"><b>${t("選天赦日","Pick a Tian She Ri")}</b> <span class="hint">${t("（選了就填進上面的日期）","(fills in the date above)")}</span></label><select id="evts${i}" data-tsdate="${i}"><option value="">${t("— 接下來的天赦日 —","— Upcoming Tian She Ri —")}</option>${TIANSHE.filter(x=>x[0]>=ymdToday()||x[0]===e.start).slice(0,12).map(x=>`<option value="${x[0]}"${x[0]===e.start?" selected":""}>${esc(tsOpt(x))}</option>`).join("")}</select>${e.start&&!isTianshe(e.start)?`<span class="hint" style="color:var(--red)">${t("上面的日期不是天赦日。","The date above is not a Tian She Ri.")}</span>`:""}`:""}
-      <label for="evd${i}"><b>${t("時間說明","Time note")}</b> <span class="hint">${t("（選填，例：上午 10 點開始）","(optional, e.g. starts 10am)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
+      ${evDateHTML(e,i)}
+      ${evTimeHTML(e,i)}
+      <label for="evd${i}"><b>${t("其他時間說明","Other time note")}</b> <span class="hint">${t("（選填，例：祭改隨到隨做）","(optional)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
       <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
       <label for="evu${i}"><b>${t("說明網址","Information page")}</b> <span class="hint">${t("（選填，官網的說明頁，報名頁會顯示「了解更多」）","(optional, a page on the official website; the signup page shows \"Learn more\")")}</span></label><input id="evu${i}" type="url" inputmode="url" placeholder="https://nytht.com/…" data-ev="${i}" data-f="info" value="${esc(e.info||"")}">
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
       ${e.status==="open" ? openBox(winHTML(i, e)+evPriceHTML(e,i,used)) : evPriceHTML(e,i,used)}
     </div>`; }).join("");
+}
+// 設定頁的日期：天赦日用選單選（最後一項「其他日期…」才出現日曆）；「到」只有多天的法會才顯示
+function evDateHTML(e,i){
+  const multi = e.end || (SETUI.multi||{})[e.id];
+  const dateIn = `<input type="date" id="evs${i}" data-ev="${i}" data-f="start" value="${esc(e.start||"")}">`;
+  if(e.id==="tianshe-huanku"){
+    const other = SETUI.tsOther || (e.start && !isTianshe(e.start));
+    const opts = TIANSHE.filter(x=>x[0]>=ymdToday()||x[0]===e.start).slice(0,12);
+    return `<label for="evts${i}"><b>${t("日期（天赦日）","Date (Tian She Ri)")}</b></label><select id="evts${i}" data-tsdate="${i}">
+      <option value=""${e.start?"":" selected"}>${t("— 請選擇 —","— Choose —")}</option>${opts.map(x=>`<option value="${x[0]}"${x[0]===e.start&&!other?" selected":""}>${esc(tsOpt(x))}</option>`).join("")}
+      <option value="__other"${other?" selected":""}>${t("其他日期…","Another date…")}</option></select>
+      ${other?`<label for="evs${i}"><b>${t("其他日期","Another date")}</b></label>${dateIn}${e.start&&!isTianshe(e.start)?`<span class="hint" style="color:var(--red)">${t("這天不是天赦日。","This is not a Tian She Ri.")}</span>`:""}`:""}`;
+  }
+  return `<div class="evdates"><label for="evs${i}"><b>${t("日期","Date")}</b>${dateIn}</label>${multi?`<span>～</span><label for="eve${i}"><b>${t("到","to")}</b><input type="date" id="eve${i}" data-ev="${i}" data-f="end" value="${esc(e.end||"")}"></label>`:""}</div>
+    ${multi?"":`<button type="button" class="linkbtn" data-multi="${esc(e.id)}" style="justify-self:start;margin-top:-4px">${t("＋ 法會不只一天","+ More than one day")}</button>`}`;
+}
+// 法會時間：用選單（上午／下午寫清楚，不會選成晚上）
+const TIME_OPTS = (()=>{ const a=[]; for(let h=6;h<=22;h++) for(const m of ["00","30"]) a.push(`${String(h).padStart(2,"0")}:${m}`); return a; })();
+const timeLbl = v => { const [h,m]=v.split(":").map(Number), mm=String(m).padStart(2,"0"); return t(h<12?`上午 ${h}:${mm}`:h===12?`中午 12:${mm}`:h<18?`下午 ${h-12}:${mm}`:`晚上 ${h-12}:${mm}`, `${(h%12)||12}:${mm} ${h<12?"AM":"PM"}`); };
+const timeSel = (e,i,f,id) => { const v=e[f]||"", L=TIME_OPTS.includes(v)||!v ? TIME_OPTS : [...TIME_OPTS,v].sort();
+  return `<select id="${id}" data-ev="${i}" data-f="${f}"><option value="">${t("—","—")}</option>${L.map(x=>`<option value="${x}"${x===v?" selected":""}>${esc(timeLbl(x))}</option>`).join("")}</select>`; };
+function evTimeHTML(e,i){
+  return `<div class="evdates"><label for="evtf${i}"><b>${t("法會時間","Time")}</b>${timeSel(e,i,"timeFrom","evtf"+i)}</label><span>～</span><label for="evtt${i}"><b>${t("到","to")}</b>${timeSel(e,i,"timeTo","evtt"+i)}</label></div>
+    <span class="hint" style="margin-top:-4px">${t("選填。報名頁會顯示時間、提醒信眾在結束前到堂裡繳費；法會當天線上報名到結束時間自動關閉。","Optional. Shown on the signup page and in reminders; on the day, online registration closes at the end time.")}</span>`;
 }
 $("lampInfo").addEventListener("input", e=>{ DRAFT.lamp.info = e.target.value; });
 $("lampYear").addEventListener("input", e=>{ DRAFT.lamp.year = Number(e.target.value)||""; if(DRAFT.lamp.year>=2020) renderTsPick(); });
@@ -1473,13 +1495,14 @@ $("evRows").addEventListener("click", e=>{ const md=e.target.closest("[data-mode
     if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price={mode:"fixed", each:""}; } else if(k.dataset.kind==="lidou"){ ev.kind="lidou"; ev.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; } else { delete ev.kind; ev.price={chaodu:160, lotus:60}; } SETUI.kind=evKindOf(ev); renderItems(); return; }
   const dd=e.target.closest("[data-ddel],[data-dadd]"); if(dd){ const ev=DRAFT.events[+dd.dataset.ev]; ev.price=ev.price||{}; ev.price.dou=(ev.price.dou&&ev.price.dou.length?ev.price.dou:JSON.parse(JSON.stringify(DOU_DEF)));
     if(dd.dataset.dadd) ev.price.dou.push({name:"",price:""}); else ev.price.dou.splice(+dd.dataset.ddel,1); renderItems(); if(dd.dataset.dadd) document.querySelector(`[data-ev="${dd.dataset.ev}"][data-dn="${ev.price.dou.length-1}"]`)?.focus(); return; }
+  const mu=e.target.closest("[data-multi]"); if(mu){ SETUI.multi=Object.assign(SETUI.multi||{}, {[mu.dataset.multi]:true}); const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
   const b=e.target.closest("[data-st]"); if(!b) return; const ev=DRAFT.events[+b.dataset.ev]; ev.status=b.dataset.st; if(b.dataset.st==="open") winDefault(ev,"ev"); renderItems(); });
 $("evRows").addEventListener("input", e=>{ const t=e.target; if(t.dataset.ev==null) return; const ev=DRAFT.events[+t.dataset.ev];
   if(t.dataset.dn!=null||t.dataset.dp!=null){ ev.price=ev.price||{}; ev.price.dou=(ev.price.dou&&ev.price.dou.length?ev.price.dou:JSON.parse(JSON.stringify(DOU_DEF))); const row=ev.price.dou[+(t.dataset.dn??t.dataset.dp)]; if(t.dataset.dn!=null) row.name=t.value; else row.price=t.value; return; }
   if(t.dataset.pf){ ev.price=ev.price||{}; ev.price[t.dataset.pf]=t.value; return; } if(t.dataset.wf){ ev[t.dataset.wf]=t.value; return; } ev[t.dataset.f]=t.value; });
 // 簡稱、日期改完（離開欄位）就更新上面的小分頁名稱
 $("evRows").addEventListener("change", e=>{ const ts=e.target.dataset.tsdate;
-  if(ts!=null && e.target.value){ const ev=DRAFT.events[Number(ts)]; ev.start=e.target.value; delete ev.end; const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
+  if(ts!=null){ const ev=DRAFT.events[Number(ts)], v=e.target.value; if(v==="__other") SETUI.tsOther=true; else { SETUI.tsOther=false; if(v) ev.start=v; else delete ev.start; delete ev.end; } const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
   const f=e.target.dataset.f; if(f==="short"||f==="start"||f==="timeFrom"||f==="timeTo"){ const y=window.scrollY; renderItems(); window.scrollTo(0,y); } });
 $("evAdd").addEventListener("click", ()=>{ const k=SETUI.kind, ne={id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}};
   if(k==="huanku"){ ne.kind="huanku"; ne.price={mode:"fixed", each:""}; } else if(k==="lidou"){ ne.kind="lidou"; ne.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; }
