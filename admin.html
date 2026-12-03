@@ -181,6 +181,9 @@ tr.howsub td.nm{padding-left:1.6em}
 .itemgrid button[aria-pressed="true"] .dot{background:#7fe0a3;box-shadow:0 0 0 2px #356D82}
 .itemlegend{font-size:.85rem;color:var(--muted);margin:10px 0 -4px}
 .itemlegend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#2e8b57;margin-right:5px;vertical-align:0}
+.itemlegend i.pause{background:none;border:2px solid #8a8178;width:7px;height:7px;margin-left:14px;vertical-align:-1px}
+.itemgrid .dot.pause{background:#fff;border:2px solid #8a8178;width:8px;height:8px;box-shadow:none;top:5px;right:6px}
+.itemgrid button[aria-pressed="true"] .dot.pause{background:transparent;border-color:#dfe8ec}
 .itemgrid .iadd{border-style:dashed;color:#356D82}
 .seg.tabseg button[aria-pressed="true"] .dot{color:#bff0cf}
 .evtabs{margin:0 0 4px}.seg.evtabs button{min-height:2.6rem;font-size:.88rem}
@@ -1635,10 +1638,10 @@ function renderSetTabs(){
 // 報名項目：一項一格，排成整齊的格子（一列三個）：點燈、天赦日、開天門、地母、瑤池金母、春季禮斗、秋季禮斗、自己新增的，最後「＋ 新增項目」
 const ITEM_ORDER = {"tianshe-huanku":1,"kaitianmen-huanku":2,"dimu-huanku":3,"2027-zhongyuan":4,"2027-spring-lidou":5,"2027-autumn-lidou":6};
 function renderItemTabs(){
-  const dot = st => st==="open" ? `<span class="dot" title="${t("開放報名中","Open")}">●</span>` : "";
+  const dot = st => st==="open" ? `<span class="dot" title="${t("開放報名中","Open")}">●</span>` : st==="paused" ? `<span class="dot pause" title="${t("暫停（看得到但不能報名）","Paused")}">○</span>` : "";
   const evs = DRAFT.events.map((e,i)=>[e,i]).sort((a,b)=>(ITEM_ORDER[a[0].id]||9)-(ITEM_ORDER[b[0].id]||9) || a[1]-b[1]);
   const lampOn = SETUI.kind==="lamp";
-  $("itemTabs").innerHTML = `<p class="itemlegend" style="grid-column:1/-1"><i></i>${t("開放報名中","Open for registration")}</p><button type="button" data-item="lamp" aria-pressed="${lampOn}">${t("點燈","Lamps")}${dot(DRAFT.lamp.status)}</button>`
+  $("itemTabs").innerHTML = `<p class="itemlegend" style="grid-column:1/-1"><i></i>${t("開放報名中","Open for registration")}<i class="pause"></i>${t("暫停（看得到但不能報名）","Paused (shown, not open)")}</p><button type="button" data-item="lamp" aria-pressed="${lampOn}">${t("點燈","Lamps")}${dot(DRAFT.lamp.status)}</button>`
     + evs.map(([e])=>`<button type="button" data-item="${esc(e.id)}" aria-pressed="${!lampOn && SETUI.ev===e.id}">${esc(evShort(e))}${dot(e.status)}</button>`).join("")
     + `<button type="button" class="iadd" data-additem="1">${t("＋ 新增項目","＋ Add an item")}</button>`;
 }
