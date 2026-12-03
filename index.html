@@ -75,6 +75,11 @@ html[lang="en"] .slip-head .doc{letter-spacing:.03em;font-size:1.1rem}
 .hero h1{font-size:1.75rem;margin:8px 0 12px;color:var(--red)}
 .hero p{margin:0 auto;max-width:30em;color:var(--muted)}
 .services{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:28px 0}
+.hometabs{display:flex;gap:8px;overflow-x:auto;margin:22px 0 -14px;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+.hometabs[hidden]{display:none}
+.hometabs button{flex:0 0 auto;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;font-size:1.02rem;color:var(--ink,#2a2520);cursor:pointer}
+.hometabs button[aria-selected="true"]{background:#356D82;border-color:#356D82;color:#fff}
+.services .offtab{display:none!important}
 .svc{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
 .svc .num{grid-row:span 3;font-family:var(--serif);font-size:1.3rem;color:var(--red);width:1.6em;height:1.6em;border-radius:50%;background:var(--red-soft);display:grid;place-items:center}
 .svc h3{font-size:1.15rem}
@@ -1647,6 +1652,30 @@ function evWhen(e){
     txt = `${a.getFullYear()}/${md(a)}${b?`～${b.getFullYear()!==a.getFullYear()?b.getFullYear()+"/":""}${md(b)}`:""}${la?`・農曆${la.m}${la.d}${lb?`～${lb.m===la.m?"":lb.m}${lb.d}`:""}`:""}`; }
   return txt + (e.date ? t(`・${e.date}`,` · ${e.date}`) : "");
 }
+// 首頁分頁：開放（或即將開放）的項目一項一個分頁，只有一項就不顯示分頁
+// 網址 ?tab=lamp／lidou／tianshe／kaitianmen／dimu／fahui（fahui＝第一個不是點燈的）／pudu…
+const TAB_SLUG = {"lampCard":"lamp","douCard":"lidou","kuCard-dimu-huanku":"dimu","kuCard-tianshe-huanku":"tianshe","kuCard-kaitianmen-huanku":"kaitianmen","fahuiCard":"events"};
+const SHORT_EV = {"2027-zhongyuan":["普渡法會","Pudu"],"2027-spring-lidou":["春季禮斗","Li Dou"],"2027-autumn-lidou":["秋季禮斗","Li Dou"],"dimu-huanku":["地母法會","Di Mu"],"tianshe-huanku":["天赦日","Tian She Ri"],"kaitianmen-huanku":["開天門","Kai Tian Men"]};
+const shortOf = e => (e.short||"").trim() || (SHORT_EV[e.id] ? t(SHORT_EV[e.id][0],SHORT_EV[e.id][1]) : eventName(e));
+// 網址要的分頁（設定讀完以前可能還沒有那一項，所以一直記著）；HOME_TAB＝信眾自己點的分頁
+const URL_TAB = (()=>{ try{ return (new URLSearchParams(location.search).get("tab")||"").toLowerCase(); }catch(e){ return ""; } })();
+let HOME_TAB = "";
+function applyHomeTabs(){
+  const box=$("lampCard").parentNode, shownSt = e => !["hidden","ended"].includes(effState(e));
+  const evsOf = kind => EVENTS().filter(e=>shownSt(e) && evKind(e)===kind);
+  const cards=[...box.children].filter(c=>c.classList.contains("formcard") && c.id!=="helpCard" && !c.hidden && (c.id!=="lampCard" || shownSt(SETTINGS.lamp)));
+  const label = c => c.id==="lampCard" ? t("點燈","Lamps") : c.id==="douCard" ? (evsOf("lidou").length===1 ? shortOf(evsOf("lidou")[0]) : t("禮斗","Li Dou"))
+    : c.id==="fahuiCard" ? (evsOf("fahui").length===1 ? shortOf(evsOf("fahui")[0]) : t("法會","Ceremonies")) : shortOf(EVENTS().find(e=>"kuCard-"+e.id===c.id)||{name:""});
+  const slug = c => c.id==="fahuiCard" && evsOf("fahui").some(e=>e.id==="2027-zhongyuan") && evsOf("fahui").length===1 ? "pudu" : TAB_SLUG[c.id] || c.id;
+  let bar=$("homeTabs"); if(!bar){ bar=document.createElement("div"); bar.id="homeTabs"; bar.className="hometabs"; bar.setAttribute("role","tablist"); box.parentNode.insertBefore(bar, box); }
+  if(cards.length<2){ bar.hidden=true; box.querySelectorAll(".formcard").forEach(c=>c.classList.remove("offtab")); return; }
+  let act = cards.find(c=>c.id===HOME_TAB) || cards.find(c=>slug(c)===URL_TAB) || (URL_TAB==="fahui" && cards.find(c=>c.id!=="lampCard")) || cards[0];
+  bar.hidden=false;
+  bar.innerHTML = cards.map(c=>`<button type="button" role="tab" data-hometab="${esc(c.id)}" aria-selected="${c===act}">${esc(label(c))}</button>`).join("");
+  box.querySelectorAll(".formcard").forEach(c=>c.classList.toggle("offtab", c.id==="helpCard" ? act.id!=="lampCard" : c!==act));
+}
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-hometab]"); if(!b) return; HOME_TAB=b.dataset.hometab; applyHomeTabs();
+  const bar=$("homeTabs"); if(bar.getBoundingClientRect().top<0) bar.scrollIntoView({block:"start"}); });
 // 官網說明頁（後台設定網址；沒設定就不顯示）
 const infoUrl = e => { const u=String(e&&e.info||"").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; };
 const infoLink = e => infoUrl(e) ? `<a class="infolink" href="${esc(infoUrl(e))}" target="_blank" rel="noopener">${t("了解更多 ›","Learn more ›")}</a>` : "";
@@ -1688,7 +1717,7 @@ function renderEvents(){
   [["lampCard",lampRank],["douCard",best(dous)],...kus.map(e=>["kuCard-"+e.id,evRank(e)]),["fahuiCard",best(shown)]].sort((a,b)=>cmpRank(a[1],b[1])).forEach(([id])=>{ box.appendChild($(id)); if(id==="lampCard") box.appendChild($("helpCard")); });
   // 所有法會都設為「不顯示」時，整張法會卡片收起來，首頁只剩點燈
   $("fahuiCard").hidden = !shown.length;
-  $("heroTitle").textContent = shown.length ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
+  $("heroTitle").textContent = (shown.length||dous.length||kus.length) ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
   const fpS=shown.map(e=>JSON.stringify(fahuiP(e))), fpSame=fpS.every(x=>x===fpS[0]);
   $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
       <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
@@ -1698,6 +1727,7 @@ function renderEvents(){
             :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
     </div>`}).join("") : `<p class="desc">${t("目前沒有法會開放報名。請洽堂裡：","No ceremonies are open for registration. Please call the temple: ")}<span>${CONFIG.phone}</span></p>`;
+  applyHomeTabs();
 }
 function renderLampBtn(){
   const st=effState(SETTINGS.lamp), open=st==="open", b=$("lampBtn");
