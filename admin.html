@@ -1635,8 +1635,8 @@ function renderSetTabs(){
   $("setDirty").hidden = !d; if(d) $("setDirty").textContent = t("報名項目改了還沒儲存：回到「報名項目」按最下面的「儲存報名項目」。","Registration settings have unsaved changes: go back to \"Registration items\" and press Save.");
 }
 // 報名項目：一項一格，排成整齊的格子（一列三個）：點燈、天赦日、開天門、地母、瑤池金母、春季禮斗、秋季禮斗、自己新增的，最後「＋ 新增項目」
-// 狀態小圖示：▶ 開放報名中、❚❚ 暫停（不顯示的不標）
-const ICO_PLAY = `<svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><path d="M2 1 L9 5 L2 9 Z" fill="currentColor"/></svg>`;
+// 狀態小圖示：● 綠燈＝開放報名中、❚❚ 暫停（不顯示的不標）
+const ICO_PLAY = `<svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="currentColor"/></svg>`;   // 綠燈
 const ICO_PAUSE = `<svg viewBox="0 0 10 10" width="12" height="12" aria-hidden="true"><rect x="1.5" y="1" width="2.6" height="8" rx=".5" fill="currentColor"/><rect x="5.9" y="1" width="2.6" height="8" rx=".5" fill="currentColor"/></svg>`;
 const ITEM_ORDER = {"tianshe-huanku":1,"kaitianmen-huanku":2,"dimu-huanku":3,"2027-zhongyuan":4,"2027-spring-lidou":5,"2027-autumn-lidou":6};
 function renderItemTabs(){
