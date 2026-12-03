@@ -1012,7 +1012,7 @@ const VIEWS = {
     </div>`).join("")}
     <button class="btn add" data-add="meals" type="button">${t("＋ 再加一位","＋ Add another person")}</button>`; },
 
-  review(){ return `<h2>${t("請核對資料","Please review")}</h2>${!isLampForm() && isEvDay(curEvent()) ? `<div class="owenote daynote" role="status">${dayNote()}</div>` : ""}<p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
+  review(){ return `<h2>${t("請核對資料","Please review")}</h2>${isLampForm() ? "" : isEvDay(curEvent()) ? `<div class="owenote daynote" role="status">${dayNote()}</div>` : curEvent().start && curEvent().start>ymdNow() ? `<div class="owenote daynote" role="status">${payNote(curEvent())}</div>` : ""}<p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
     ${summaryHTML(true)}
     <div class="field" style="margin-top:18px"><label for="f-note">${t("備註","Notes")}<span class="hint">${t("（選填）"," (optional)")}</span></label>
       <textarea id="f-note" data-path="note">${esc(S.note)}</textarea></div>
@@ -1579,7 +1579,10 @@ function showRecord(r, mode){
   if(!r.paid && r.received>0 && !r.cancelled) m += t(`　已收 $${r.received}，還差 $${r.balance}。`,` Paid so far: $${r.received}; still due: $${r.balance}.`);
   if(wl && !r.cancelled) m += t("　標示「候補」的燈目前已額滿，堂裡會另外安排，再與您聯絡。"," Lamps marked \"Waitlist\" are currently full; the temple will arrange a spot and contact you.");
   const evR = r.form!=="lamp" && EVENTS().find(e=>e.id===r.eventId);
-  if(evR && isEvDay(evR) && !r.paid && !r.cancelled && (r.eventDate||evR.start)===evR.start) m += "　" + dayNote();
+  if(evR && !r.paid && !r.cancelled && (r.eventDate||evR.start)===evR.start){
+    if(isEvDay(evR)) m += "　" + dayNote();
+    else if(evR.start && evR.start>ymdNow()) m += "　" + payNote(evR);
+  }
   msg.textContent = m; msg.classList.toggle("warn", !!r.cancelled);
   $("editBtn").hidden = !!(r.paid || r.cancelled || r.received>0);
   $("ctBtn").hidden = !(r.paid || r.received>0) || !!r.cancelled;
@@ -1681,6 +1684,8 @@ document.addEventListener("click", e=>{ const b=e.target.closest("[data-hometab]
   const bar=$("homeTabs"); if(bar.getBoundingClientRect().top<0) bar.scrollIntoView({block:"start"}); });
 // 法會當天報名：提醒法會開始前到堂裡繳費；不能去要打電話給堂裡（今天在這一場的日期之間）
 const isEvDay = e => !!(e && e.start) && ymdNow()>=e.start && ymdNow()<=(e.end||e.start);
+// 提前報名的：請在法會（日期）開始前到堂裡完成繳費
+const payNote = e => { const d=mdW(e.start); return t(`請在${d?` ${d} `:""}法會開始前，到堂裡完成繳費（現金或支票）。`,`Please pay at the temple${d?` before the ceremony on ${d}`:" before the ceremony"} (cash or check).`); };
 const dayNote = () => t(`今天是法會當天。請在法會開始前到堂裡現場繳費；如果今天不克前往，請務必致電 ${CONFIG.phone} 通知堂裡，討論因應辦法。`,`Today is the ceremony day. Please pay at the temple before the ceremony begins. If you cannot come today, please be sure to call the temple at ${CONFIG.phone} to discuss what to do.`);
 // 官網說明頁（後台設定網址；沒設定就不顯示）
 const infoUrl = e => { const u=String(e&&e.info||"").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; };
