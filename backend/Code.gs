@@ -328,11 +328,11 @@ function inWindow_(it) {
   const c = cutoffOf_(it);
   return !(c && (today > c.d || (today === c.d && hm >= c.t)));
 }
-// 當天線上報名截止的時間：有設「截止時間」就用它，沒有就用法會開始時間（沒開始時間就用結束時間）；都沒填就沒有
+// 當天線上報名到法會結束時間為止（沒填結束時間就到開始時間）；都沒填就整天都可以
 function cutoffOf_(e) {
   if (!e || !e.start) return null;
-  const t = e.cutoffTime || e.timeFrom || e.timeTo;
-  return t ? { d: e.start, t: t } : null;
+  const t = e.timeTo || e.timeFrom;
+  return t ? { d: e.end || e.start, t: t } : null;
 }
 const hm_ = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "";
 const ymd_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
@@ -1012,8 +1012,8 @@ function saveSettings_(s, me) {
     const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     cleanWindow_(o, e);
-    // 法會時間（HH:mm，紐約時間）；cutoffTime：當天線上報名截止的時間（不填＝開始時間）
-    if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); if (hm_(e.cutoffTime)) o.cutoffTime = hm_(e.cutoffTime); }
+    // 法會時間（HH:mm，紐約時間）：當天線上報名到結束時間為止
+    if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); }
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
     if (String(e.short || "").trim()) o.short = String(e.short).trim().slice(0, 8);   // 簡稱（後台分頁、報表用）
