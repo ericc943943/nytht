@@ -237,11 +237,11 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／D（禮斗）／K（地母還祿庫）／F（其他法會，含天赦日、開天門）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：L（點燈）／D（禮斗）／K（地母還祿庫）／T（天赦日）／F（其他法會，含開天門）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  // K 只給擲杯計價的還祿庫（地母聖誕）；天赦日、開天門這類每位固定價的也算法會，用 F
+  // K 只給擲杯計價的還祿庫（地母聖誕）；天赦日用 T；開天門這類每位固定價的也算法會，用 F
   const kuEv = d.form === "huanku" ? (st.events.find(x => x.id === d.eventId) || {}) : null;
-  const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : d.form === "huanku" && ((kuEv.price || {}).mode || "cast") !== "fixed" ? "K" : "F";
+  const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : d.eventId === "tianshe-huanku" ? "T" : d.form === "huanku" && ((kuEv.price || {}).mode || "cast") !== "fixed" ? "K" : "F";
   const prefix = letter + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
   if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => {
@@ -276,7 +276,7 @@ function submit_(d) {
 // 只留下報名需要的欄位（金額、燈位、繳費狀態一律由後端決定）
 function cleanData_(d) {
   // 追加報名：記下原本的報名編號（格式不對就不記）
-  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFKD]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
+  if (d.addTo != null) { d.addTo = String(d.addTo).trim().toUpperCase(); if (!/^[LFKDT]\d{6}-\d{3,}$/.test(d.addTo)) delete d.addTo; }
   normLamps_(d);
   if (d.form === "huanku") normKu_(d); else delete d.ku;
   if (d.form === "lidou") normDou_(d); else delete d.dou;

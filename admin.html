@@ -1066,7 +1066,7 @@ function renderTabs(){
 /* ================= 事件 ================= */
 $("q").addEventListener("input", e=>{ F.q=e.target.value; $("clearQ").hidden=!F.q; confirming=null; render(); });
 /* ---------- 掃描 QR code：收執聯（連到查詢頁）或報名表上半（連到後台）都讀得出報名編號 ---------- */
-const refFromQR = txt => { const m=String(txt||"").toUpperCase().match(/[LFKD]\d{6}-\d{3,}/); return m?m[0]:""; };
+const refFromQR = txt => { const m=String(txt||"").toUpperCase().match(/[LFKDT]\d{6}-\d{3,}/); return m?m[0]:""; };
 let SCAN=null;
 function loadJsQR(){ return window.jsQR ? Promise.resolve() : new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="jsqr.min.js"; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
 function stopScan(){ if(SCAN){ SCAN.stop=true; (SCAN.stream?.getTracks()||[]).forEach(x=>x.stop()); } SCAN=null; $("scanVideo").srcObject=null; $("scanModal").hidden=true; }
