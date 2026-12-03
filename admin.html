@@ -435,6 +435,7 @@ details.log li{margin:2px 0}
       <button class="pillbtn langbtn" id="langBtn" type="button">EN</button>
       <button class="pillbtn" id="sizeBtn" type="button">字放大</button>
       <span class="paidby" id="whoAmI" style="align-self:center"></span>
+      <button class="pillbtn" id="listBtn" type="button" hidden data-en="Registrations">名單</button>
       <button class="pillbtn" id="reportBtn" type="button" hidden data-en="Reports">報表</button>
       <button class="pillbtn" id="logBtn" type="button" hidden data-en="Records">紀錄</button>
       <button class="pillbtn" id="hoBtn" type="button" hidden data-en="Hand over">交款</button>
@@ -1318,7 +1319,7 @@ $("list").addEventListener("input", e=>{
 });
 async function enter(){
   $("loginView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("mainView").hidden=false; $("logoutBtn").hidden=false; $("demoBar").hidden=!DEMO;
-  $("settingsBtn").hidden = false; $("reportBtn").hidden = false; $("logBtn").hidden = false; $("whoAmI").textContent = sess()?.name||"";
+  $("settingsBtn").hidden = false; $("reportBtn").hidden = false; $("listBtn").hidden = false; $("logBtn").hidden = false; $("whoAmI").textContent = sess()?.name||"";
   // 設定和報名名單一起讀（以前是讀完設定才讀名單）；讀到之前分頁上的數字顯示「…」
   LOADING=true; const listP = API.list();
   $("list").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
@@ -2126,6 +2127,10 @@ async function openLog(){
   if(LG.tab!=="reg") loadAudit();
 }
 $("logBtn").addEventListener("click", openLog);
+// 上方「名單」：從哪一頁都能回到報名名單（設定頁有沒存的修改，照「回到報名名單」一樣先提醒）
+$("listBtn").addEventListener("click", ()=>{
+  if(!$("settingsView").hidden){ $("backBtn").click(); if(!$("settingsView").hidden) return; }
+  ["reportView","logView","hoView"].forEach(id=>$(id).hidden=true); $("mainView").hidden=false; render(); window.scrollTo(0,0); });
 $("logBack").addEventListener("click", ()=>{ $("logView").hidden=true; $("mainView").hidden=false; render(); });
 $("logTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-lt]"); if(!b) return; LG.tab=b.dataset.lt; if(LG.tab!=="reg" && !LG.audit) loadAudit(); else renderLog(); });
 $("logKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-lk]"); if(!b) return; LG.kind=b.dataset.lk; renderLog(); });
