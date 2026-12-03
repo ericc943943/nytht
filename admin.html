@@ -1560,14 +1560,10 @@ const isTianshe = d => TIANSHE.some(x=>x[0]===d);
 const ymdToday = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const tsOpt = ([d,lm]) => { const [y,m,dd]=d.split("-").map(Number), w=new Date(y,m-1,dd).getDay(); return t(`${y}/${m}/${dd}（週${"日一二三四五六"[w]}・農曆${lm}）`,`${new Date(y,m-1,dd).toLocaleDateString("en-US",{weekday:"short",year:"numeric",month:"short",day:"numeric"})} (lunar ${lm})`); };
 const EV_SHORT = {"2027-spring-lidou":["春季禮斗","Spring"],"2027-autumn-lidou":["秋季禮斗","Autumn"],"2027-zhongyuan":["普渡法會","Pudu"],"dimu-huanku":["地母法會","Di Mu"],"tianshe-huanku":["天赦日","Tianshe"],"kaitianmen-huanku":["開天門","Kaitianmen"]};
-// 簡稱：後台自己填的（設定 → 報名項目 → 簡稱）優先，沒填就用預設；天赦日前面自動加農曆月份（例：二月天赦日）
+// 簡稱：後台自己填的（設定 → 報名項目 → 簡稱）優先，沒填就用預設（天赦日不加月份，名單照年份分、場次用國曆日期分）
 const evShort = e => { if(!e) return ""; const s=EV_SHORT[e.id]; let n=(e.short||"").trim() || (s?t(s[0],s[1]):"");
   if(!n){ n=(e.name||"").trim()||t("（新項目）","(new item)"); if(n.length>8) n=n.slice(0,8)+"…"; }
-  if(e.id==="tianshe-huanku" && /^\d{4}-\d{2}-\d{2}$/.test(e.start||"") && !/月/.test(n)){   // 用農曆月份（例：二月天赦日）
-    const [y,m,d]=e.start.split("-").map(Number); let lm=null;
-    try{ if(typeof Solar!=="undefined") lm=Solar.fromYmd(y,m,d).getLunar().getMonth(); }catch(err){}
-    if(lm) n = EN() ? `${n} (lunar ${lm<0?"leap ":""}${Math.abs(lm)})` : `${lm<0?"閏":""}${LMONTH[Math.abs(lm)-1]}${n}`;
-    else n = EN() ? n : `${m}月${n}`; }
+  // 天赦日不再加農曆月份：名單分頁照年份分（天赦日 2026），同一年的幾次天赦日在場次裡用國曆日期分
   return n; };
 const evKindOf = e => e.kind==="huanku" ? "huanku" : e.kind==="lidou" ? "lidou" : "fahui";
 const itemsDirty = () => !!(DRAFT && canSettings() && SETUI.snap && JSON.stringify(DRAFT)!==SETUI.snap);
