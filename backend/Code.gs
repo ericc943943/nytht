@@ -51,9 +51,9 @@ const DOU_DEFAULT = [
   ["天上聖母斗", 420], ["觀世音菩薩斗", 420], ["王三娘斗", 420], ["二郎神斗", 420], ["齊天大聖斗", 420], ["地藏王斗", 420],
   ["土地正神斗", 420], ["靖姑斗", 420], ["濟公活佛斗", 420], ["關聖帝君斗", 420], ["平安斗", 260],
 ].map(([name, price]) => ({ name: name, price: price }));
-// 內建項目的編號字母；保留字母（自己新增的項目不能用）：這些＋L 點燈、D 禮斗、F 舊的法會、I/O（像 1、0）
-const EV_LETTER = { "dimu-huanku": "H", "tianshe-huanku": "T", "kaitianmen-huanku": "K", "2027-zhongyuan": "M" };
-const RESERVED_LETTERS = "LDFHTKMYIO";
+// 內建項目的編號字母；保留字母（自己新增的項目不能用）：這些＋L 點燈、D 禮斗、F 舊的法會、I/O（像 1、0）、G W C T（燈號）
+const EV_LETTER = { "dimu-huanku": "H", "tianshe-huanku": "S", "kaitianmen-huanku": "K", "2027-zhongyuan": "M" };
+const RESERVED_LETTERS = "LDFHSKMYIOGWCT";   // G W C T 是燈號（光明、文昌、財神、太歲）
 const BUILTIN_EVENTS = [
   { id: "2027-spring-lidou", kind: "lidou", name: "春季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
   { id: "2027-autumn-lidou", kind: "lidou", name: "秋季祈安禮斗法會", price: { dou: DOU_DEFAULT } },
@@ -242,7 +242,7 @@ function submit_(d) {
   }
   // 報名編號由這裡決定：字母（見 EV_LETTER）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  // 編號開頭：L 點燈、D 禮斗、H 地母、T 天赦日、K 開天門、M 瑤池金母（普渡）；自己新增的用後台設定的字母（沒設就 F）
+  // 編號開頭：L 點燈、D 禮斗、H 地母、S 天赦日、K 開天門、M 瑤池金母（普渡）；自己新增的用後台設定的字母（沒設就 F）
   const ev0 = d.form === "lamp" ? null : (st.events.find(x => x.id === d.eventId) || {});
   const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : EV_LETTER[d.eventId] || (/^[A-Z]$/.test(ev0.letter || "") ? ev0.letter : "F");
   const prefix = letter + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
