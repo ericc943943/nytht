@@ -45,7 +45,7 @@ SECTIONS = [
 {step(0, "Tabs, search and filters", """<ul>
 <li><b>Tabs</b>: All, Lamps and each ceremony. The grey number is how many; the red number is how many are not fully paid.</li>
 <li><b>Search</b>: phone number (the last few digits work), registration number, name or lamp number.</li>
-<li><b>Filters</b>: Unpaid, Paid, Cancelled, Card not collected (lamps), Not cast (treasury repayment).</li></ul>""", "ve_bar.webp")}
+<li><b>Filters</b>: Not paid in full (unpaid or part paid), Paid, Cancelled; the Lamps tab adds Card not collected, and the Di Mu (casting) tab adds Not cast.</li></ul>""", "ve_bar.webp")}
 {step(0, "\"Scan\" is fastest", f"""<p>Press {B("Scan")} next to the search box and point it at the QR code on the form or the receipt; that registration opens. The first time, it asks to use the camera; press "Allow".</p>
 <div class="box warn"><b>Press "Scan" inside the admin site, not your phone's camera app.</b> The camera app opens the devotee's look-up page, not the admin site.</div>
 <p>If the camera won't open, type the registration number from the receipt.</p>""", "v_en_scan.webp")}
@@ -119,7 +119,7 @@ SECTIONS = [
 {step(0, "What you have handled", "<p>Press \"Records\" at the top to see payments, payment edits, lamp cards and cancellations you handled, newest first. Tap a registration number to open it. Records can't be deleted or changed.</p>", "ve_log.webp")}
 
 <h2>11. Reports</h2>
-{step(0, "Choose a report", f"""<p>Press "Reports" at the top, choose which report, then which event and whether to include unpaid ones. Press {B("Print")} when ready, and "Back to registrations" when done.</p>
+{step(0, "Choose a report", f"""<p>Press "Reports" at the top, choose a category (Lamps, Ceremonies, Li Dou, Treasury, Accounts), then the report, the event (and date if there are several), and who to list (everyone, paid only, or not paid in full). Press {B("Print")} when ready, and "Back to registrations" when done.</p>
 <ul><li><b>My collections</b>: for the end of your shift, see below.</li>
 <li><b>Registers for each item</b>: lamp register, Li Dou list, Lotus Lamp register, memorial tablet list, food offering list and treasury repayment list. See the other sections.</li>
 <li>Only items that are open appear.</li></ul>""", "ve_report_ctl.webp")}

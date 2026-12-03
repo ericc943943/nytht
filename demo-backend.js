@@ -1085,6 +1085,7 @@ function saveSettings_(s, me) {
     cleanWindow_(o, e);
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
+    if (String(e.short || "").trim()) o.short = String(e.short).trim().slice(0, 8);   // 簡稱（後台分頁、報表用）
     if (infoUrl_(e.info)) o.info = infoUrl_(e.info);   // 官網說明頁網址（報名頁顯示「了解更多」）
     if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
     return o; });
