@@ -237,9 +237,12 @@ function submit_(d) {
       return { ok: true, ref: rec.ref, record: Object.assign(publicRecord_(rec), { code: pad4_(row[C.code - 1]) }), duplicate: true };
     }
   }
-  // 報名編號由這裡決定：L（點燈）／F（法會）／K（還祿庫）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
+  // 報名編號由這裡決定：L（點燈）／D（禮斗）／K（地母還祿庫）／F（其他法會，含天赦日、開天門）＋ yymmdd ＋ - ＋當天流水號，例：L261031-001
   const tz = Session.getScriptTimeZone() || "America/New_York";
-  const prefix = ({ lamp: "L", huanku: "K", lidou: "D" }[d.form] || "F") + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
+  // K 只給擲杯計價的還祿庫（地母聖誕）；天赦日、開天門這類每位固定價的也算法會，用 F
+  const kuEv = d.form === "huanku" ? (st.events.find(x => x.id === d.eventId) || {}) : null;
+  const letter = d.form === "lamp" ? "L" : d.form === "lidou" ? "D" : d.form === "huanku" && ((kuEv.price || {}).mode || "cast") !== "fixed" ? "K" : "F";
+  const prefix = letter + Utilities.formatDate(new Date(), tz, "yyMMdd") + "-";
   let maxNo = 0;
   if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(r => {
     const v = String(r[0]); if (v.indexOf(prefix) === 0) maxNo = Math.max(maxNo, Number(v.slice(prefix.length)) || 0);
