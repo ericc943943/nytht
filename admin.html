@@ -363,6 +363,9 @@ details.log li{margin:2px 0}
 .rt tr.grp.pfoot .pm{display:flex;flex-wrap:wrap;gap:4px 18px}
 .rt tfoot td{font-weight:700;border-top:2px solid var(--ink)}
 .unp{color:var(--red);font-weight:700}
+.busy{font-family:var(--sans);font-size:.8rem;font-weight:500;color:var(--muted);vertical-align:middle;margin-left:6px;animation:busy 1.2s ease-in-out infinite}
+@keyframes busy{50%{opacity:.35}}
+@media print{.busy{display:none!important}}
 @media (max-width:480px){ .sheet{padding:16px 12px} }
 .sh-foot{margin-top:16px;font-size:.8rem;color:var(--muted);text-align:right}
 /* 電腦、平板：報表像試算表一樣攤開，字小一點，整張表盡量一次看完 */
@@ -552,7 +555,7 @@ details.log li{margin:2px 0}
   <!-- 紀錄：報名處理紀錄＋帳號與設定的變動 -->
   <section id="logView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Records">紀錄</h2>
+      <h2 data-en="Records">紀錄 <span class="busy" id="logBusy" hidden data-en="Updating…">更新資料中…</span></h2>
       <p class="hint" id="logHint"></p>
       <div class="rlabel" data-en="Which records?">要看哪一種？</div>
       <div class="subtabs" id="logTabs" role="group" aria-label="紀錄種類"></div>
@@ -575,7 +578,7 @@ details.log li{margin:2px 0}
   <!-- 報表 -->
   <section id="reportView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Reports">報表</h2>
+      <h2 data-en="Reports">報表 <span class="busy" id="rBusy" hidden data-en="Updating…">更新資料中…</span></h2>
       <div class="rlabel" data-en="Which report?">要哪一種報表？</div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
       <div id="rScopeWrap"><div class="rlabel" data-en="Which item?">哪一個項目？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
@@ -810,6 +813,7 @@ const hl = (text, q) => { const t=esc(text); const k=q.trim(); if(!k || /^[\d\s(
   const re=new RegExp(esc(k).replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"); return t.replace(re, m=>`<mark>${m}</mark>`); };
 
 /* ================= 畫面 ================= */
+let LOADING = false;   // 登入後第一次讀報名名單時
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 API.getSettings = async function(){
   try{ const j=await apiGet({action:"settings"}); if(j && j.events) SETTINGS=j; }catch(e){} return SETTINGS;
@@ -994,7 +998,7 @@ function renderTabs(){
     return `<button type="button" data-date="${esc(v)}" aria-pressed="${F.date===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join("") : "";
   const evs=SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
   const tabs=[["all",t("全部","All")],["lamp",`${t("點燈","Lamps")} ${curYear()}`],...evs.map(e=>[e.id,evName(e)])];
-  const cnt=tb=>{ const rs=ROWS.filter(r=>inTab(r,tb)&&!r.cancelled); const u=rs.filter(r=>!r.paid).length; return `<span class="n">${rs.length}</span>${u?`<span class="n red" title="${t("未繳費","Unpaid")}">${u}</span>`:""}`; };
+  const cnt=tb=>{ if(LOADING) return `<span class="n">…</span>`; const rs=ROWS.filter(r=>inTab(r,tb)&&!r.cancelled); const u=rs.filter(r=>!r.paid).length; return `<span class="n">${rs.length}</span>${u?`<span class="n red" title="${t("未繳費","Unpaid")}">${u}</span>`:""}`; };
   $("tabs").innerHTML=tabs.map(([v,t])=>`<button type="button" role="tab" data-tab="${esc(v)}" aria-selected="${F.form===v}">${esc(t)}${cnt(v)}</button>`).join("");
   const evK = SETTINGS.events.find(e=>e.id===F.form);
   const items = F.form==="all" || (evK && ["huanku","lidou"].includes(evK.kind)) ? [] : F.form==="lamp" ? LAMP_TYPES : FAHUI_ITEMS;
@@ -1258,13 +1262,16 @@ $("list").addEventListener("input", e=>{
 async function enter(){
   $("loginView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("mainView").hidden=false; $("logoutBtn").hidden=false; $("demoBar").hidden=!DEMO;
   $("settingsBtn").hidden = false; $("reportBtn").hidden = false; $("logBtn").hidden = false; $("whoAmI").textContent = sess()?.name||"";
+  // 設定和報名名單一起讀（以前是讀完設定才讀名單）；讀到之前分頁上的數字顯示「…」
+  LOADING=true; const listP = API.list();
+  $("list").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
   await API.getSettings(); buildFormFilter();
   $("list").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
   // 掃收執聯上的 QR code 進來（/admin?q=報名編號）：登入後直接搜尋這一筆
   const q0=new URLSearchParams(location.search).get("q");
   if(q0 && !F.q){ F.q=q0; $("q").value=q0; $("clearQ").hidden=false; }
-  try{ ROWS = await API.list(); $("whoAmI").textContent = sess()?.name||""; render(); }
-  catch(e){ $("list").innerHTML=`<div class="empty"><b>${t("讀不到資料","Couldn't load data")}</b>${t("請確認網路，或重新登入。","Please check the network, or log in again.")}</div>`; }
+  try{ ROWS = await listP; LOADING=false; $("whoAmI").textContent = sess()?.name||""; render(); }
+  catch(e){ LOADING=false; $("list").innerHTML=`<div class="empty"><b>${t("讀不到資料","Couldn't load data")}</b>${t("請確認網路，或重新登入。","Please check the network, or log in again.")}</div>`; }
   $("q").focus();
 }
 let PICK=null;
@@ -1925,12 +1932,14 @@ function renderReport(){
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
 }
+// 打開報表：先用手上已經有的資料馬上畫出來，同時在背景重新讀（設定、報名、交款一起讀），讀到再更新
 async function openReport(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("reportView").hidden=false;
-  $("sheet").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
-  try{ await API.getSettings(); ROWS = await API.list(); }catch(e){}
-  HO_RPT=null; if(FEAT.includes("handover")) try{ HO_RPT=await API.handover(); }catch(e){}
-  renderReport(); window.scrollTo(0,0);
+  window.scrollTo(0,0); renderReport(); $("rBusy").hidden=false;
+  const [, rows, ho] = await Promise.allSettled([API.getSettings(), API.list(), FEAT.includes("handover") ? API.handover() : Promise.resolve(null)]);
+  if(rows.status==="fulfilled") ROWS = rows.value;
+  if(ho.status==="fulfilled") HO_RPT = ho.value;
+  $("rBusy").hidden=true; if(!$("reportView").hidden) renderReport();
 }
 $("reportBtn").addEventListener("click", openReport);
 $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainView").hidden=false; render(); });
@@ -1974,7 +1983,7 @@ function renderLog(){
 async function loadAudit(){ LG.audit=null; LG.err=false; renderLog(); try{ LG.audit=await API.audit(); }catch(e){ LG.err=true; } if(!$("logView").hidden) renderLog(); }
 async function openLog(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("hoView").hidden=true; $("logView").hidden=false; window.scrollTo(0,0);
-  renderLog(); try{ ROWS = await API.list(); }catch(e){} renderLog();
+  renderLog(); $("logBusy").hidden=false; try{ ROWS = await API.list(); }catch(e){} $("logBusy").hidden=true; renderLog();
   if(LG.tab!=="reg") loadAudit();
 }
 $("logBtn").addEventListener("click", openLog);
