@@ -91,6 +91,10 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hohand{display:grid;gap:10px;border:2px solid #356D82;border-radius:12px;padding:12px 14px;background:#eef5f7}
 .hohand h4{margin:0;font-size:1.05rem}
 .hohand input[type=password]{min-height:3.2rem;font-size:1.4rem;letter-spacing:.3em;padding:0 12px;border:2px solid var(--line);border-radius:10px;max-width:12em}
+/* 名冊「全部」：已繳清、未繳清兩段 */
+.sh-part{margin:18px 0 6px;padding:4px 10px;border-left:5px solid #356D82;background:#EEF5F8;font-size:1.05rem}
+.sh-part.unp{border-left-color:var(--red);background:#fff3f1}
+@media print{.sh-part{break-after:avoid}}
 /* 款項在哪裡：點開看每一筆，小字寫點收的人和日期 */
 .howtog{background:none;border:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
 .howtog .hn{color:var(--muted);font-size:.85rem;font-weight:400;margin-left:4px}
@@ -606,7 +610,7 @@ details.log li{margin:2px 0}
       <div id="rSortWrap"><div class="rlabel" data-en="Sort by">排列順序</div>
         <div class="seg" id="rSort" role="group" aria-label="排列順序"><button type="button" data-rsort="seat" data-en="Lamp number">依燈號</button><button type="button" data-rsort="ref" data-en="Signup order (families together)">依報名先後（一家人排一起）</button><button type="button" data-rsort="zodiac" data-en="Zodiac sign">依生肖</button></div></div>
       <div id="rPaidWrap"><div class="rlabel" data-en="Who to list?">要列出哪些人？</div>
-        <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (incl. unpaid)">全部（含未繳費）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
+        <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (paid and unpaid listed separately)">全部（已繳、未繳分開列）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
       <div id="rDateWrap"><div class="rlabel" data-en="Only payments received on one day? <span class=&quot;hint&quot;>(leave blank for all days)</span>">只看某一天收的款？<span class="hint">（不選就是全部）</span></div>
         <div class="rdate"><input type="date" id="rDate" aria-label="收款日期"><button class="btn ghost small" id="rToday" type="button" data-en="Today">今天</button><button class="btn ghost small" id="rDateClr" type="button" data-en="All dates">全部日期</button></div></div>
       <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
@@ -2010,10 +2014,17 @@ function renderReport(){
   $("rDateWrap").hidden = !isMon(R.kind); $("rDate").value = R.date;
   // 清單
   const rs = rRows();
-  const s = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, checks:sheetMoney, taisui:sheetTaisui})[R.kind](rs);
+  const sheetOf = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, checks:sheetMoney, taisui:sheetTaisui})[R.kind];
+  const s = sheetOf(rs);
+  // 名冊選「全部」：已繳清的一段、未繳清的一段，分開列（各段照原本的排法）
+  if(!isMon(R.kind) && !TS && !R.paidOnly && !R.unpaidOnly && rs.length){
+    const part = (k, lbl) => { R[k]=true; const x=rRows(), sh=x.length?sheetOf(x):null; R[k]=false;
+      return `<h3 class="sh-part${k==="unpaidOnly"?" unp":""}">${lbl}${t(`（${x.length} 份）`,` (${x.length})`)}</h3>${sh?sh.body:`<p class="none">${t("沒有","None")}</p>`}`; };
+    s.body = part("paidOnly", t("已繳清","Paid in full")) + part("unpaidOnly", t("未繳清","Not paid in full"));
+  }
   const now = new Date();
   const demoTxt = DEMO?t("示範資料","Demo data"):"";
-  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), isMon(R.kind)?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
+  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), isMon(R.kind)?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("已繳、未繳分開列","Paid and unpaid listed separately")), demoTxt]).filter(Boolean).map(esc).join("｜");
   $("sheet").innerHTML = `<div class="sh-head"><div class="sh-org">${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple 紐約花蓮慈惠堂")}</div><h2>${esc(s.title)}</h2><div class="sh-sub">${sub}</div></div>
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
