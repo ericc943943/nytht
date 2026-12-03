@@ -692,6 +692,7 @@ const API = {
   async setBundles(ref, pid, bundles){ return okOrThrow(await apiPost({action:"setBundles", ...auth(), ref, pid, bundles})).record; },
   async setCard(ref, given){ return okOrThrow(await apiPost({action:"setCard", ...auth(), ref, given})).record; },
   async editContact(ref, contact){ return okOrThrow(await apiPost({action:"editContact", ...auth(), ref, contact})).record; },
+  async setWaive(ref, amount, reason){ return okOrThrow(await apiPost({action:"setWaive", ...auth(), ref, amount, reason})).record; },
   async setCancelled(ref, cancelled){ return okOrThrow(await apiPost({action:"setCancelled", ...auth(), ref, cancelled})).record; },
   async assignSeats(ref){ return okOrThrow(await apiPost({action:"assignSeats", ...auth(), ref})).record; },
   async users(){ return (await apiGet({action:"users"})).users; },   // 登入名單：只有名字，不含 PIN、Email
@@ -715,6 +716,9 @@ const canUnpayP = p => !!p && !p.hidden && (canMoney() || payMine(p));
 const paysOf = r => r.payments || [];
 const recvOf = r => r.received ?? (r.paid ? (r.totals?.all||0) : 0);
 const balOf = r => r.balance ?? (r.paid ? 0 : (r.totals?.all||0));
+const waiveOf = r => +(r.waive&&r.waive.amount)||0;                 // 減免多少
+const dueOf = r => r.due ?? ((r.totals?.all||0) - waiveOf(r));       // 應繳（原價－減免）
+const canWaiveUI = () => FEAT.includes("waive") && ["admin","owner","deputy"].includes(myRole());
 const isCkP = p => !!(p && p.checkNo);
 const kuFixed = r => r.kuPrice?.mode==="fixed";   // 每位固定價（天赦日、開天門）：不用擲杯
 const kuPending = r => r.form==="huanku" && !kuFixed(r) && (r.ku||[]).some(p=>p.bundles==null);
@@ -845,7 +849,8 @@ const payText = r => !("payMethod" in r) ? "" : r.payMethod==="mix" ? `${t("支�
   : r.payMethod==="check" ? `${t("支票","Check")} #${r.checkNo||""}${r.checkName?"・"+r.checkName:""}` : t("現金","Cash");
 const payPText = p => p.hidden ? t("（別人經手）","(handled by someone else)") : isCkP(p) ? `${t("支票","Check")} #${p.checkNo||""}${p.checkName?"・"+p.checkName:""} ${money(p.checkPart)}${p.cash>0?`＋${t("現金","cash")} ${money(p.cash)}`:""}` : `${t("現金","Cash")} ${money(p.cash)}`;
 const ckSame = (a,b) => String(a||"").replace(/\s+/g,"").toLowerCase()===String(b||"").replace(/\s+/g,"").toLowerCase();
-const LOG_TEXT = l => l.action==="bundles" ? t(`${l.name} 捆數：${l.from==null?"待擲杯":l.from} → ${l.to==null?"待擲杯":l.to}（應繳 ${money(l.amount)}）`,`${l.name} bundles: ${l.from==null?"not cast":l.from} → ${l.to==null?"not cast":l.to} (due ${money(l.amount)})`)
+const LOG_TEXT = l => l.action==="waive" ? (l.amount>0 ? t(`減免 ${money(l.amount)}${l.from?`（原本 ${money(l.from)}）`:""}：${l.reason||""}`,`Waived ${money(l.amount)}${l.from?` (was ${money(l.from)})`:""}: ${l.reason||""}`) : t(`取消減免（原本 ${money(l.from)}）`,`Waiver removed (was ${money(l.from)})`))
+  : l.action==="bundles" ? t(`${l.name} 捆數：${l.from==null?"待擲杯":l.from} → ${l.to==null?"待擲杯":l.to}（應繳 ${money(l.amount)}）`,`${l.name} bundles: ${l.from==null?"not cast":l.from} → ${l.to==null?"not cast":l.to} (due ${money(l.amount)})`)
   : l.action==="paid" && l.full===false ? t(`收款 ${money(l.amount)}（部分，${l.method==="check"||l.method==="mix"?`支票 #${l.checkNo}・${l.checkName}${l.method==="mix"?`＋現金 ${money(l.cashPart)}`:""}`:"現金"}${l.byCode?"，憑核對碼":""}）`,`Received ${money(l.amount)} (partial${l.method==="check"||l.method==="mix"?`, check #${l.checkNo} from ${l.checkName}`:", cash"}${l.byCode?", with receipt code":""})`)
   : l.action==="unpaid" && l.payId ? t(`撤銷收款 ${money(l.amount)}（${l.from||""}）`,`Payment removed: ${money(l.amount)} (${l.from||""})`)
   : EN() ? ({paid:`Marked paid (${money(l.amount)}${l.method==="check"?`, check #${l.checkNo} from ${l.checkName}`:l.method==="mix"?`, check #${l.checkNo} from ${l.checkName} ${money(l.checkPart)} + cash ${money(l.cashPart)}`:l.method==="cash"?", cash":""}${l.byCode?", with receipt code":""})`, unpaid:"Changed back to unpaid", editpay:`Payment edited: ${l.from||""} → ${l.to||""}`, cancel:"Registration cancelled", restore:"Registration restored", seat:"Assigned waitlisted lamps", card:"Lamp card given", uncard:"Changed back to card not collected", edit:`Edited by devotee (now ${money(l.amount)})`, contact:`Contact edited (${ctFrom(l,true)})`}[l.action]||l.action) : ({paid:`標記已繳清（${money(l.amount)}${l.method==="check"?`，支票 #${l.checkNo}・${l.checkName}`:l.method==="mix"?`，支票 #${l.checkNo}・${l.checkName} ${money(l.checkPart)}＋現金 ${money(l.cashPart)}`:l.method==="cash"?"，現金":""}${l.byCode?"，憑核對碼":""}）`, unpaid:"改回未繳費", editpay:`修改收款：${l.from||""} → ${l.to||""}`, cancel:"取消報名", restore:"恢復報名", seat:"分配候補燈位", card:"發點燈卡", uncard:"改回未領點燈卡", edit:`信眾自己修改（應繳 ${money(l.amount)}）`, contact:`修改聯絡人（${ctFrom(l,false)}）`}[l.action]||l.action);
@@ -873,7 +878,7 @@ function cardHTML(r, m){
       <div class="person"><span class="nm">${hl(x.name,q)}</span><span class="info">${money(x.amount)}</span></div>`).join("")}</div>` : "";
   const total = r.totals ? r.totals.all : null;
   let action;
-  if(confirming && confirming.ref===r.ref && confirming.kind==="contact") action="";
+  if(confirming && confirming.ref===r.ref && (confirming.kind==="contact"||confirming.kind==="waive")) action="";
   else if(confirming && confirming.ref===r.ref){
     const k=confirming.kind;
     const who = esc(sess()?.name||"");
@@ -908,6 +913,7 @@ function cardHTML(r, m){
   else action = paid ? "" : `<button class="btn okb" data-ask="pay" data-ref="${esc(r.ref)}" type="button">${recvOf(r)>0?t(`再收款（還差 ${money(balOf(r))}）`,`Receive more (${money(balOf(r))} due)`):t("收款","Receive payment")}</button>`;
   const tools = `<div class="tools">
       <a class="linkbtn" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>
+      ${canWaiveUI()&&!r.cancelled&&(balOf(r)>0||waiveOf(r))&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="waive" data-ref="${esc(r.ref)}" type="button">${waiveOf(r)?t("修改減免","Edit waiver"):t("減免","Waive")}</button>`:""}
       ${FEAT.includes("editContact")&&["admin","owner","deputy","finance"].includes(myRole())&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="contact" data-ref="${esc(r.ref)}" type="button">${t("修改聯絡人","Edit contact")}</button>`:""}
       ${!void_&&r.form==="lamp"&&hasWait(r)?`<button class="linkbtn" data-seat="${esc(r.ref)}" type="button">${t("分配候補燈位","Assign waitlisted lamps")}</button>`:""}
       ${!void_&&!paid&&!paysOf(r).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="void" data-ref="${esc(r.ref)}" type="button">${t("取消報名","Cancel registration")}</button>`:""}
@@ -925,9 +931,10 @@ function cardHTML(r, m){
       <div><div class="ref">${hl(r.ref,q.replace(/-/g,""))}</div><div class="meta">${esc(formName(r))}・${t("報名","Submitted")} ${fmtDate(r.submittedAt)}${r.sample?`<span class="tag">${t("範例","Sample")}</span>`:""}${r.lang==="en"?`<span class="tag">${t("英文報名","English form")}</span>`:""}${r.updatedAt?`<span class="tag">${t("信眾修改過","Edited by devotee")}</span>`:""}${r.addTo?`<span class="tag">${t("追加・原","Add-on to")} ${hl(r.addTo,q.replace(/-/g,""))}</span>`:""}${(ADDONS[r.ref]||[]).length?`<span class="tag">${t("有追加","Has add-on")} ${ADDONS[r.ref].map(esc).join(t("、",", "))}</span>`:""}${!void_&&hasWait(r)?`<span class="tag">${t("有候補","Waitlisted")}</span>`:""}</div></div>
       ${status}${paid&&!void_&&r.form==="lamp"?(r.cardAt?`<span class="status cardin">${t("點燈卡已領","Card collected")} ${fmtDate(r.cardAt)}${r.cardBy?"・"+esc(r.cardBy):""}</span>`:(cardTime(r)?`<span class="status cardout">${t("點燈卡未領","Card not collected")}</span>`:`<span class="status cardwait">${t(`點燈卡 ${cardDay(recYear(r))?.getMonth()+1}/${cardDay(recYear(r))?.getDate()} 起發`,`Cards from ${cardDay(recYear(r))?.toLocaleDateString("en-US",{month:"short",day:"numeric"})}`)}</span>`)):""}
     </div>
+    ${confirming&&confirming.ref===r.ref&&confirming.kind==="waive" ? waiveForm(r) : ""}
     ${confirming&&confirming.ref===r.ref&&confirming.kind==="contact" ? contactForm(r) : `<div class="contact"><span>${t("聯絡人","Contact")} <b>${hl(r.contact.name,q)}</b></span><span class="phone">${esc(r.contact.phone)}</span>${r.contact.address?`<span class="addr">${esc(r.contact.address)}</span>`:""}</div>`}
     ${lampSec}${kuSec}${douSec}${soulSec}${mealSec}
-    <div class="foot"><span class="amt"><small>${kuPendN(r)?t("目前應繳","Due so far"):t("應繳","Amount due")}</small>${money(total)}${part?`<small class="partamt">${t(`已收 ${money(recvOf(r))}・還差 <b>${money(balOf(r))}</b>`,`paid ${money(recvOf(r))} · <b>${money(balOf(r))}</b> due`)}</small>`:""}${balOf(r)<0&&!void_?`<small class="partamt">${t(`多收 ${money(-balOf(r))}`,`overpaid ${money(-balOf(r))}`)}</small>`:""}</span>${action}${tools}</div>
+    <div class="foot"><span class="amt"><small>${kuPendN(r)?t("目前應繳","Due so far"):t("應繳","Amount due")}</small>${money(waiveOf(r)?dueOf(r):total)}${waiveOf(r)?`<small class="partamt">${t(`原價 ${money(total)}・減免 ${money(waiveOf(r))}`,`full ${money(total)} · waived ${money(waiveOf(r))}`)}${r.waive.reason?`（${esc(r.waive.reason)}）`:""}</small>`:""}${part?`<small class="partamt">${t(`已收 ${money(recvOf(r))}・還差 <b>${money(balOf(r))}</b>`,`paid ${money(recvOf(r))} · <b>${money(balOf(r))}</b> due`)}</small>`:""}${balOf(r)<0&&!void_?`<small class="partamt">${t(`多收 ${money(-balOf(r))}`,`overpaid ${money(-balOf(r))}`)}</small>`:""}</span>${action}${tools}</div>
     ${payList}
     ${(r.payLog||[]).length?`<details class="log"><summary>${t("處理紀錄","History")}${t(`（${r.payLog.length}）`,` (${r.payLog.length})`)}</summary><ul>${r.payLog.map(l=>`<li>${fmtDate(l.at)}　${esc(l.by)}　${esc(LOG_TEXT(l))}</li>`).join("")}</ul></details>`:""}
   </article>`;
@@ -1048,6 +1055,14 @@ $("list").addEventListener("click", async e=>{
   const d=e.target.closest("[data-do]");
   if(!seat && !d) return;
   if(d && d.dataset.do==="back"){ confirming=null; render(); return; }
+  if(d && (d.dataset.do==="waive"||d.dataset.do==="unwaive")){ const ref=d.dataset.ref, msg=$("wvMsg"), un=d.dataset.do==="unwaive";
+    const amt=un?0:Number(($("wvAmt")?.value||"").replace(/[$,\s]/g,"")), why=un?"":($("wvWhy")?.value||"").trim();
+    if(!un && !(amt>0)){ msg.innerHTML=`<b class="unp">${t("請填減免金額。","Enter the amount.")}</b>`; return; }
+    if(!un && !why){ msg.innerHTML=`<b class="unp">${t("請寫原因。","Enter a reason.")}</b>`; return; }
+    d.disabled=true;
+    try{ const rec=await API.setWaive(ref, amt, why); Object.assign(ROWS.find(x=>x.ref===ref), rec); if(un) delete ROWS.find(x=>x.ref===ref).waive; confirming=null; render(); }
+    catch(err){ d.disabled=false; msg.innerHTML=`<b class="unp">${err.message==="over"?t("減免不能超過還沒收的金額。","Can't waive more than the unpaid amount."):t("沒有存好，請再按一次。","Not saved. Please try again.")}</b>`; }
+    return; }
   if(d && d.dataset.do==="contact"){ const ref=d.dataset.ref, v=id=>($(id)?.value||"").trim(), msg=$("ctMsg");
     const c={name:v("ctName"), phone:v("ctPhone"), address:v("ctAddr")};
     if(!c.name||!c.phone||!c.address){ msg.innerHTML=`<b class="unp">${t("姓名、電話、住址都要填。","Name, phone and address are all required.")}</b>`; return; }
@@ -1088,6 +1103,17 @@ $("list").addEventListener("click", async e=>{
     if(box) box.querySelector(".cmsg").textContent=msg; else alert(msg);
   }
 });
+
+// 減免：少收的錢（例：堂主同意免收）。原價不變，應繳＝原價－減免
+function waiveForm(r){ const w=r.waive||{}, max=(r.totals?.all||0)-recvOf(r);
+  return `<div class="ctedit"><h3>${t("減免","Waive")}</h3>
+    <p class="hint">${t(`原價 ${money(r.totals?.all||0)}，已收 ${money(recvOf(r))}。最多可減免 ${money(max)}。`,`Full amount ${money(r.totals?.all||0)}, received ${money(recvOf(r))}. Up to ${money(max)} can be waived.`)}</p>
+    <label>${t("減免金額","Amount waived")}<input id="wvAmt" value="${esc(w.amount||"")}" inputmode="decimal" autocomplete="off"></label>
+    <label>${t("原因","Reason")}<input id="wvWhy" value="${esc(w.reason||"")}" placeholder="${t("例：堂主同意免收","e.g. approved by the temple head")}" autocomplete="off"></label>
+    <span class="cmsg" id="wvMsg"></span>
+    <div class="ctbtns"><button class="btn primary small" data-do="waive" data-ref="${esc(r.ref)}" type="button">${t("儲存","Save")}</button>
+    ${w.amount?`<button class="btn ghost small" data-do="unwaive" data-ref="${esc(r.ref)}" type="button">${t("取消減免","Remove waiver")}</button>`:""}
+    <button class="btn ghost small" data-do="back" type="button">${t("返回","Back")}</button></div></div>`; }
 
 // 修改聯絡人：姓名、電話、住址（已繳費的也可以改，金額和燈位不變）
 function contactForm(r){ const c=r.contact||{};
@@ -1717,7 +1743,8 @@ function sheetHuanku(rs){
 // 收款總表：以「每一次收款」為單位（一份報名可以分好幾次收）
 function sheetMoney(rs){
   const mineOnly = !canMoney();
-  const sumDue = a => a.reduce((s,r)=>s+(r.totals?.all||0),0);
+  const sumDue = a => a.reduce((s,r)=>s+dueOf(r),0);   // 應收：扣掉減免
+  const sumWaive = a => a.reduce((s,r)=>s+waiveOf(r),0);
   const pAll = rs.flatMap(r=>paysOf(r).filter(p=>!p.hidden && (!mineOnly || payMine(p))).map(p=>({r,p})));
   const onDay = x => x.p.at && ymd(new Date(x.p.at))===R.date;
   const pDay = R.date ? pAll.filter(onDay) : pAll;
@@ -1763,7 +1790,7 @@ function sheetMoney(rs){
   const head = ["",[t("報名編號","Reg. no."),""], ...(multi?[t("項目","Form")]:[]), t("聯絡人","Contact"),t("電話","Phone"),[t("應繳","Due"),"num"],[t("現金","Cash"),"num"],[t("支票","Check"),"num"],[t("未收","Outstanding"),"num"],t("收款日期","Paid on"),t("經手","Handled by")];
   const dRows = list.map((r,i)=>{ const xs=xsOf(r), cash=xs.reduce((a,x)=>a+cashOfP(x),0), ck=xs.reduce((a,x)=>a+ckOfP(x),0), nos=[...new Set(xs.filter(x=>isCkP(x.p)).map(x=>x.p.checkNo))];
     const dates = xs.map(x=>x.p.at?fmtDate(x.p.at):"").filter(Boolean), whos=[...new Set(xs.map(x=>x.p.by).filter(Boolean))];
-    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("還祿庫","Treasury"):r.form==="lidou"?t("禮斗","Li Dou"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[money(r.totals?.all),"num"],
+    return [[i+1,"num"],[esc(r.ref),"mono"], ...(multi?[[r.form==="lamp"?t("點燈","Lamps"):r.form==="huanku"?t("還祿庫","Treasury"):r.form==="lidou"?t("禮斗","Li Dou"):t("法會","Ceremony"),"nw"]]:[]), [esc(r.contact.name),"nm"],[esc(r.contact.phone),"nw"],[`${money(dueOf(r))}${waiveOf(r)?`<br><small>${t(`減免 ${money(waiveOf(r))}`,`waived ${money(waiveOf(r))}`)}</small>`:""}`,"num"],
      [money(cash),"num"], [`${money(ck)}${nos.length?`<br><small>#${nos.map(esc).join(", #")}</small>`:""}`,"num"],
      [balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:"—","num"],
      dates.length?[dates.join("<br>"),"nw"]:[`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"], [`${whos.map(esc).join("、")}${xs.length&&hoRefTag(r.ref)?`<br><small>${hoRefTag(r.ref)}</small>`:""}`,"nw"]]; });
@@ -1780,8 +1807,8 @@ function sheetMoney(rs){
   groups.forEach(([nm,g,isLamp])=>{ if(multi) iRows.push({grp:esc(nm)}); itemLines(g,isLamp).forEach(l=>{ iTotal+=l[4]; iRows.push(l.slice(0,4)); }); });
   const iSec = `<div class="rsec"><h3>${t("報名項目","Items")}<small>${t("含未繳費","incl. unpaid")}</small></h3>${table([[t("項目","Item"),""],[t("數量","Qty"),"num"],[t("單價","Price"),"num"],[t("金額","Amount"),"num"]], iRows, `<tfoot><tr><td colspan="3">${t("應收合計","Total due")}</td><td class="num">${money(iTotal)}</td></tr></tfoot>`)}</div>`;
   const recvR = rs.reduce((a,r)=>a+recvOf(r),0), outR = rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), nOut = rs.filter(r=>balOf(r)>0).length;
-  const sum = EN() ? `<span>Registrations <b>${rs.length}</b></span><span>Due <b>${money(sumDue(rs))}</b></span><span>Received <b>${money(recvR)}</b> (${paid.length} paid in full)</span><span>Outstanding <b class="unp">${money(outR)}</b> (${nOut})</span>`
-    : `<span>報名 <b>${rs.length}</b> 筆</span><span>應收 <b>${money(sumDue(rs))}</b></span><span>已收 <b>${money(recvR)}</b>（繳清 ${paid.length} 筆）</span><span>未收 <b class="unp">${money(outR)}</b>（${nOut} 筆）</span>`;
+  const sum = EN() ? `<span>Registrations <b>${rs.length}</b></span><span>Due <b>${money(sumDue(rs))}</b></span><span>Received <b>${money(recvR)}</b> (${paid.length} paid in full)</span><span>Outstanding <b class="unp">${money(outR)}</b> (${nOut})</span>${sumWaive(rs)?`<span>Waived <b>${money(sumWaive(rs))}</b></span>`:""}`
+    : `<span>報名 <b>${rs.length}</b> 筆</span><span>應收 <b>${money(sumDue(rs))}</b></span><span>已收 <b>${money(recvR)}</b>（繳清 ${paid.length} 筆）</span><span>未收 <b class="unp">${money(outR)}</b>（${nOut} 筆）</span>${sumWaive(rs)?`<span>減免 <b>${money(sumWaive(rs))}</b>（${rs.filter(waiveOf).length} 筆）</span>`:""}`;
   const wItems = HO_RPT ? (mineOnly ? HO_RPT.mine : HO_RPT.items) : null;
   const wSec = wItems ? `<div class="rsec"><h3>${mineOnly?t("我收的款在哪裡","Where my collections are"):t("款項在哪裡","Where the money is")}<small>${t("交款、入帳在「交款」頁處理","Handled on the Hand over page")}</small></h3>${hoWhereTable(wItems, mineOnly)}</div>` : "";
   if(mineOnly) return {title:kindTitle("money"), sum: t(`<span>我收的 <b>${money(pAll.reduce((s,x)=>s+x.p.amount,0))}</b>（${pAll.length} 次）</span>`,`<span>I received <b>${money(pAll.reduce((s,x)=>s+x.p.amount,0))}</b> (${pAll.length})</span>`) + recvTxt, body: wSec + bySec + ckSec + oSec + dSec};
@@ -1857,7 +1884,7 @@ $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainV
 /* ================= 紀錄 ================= */
 // 報名處理紀錄：從每筆報名的處理紀錄整理出來（堂主、財務看全部；其他人只看自己經手的）。帳號與設定紀錄：後端「紀錄」分頁
 const LG = {tab:"reg", kind:"all", audit:null, err:false};
-const LOG_GROUP = {contact:"edit",paid:"pay",unpaid:"pay",editpay:"pay",card:"card",uncard:"card",cancel:"cancel",restore:"cancel",edit:"edit",seat:"seat"};
+const LOG_GROUP = {waive:"pay",contact:"edit",paid:"pay",unpaid:"pay",editpay:"pay",card:"card",uncard:"card",cancel:"cancel",restore:"cancel",edit:"edit",seat:"seat"};
 const logKinds = () => [["all",t("全部","All")],["pay",t("收款","Payments")],["card",t("點燈卡","Lamp cards")],["cancel",t("取消／恢復","Cancel / restore")],["edit",t("信眾修改","Devotee edits")]];
 const logTabs = () => [["reg",t("報名處理","Registrations")], ...(myRole()!=="volunteer"?[["audit",canMoney()?t("帳號、設定、支票","Accounts, settings, checks"):t("帳號與設定","Accounts & settings")]]:[])];
 const hm = iso => { const d=new Date(iso); return isNaN(d) ? "" : `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };

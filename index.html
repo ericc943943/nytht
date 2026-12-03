@@ -1233,6 +1233,10 @@ async function submitContact(){
   }
 }
 
+// 減免（後台設定的少收金額）：應繳＝原價－減免
+const WV = r => +(r && r.waive && r.waive.amount) || 0;
+const NET = r => ((r.totals && r.totals.all) || 0) - WV(r);
+
 /* ---------- 報名表（上半）＋收執聯（下半） ---------- */
 const money = n => n==null ? t("請洽堂裡","Please ask the temple") : "$"+Number(n).toLocaleString();
 const LAMP_BY_NAME = Object.fromEntries(CONFIG.lampForm.types.map(x=>[x.name,x]));
@@ -1327,8 +1331,8 @@ function formHTML(r){
     ${sec(t("超渡牌位","Memorial tablets"), souls)}
     ${sec(t("供齋","Food offering"), meals)}
     ${r.note?sec(t("備註","Notes"), `<div class="f-sub">${esc(r.note)}</div>`):""}
-    <ul class="f-items">${chargeLinesOf(r,true).map(([a,b])=>`<li><span>${a}</span><span>${money(b)}</span></li>`).join("")}</ul>
-    <div class="f-total"><span class="tot-l">${pend?t("目前應繳","Due so far"):t("應繳金額","Amount due")}</span><span class="amt">${money(r.totals&&r.totals.all)}</span>${stampHTML(r)}</div>
+    <ul class="f-items">${chargeLinesOf(r,true).map(([a,b])=>`<li><span>${a}</span><span>${money(b)}</span></li>`).join("")}${WV(r)?`<li><span>${t("減免","Waived")}</span><span>－${money(WV(r))}</span></li>`:""}</ul>
+    <div class="f-total"><span class="tot-l">${pend?t("目前應繳","Due so far"):t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${stampHTML(r)}</div>
     ${pend?`<p class="f-pend">${t("還有人待擲杯，擲杯後會加上庫錢的費用，再列印收執聯。","Someone has not cast yet. The treasury money is added after casting, and then the receipt is printed.")}</p>`:""}
     <div class="f-temple"><div class="sign"><span>已收 $＿＿＿＿ □現金 □支票#＿＿＿</span><span>經手人簽名＿＿＿＿＿＿</span><span>日期＿＿＿＿＿</span></div><div class="f-qr" aria-hidden="true">${qrSVG(`${CONFIG.siteUrl}/admin?q=${encodeURIComponent(r.ref)}`)}</div></div>
   </section>`;
@@ -1356,7 +1360,7 @@ function formHTML(r){
       <div class="f-right"><div class="f-hr"><div class="f-ref stub-ref">${esc(r.ref)}</div><span class="lbl">${isLamp?t(`${recYear(r)} 點燈收執聯`,`${recYear(r)} Lamp Receipt`):isKuR?t("還祿庫收執聯","Treasury Repayment Receipt"):isDouR?t("禮斗收執聯","Li Dou Receipt"):t("收執聯","Receipt")}${isLamp?`<br>${t("憑此編號領取點燈卡","Show this No. to collect your lamp cards")}`:""}</span></div></div>
     </div>
     <div class="stub-list">${stubList}</div>
-    <div class="f-total"><span class="tot-l">${t("應繳金額","Amount due")}</span><span class="amt">${money(r.totals&&r.totals.all)}</span>${codeHTML(r)}</div>
+    <div class="f-total"><span class="tot-l">${t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${codeHTML(r)}</div>
     <div class="stub-foot"><div class="stub-foot-l">
     <div class="f-temple"><div class="sign"><span>實收 $＿＿＿＿ □現金 □支票#＿＿＿</span><span>經手人簽名＿＿＿＿＿＿</span><span>日期＿＿＿＿＿</span></div></div>
     <p class="f-note">${isLamp&&cardDayText(recYear(r))?`<b class="cardday">${t(`領取點燈卡：${cardDayText(recYear(r))}，憑本聯領取。`,`Collect your lamp cards ${cardDayText(recYear(r))} with this receipt.`)}</b><br>`:""}${isKuR||isDouR?t(`請妥善保存本聯。查詢：${siteHost()}`,`Please keep this receipt. Look up: ${siteHost()}`):t(`請妥善保存本聯。燈號查詢：${siteHost()}`,`Please keep this receipt. Lamp numbers: ${siteHost()}`)} ${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple")}　${CONFIG.phone}</p>
