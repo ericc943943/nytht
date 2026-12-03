@@ -78,9 +78,9 @@ window.DemoBackend = (function () {
     computeDigest: (alg, str) => sha256Bytes(str),
     getUuid: () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)),
     formatDate: (d, tz, fmt) => {
-      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+      const p = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(d);
       const g = t => p.find(x => x.type === t).value, y = g("year");
-      return String(fmt).replace("yyyy", y).replace("yy", y.slice(2)).replace("MM", g("month")).replace("dd", g("day"));
+      return String(fmt).replace("yyyy", y).replace("yy", y.slice(2)).replace("MM", g("month")).replace("dd", g("day")).replace("HH", g("hour")).replace("mm", g("minute"));
     },
   };
 
@@ -408,9 +408,20 @@ function fahuiPriceOf_(ev) { const p = (ev && ev.price) || {}; return { chaodu: 
 // 開放報名＋開放起迄日（openFrom～openTo，YYYY-MM-DD，紐約時間）：還沒到、已經過了都不能報名
 function inWindow_(it) {
   if (!it || it.status !== "open") return false;
-  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || "America/New_York", "yyyy-MM-dd");
-  return !(it.openFrom && today < it.openFrom) && !(it.openTo && today > it.openTo);
+  const tz = Session.getScriptTimeZone() || "America/New_York", now = new Date();
+  const today = Utilities.formatDate(now, tz, "yyyy-MM-dd"), hm = Utilities.formatDate(now, tz, "HH:mm");
+  if ((it.openFrom && today < it.openFrom) || (it.openTo && today > it.openTo)) return false;
+  // 法會時間：到了截止的時間（開始或結束）就不能再線上報名
+  const c = cutoffOf_(it);
+  return !(c && (today > c.d || (today === c.d && hm >= c.t)));
 }
+// 當天線上報名截止的時間：有設「截止時間」就用它，沒有就用法會開始時間（沒開始時間就用結束時間）；都沒填就沒有
+function cutoffOf_(e) {
+  if (!e || !e.start) return null;
+  const t = e.cutoffTime || e.timeFrom || e.timeTo;
+  return t ? { d: e.start, t: t } : null;
+}
+const hm_ = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "";
 const ymd_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
 function cleanWindow_(o, e) { const f = ymd_(e.openFrom), t = ymd_(e.openTo); if (f) o.openFrom = f; else delete o.openFrom; if (t && (!f || t >= f)) o.openTo = t; else delete o.openTo; return o; }
 
@@ -1088,6 +1099,8 @@ function saveSettings_(s, me) {
     const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : "";
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     cleanWindow_(o, e);
+    // 法會時間（HH:mm，紐約時間）；cutoffTime：當天線上報名截止的時間（不填＝開始時間）
+    if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); if (hm_(e.cutoffTime)) o.cutoffTime = hm_(e.cutoffTime); }
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
     if (String(e.short || "").trim()) o.short = String(e.short).trim().slice(0, 8);   // 簡稱（後台分頁、報表用）
