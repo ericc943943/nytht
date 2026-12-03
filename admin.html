@@ -114,6 +114,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .poltab tbody th{text-align:left;font-weight:600;white-space:nowrap}
 .poltab tr.fixed{color:var(--muted)}.poltab tr.fixed input{opacity:.55}
 .polnote{font-size:.8rem;color:var(--muted);margin:6px 0 0}
+#polBox .poltab input{width:22px;height:22px;min-height:0;padding:0;margin:0;display:inline-block;vertical-align:middle;accent-color:#356D82}
+#polBox .pwcard{max-width:520px}
 #hoPrint{display:none}
 @media print{ body.hoprint > *:not(#hoPrint){display:none!important} body.hoprint #hoPrint{display:block!important} }
 #hoPrint .slip{font-size:12pt;color:#000}#hoPrint h2{font-size:18pt;margin:0 0 4px}#hoPrint table{width:100%;border-collapse:collapse;margin:10px 0}
@@ -333,6 +335,7 @@ details.log li{margin:2px 0}
 .rt{width:100%;border-collapse:collapse;font-size:.95rem}
 .rt th,.rt td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .rt th{background:var(--gold-soft);font-size:.85rem;white-space:nowrap}
+.rt thead th,.rt thead th.num{text-align:center}   /* 欄位標題一律置中 */
 .rt td.hot{color:var(--red)}
 .zgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 @media (max-width:440px){.zgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -502,6 +505,7 @@ details.log li{margin:2px 0}
       <p class="hint" data-en="Temple head: everything. Deputy: same as the temple head, but can't change the temple head's account. Finance: sees all accounts. Website admin: settings and volunteer accounts. Volunteer: payments and lamp cards; sees only payments they received. For people who no longer help, press &quot;Disable&quot; — their records are kept.">堂主：全部。副堂主：同堂主，但不能更動堂主帳號。財務：看全部帳。網站管理員：設定、義工帳號。義工：收款、發卡，只看自己收的款。不再幫忙的人請按「停用」，紀錄會保留。</p>
       <div id="userRows" class="evrows"></div>
       <p class="pwmsg" id="usersMsg" role="status"></p>
+      <div id="polBox" hidden></div>
       <div class="pwcard">
         <h3 data-en="Add a volunteer">新增義工</h3>
         <label for="nuName" data-en="Name (e.g. 王師姐)">姓名（例：王師姐）</label><input id="nuName" autocomplete="off">
@@ -650,6 +654,8 @@ const solarText = S => !S ? "" : (EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateS
 // 日期一律上下兩行：農曆、國曆（birth：出生日期沒有時辰寫「吉時」）
 const dateLines = (b, birth) => !b||!b.lunar ? [] : [t("農曆 ","Lunar ")+lunarText(b,birth), ...(solarOf(b)?[t("國曆 ","Western ")+solarText(solarOf(b))]:[])];
 const dateCell = (b, birth) => dateLines(b,birth).map(esc).join("<br>");
+// 報表名冊：日期只列農曆（做點燈卡、疏文、牌位用）
+const lunarCell = (b, birth=true) => !b||!b.lunar ? "" : esc(lunarText(b,birth));
 const fmtDate = iso => { const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
 const money = n => n==null ? "—" : "$"+Number(n).toLocaleString();
 
@@ -1440,6 +1446,29 @@ const EV_SHORT = {"2027-spring-lidou":["春季禮斗","Spring"],"2027-autumn-lid
 const evShort = e => { const s=EV_SHORT[e.id]; if(s) return t(s[0],s[1]); const n=(e.name||"").trim()||t("（新項目）","(new item)"); return n.length>8 ? n.slice(0,8)+"…" : n; };
 const evKindOf = e => e.kind==="huanku" ? "huanku" : e.kind==="lidou" ? "lidou" : "fahui";
 const itemsDirty = () => !!(DRAFT && canSettings() && SETUI.snap && JSON.stringify(DRAFT)!==SETUI.snap);
+// 交款職責（堂主、管理員）：設定 → 帳號。表格：每一列一個職位，每一欄一種權限；堂主固定，只顯示不能改
+const HO_DEF = { deputyConfirm:true, deputyHand:true, financeConfirm:false, financeHand:true };
+function renderPol(){
+  const box=$("polBox"), ok=["owner","admin"].includes(myRole()); box.hidden=!ok; if(!ok) return;
+  const P=Object.assign({}, HO_DEF, (SETTINGS&&SETTINGS.handover)||{});
+  const cb=(k,label)=>`<td><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""} aria-label="${label}"></td>`;
+  const fixed=(on,label)=>`<td><input type="checkbox" ${on?"checked":""} disabled aria-label="${label}"></td>`;
+  const c1=t("可以點收、入帳","Check in & deposit"), c2=t("自己收的款要交給堂主","Hands own payments to head");
+  box.innerHTML=`<div class="pwcard hopol"><h3>${t("交款職責","Hand-over roles")}</h3>
+    <table class="poltab"><thead><tr><th></th><th>${t("可以<br>點收、入帳","Check in<br>& deposit")}</th><th>${t("自己收的款<br>要交給堂主","Hands own<br>payments to head")}</th></tr></thead><tbody>
+      <tr class="fixed"><th>${t("堂主","Temple head")}</th>${fixed(true,c1)}${fixed(false,c2)}</tr>
+      <tr><th>${t("副堂主","Deputy")}</th>${cb("deputyConfirm",t("副堂主","Deputy")+" "+c1)}${cb("deputyHand",t("副堂主","Deputy")+" "+c2)}</tr>
+      <tr><th>${t("財務","Finance")}</th>${cb("financeConfirm",t("財務","Finance")+" "+c1)}${cb("financeHand",t("財務","Finance")+" "+c2)}</tr>
+    </tbody></table>
+    <p class="polnote">${t("堂主固定，不能改。網站管理員、義工收的款一定要交。","The temple head's row is fixed. Website admins and volunteers always hand over.")}</p>
+    <button class="btn ghost" type="button" id="polSave">${t("儲存","Save")}</button><span class="pwmsg" id="polMsg" role="status"></span></div>`;
+}
+$("polBox").addEventListener("click", async e=>{ const b=e.target.closest("#polSave"); if(!b) return; const m=$("polMsg");
+  const P={}; document.querySelectorAll("#polBox [data-hpol]").forEach(c=>P[c.dataset.hpol]=c.checked);
+  b.disabled=true; m.textContent=t("儲存中…","Saving…");
+  try{ await API.saveSettings({...JSON.parse(JSON.stringify(SETTINGS)), handover:P}); SETTINGS.handover=P; m.textContent=t("已儲存。","Saved."); }
+  catch(err){ m.textContent=t("沒有存好，請再按一次。","Not saved. Please try again."); }
+  b.disabled=false; });
 function renderSetTabs(){
   const st=canSettings(), ac=canAccounts();
   const tabs=[st&&["items",t("報名項目","Registration items")], ac&&["users",t("帳號","Accounts")], ["mine",t("我的設定","My settings")]].filter(Boolean);
@@ -1448,6 +1477,7 @@ function renderSetTabs(){
   $("setTabs").innerHTML = tabs.map(([k,lb])=>`<button type="button" data-stab="${k}" aria-pressed="${SETUI.tab===k}">${lb}</button>`).join("");
   $("adminOnly").hidden = !["items","users"].includes(SETUI.tab);
   $("setItemsBox").hidden = SETUI.tab!=="items"; $("setUsersBox").hidden = SETUI.tab!=="users"; $("setMineBox").hidden = SETUI.tab!=="mine";
+  if(SETUI.tab==="users") renderPol();
   const d = SETUI.tab!=="items" && itemsDirty();
   $("setDirty").hidden = !d; if(d) $("setDirty").textContent = t("報名項目改了還沒儲存：回到「報名項目」按最下面的「儲存報名項目」。","Registration settings have unsaved changes: go back to \"Registration items\" and press Save.");
 }
@@ -1585,7 +1615,7 @@ $("mySave").addEventListener("click", async ()=>{
 // 給義工看、給師父用的清單：從報名資料重新排版，可直接列印
 const PRICE = {lamp:120, chaodu:160, lotus:60};
 const SOUL_TYPES = ["往生者","歷代祖先","冤親債主","地基主","水子靈"];
-const RKINDS_EN = {lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Food offering list","Who offered and the amount"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
+const RKINDS_EN = {checks:["Checks received","Which registrations each check paid"], lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Food offering list","Who offered and the amount"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
 const RKINDS = [
   ["lamp","點燈名冊","依燈種列出點燈的人"],
   ["lotus","蓮花福慧燈名冊","法會的祈福消災點燈"],
@@ -1594,6 +1624,7 @@ const RKINDS = [
   ["lidou","禮斗名冊","每一種斗有哪些人"],
   ["huanku","還祿庫名冊","捆數、應繳、已收、未收"],
   ["money","收款總表","應收、已收、誰經手"],
+  ["checks","支票明細","每張支票付了哪些報名"],
   ["taisui","流年太歲表","各生肖犯太歲、制改"],
 ];
 const R = {kind:"lamp", scope:"", type:"all", paidOnly:false, unpaidOnly:false, date:"", sort:"seat", year:0};
@@ -1604,7 +1635,8 @@ const hasDou = () => evList().some(e=>e.kind==="lidou");
 const hasKu = () => evList().some(e=>e.kind==="huanku");
 // 看不到總帳的人（網站管理員、義工），「收款總表」換成「我收的款」
 const MY_MONEY = () => ["money", t("我收的款","My collections"), t("自己收的款，交接時對帳","Payments you received, for handover")];
-const kindsShown = () => RKINDS.filter(([k])=>(!["lotus","chaodu","meal"].includes(k) || hasFahui()) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
+const isMon = k => k==="money" || k==="checks";   // 收款總表、支票明細共用：選項目、選日期
+const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasFahui()) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
 const kindTitle = k => k==="money"&&!canMoney() ? MY_MONEY()[1] : EN() ? RKINDS_EN[k][0] : RKINDS.find(x=>x[0]===k)[1];
 const gText = g => EN() ? genderText(g) : g==="男"?"信士":g==="女"?"信女":"";
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -1614,8 +1646,8 @@ const scopeName = s => s==="all" ? t("全部報名","All registrations") : s==="
 function rScopes(){
   if(R.kind==="lamp") return [];
   const want = R.kind==="huanku"||R.kind==="lidou" ? R.kind : "fahui";
-  const evs = evList().filter(e=>R.kind==="money" || (e.kind||"fahui")===want).map(e=>[e.id,evName(e)]);
-  return R.kind==="money" ? (evs.length ? [["all",t("全部","All")],["lamp",t("點燈","Lamps")],...evs] : []) : evs;
+  const evs = evList().filter(e=>isMon(R.kind) || (e.kind||"fahui")===want).map(e=>[e.id,evName(e)]);
+  return isMon(R.kind) ? (evs.length ? [["all",t("全部","All")],["lamp",t("點燈","Lamps")],...evs] : []) : evs;
 }
 const paidCell = r => r.paid ? [t("已繳","Paid"),"c"] : recvOf(r)>0 ? [`<span class="unp">${t("部分","Part")}</span>`,"c"] : [`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"];
 // 表格：每格可以是字串，或 [內容, class]
@@ -1628,8 +1660,8 @@ function table(head, rows, foot){
 function rRows(){
   const sc = R.kind==="lamp" ? "lamp" : R.scope || "lamp";
   let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && dateOk(r, sc, R.edate) && (r.form!=="lamp" || recYear(r)===R.year)));   // 取消的不列
-  if(R.paidOnly && R.kind!=="money") rs = rs.filter(r=>r.paid);
-  if(R.unpaidOnly && R.kind!=="money") rs = rs.filter(r=>balOf(r)>0);   // 未繳清：沒付或只付一部分
+  if(R.paidOnly && !isMon(R.kind)) rs = rs.filter(r=>r.paid);
+  if(R.unpaidOnly && !isMon(R.kind)) rs = rs.filter(r=>balOf(r)>0);   // 未繳清：沒付或只付一部分
   return rs.slice().sort((a,b)=>a.submittedAt.localeCompare(b.submittedAt));
 }
 // 點燈名冊、蓮花福慧燈名冊共用：一人一列
@@ -1646,19 +1678,19 @@ function sortPeople(list, type){
 // type：點燈名冊的燈種，有的話多一欄燈號
 function personTable(list, type){
   list = sortPeople(list, type);
-  const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
+  const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("農曆生日","Lunar birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
   return table(head, list.map(({p,r},i)=>{ const st=type?(p.seats||{})[type]:null;
-    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
+    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[lunarCell(p.birth),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
     if(!R.paidOnly) c.push(paidCell(r)); return c; }));
 }
 // 總表：一人一列，每種燈一欄打勾
 function lampSummaryTable(rs){
   const list = sortPeople(rs.flatMap(r=>(r.lamps||[]).filter(p=>(p.lampTypes||[]).length).map(p=>({p,r}))));
   const short = lampShort;
-  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("生日","Birthday"),...LAMP_TYPES.map(tp=>[lampCol(tp),"c"]),[t("盞數","Lamps"),"num"],[t("報名編號","Reg. no."),""]];
+  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("農曆生日","Lunar birthday"),...LAMP_TYPES.map(tp=>[lampCol(tp),"c"]),[t("盞數","Lamps"),"num"],[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const rows = list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[dateCell(p.birth,true),"nw"],
+  const rows = list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[lunarCell(p.birth),"nw"],
     ...LAMP_TYPES.map(tp=>[(p.lampTypes||[]).includes(tp)?((p.seats||{})[tp]?esc(seatLabel(p.seats[tp])):`<span class="unp">${t("候補","Waitlist")}</span>`):"","c nw"]),[(p.lampTypes||[]).length,"num"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; });
   const n = list.reduce((a,x)=>a+(x.p.lampTypes||[]).length,0);
   const foot = list.length ? `<tfoot><tr><td></td><td colspan="5">${t(`合計 ${list.length} 位`,`Total: ${list.length} ${pl(list.length,"person","people")}`)}</td>${LAMP_TYPES.map(tp=>`<td class="c">${itemUnits(rs,tp)}</td>`).join("")}<td class="num">${n}</td><td colspan="${R.paidOnly?1:2}"></td></tr></tfoot>` : "";
@@ -1688,11 +1720,11 @@ function sheetChaodu(rs){
   const secs = SOUL_TYPES.map(tp=>{
     const list = all.filter(x=>x.c.type===tp); if(!list.length) return "";
     const dead = tp==="往生者";
-    const head = dead ? ["",[t("牌位","Tablet"),"" ],t("出生","Born"),t("往生","Passed"),[t("享年","Age"),"num"],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")] : ["",[t("牌位寫法","Tablet text"),""],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")];
+    const head = dead ? ["",[t("牌位","Tablet"),"" ],t("出生（農曆）","Born (lunar)"),t("往生（農曆）","Passed (lunar)"),[t("享年","Age"),"num"],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")] : ["",[t("牌位寫法","Tablet text"),""],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")];
     if(!R.paidOnly) head.push(t("繳費","Payment"));
     const rows = list.map(({c,r},i)=>{
       const row = dead
-        ? [[i+1,"num"],[`${esc(c.title)} ${esc(c.name)}`.trim(),"nm"],[dateCell(c.birth,true),"nw"],[dateCell(c.death),"nw"],[c.age!=null?c.age+t(" 歲",""):"","num"],esc(c.sponsor),[esc(r.ref),"mono"]]
+        ? [[i+1,"num"],[`${esc(c.title)} ${esc(c.name)}`.trim(),"nm"],[lunarCell(c.birth),"nw"],[lunarCell(c.death,false),"nw"],[c.age!=null?c.age+t(" 歲",""):"","num"],esc(c.sponsor),[esc(r.ref),"mono"]]
         : [[i+1,"num"],[c.name?esc(c.name):`<span style="font-weight:400;color:var(--muted)">${t("（由堂裡統一書寫）","(written by the temple)")}</span>`,"nm"],esc(c.sponsor),[esc(r.ref),"mono"]];
       if(!R.paidOnly) row.push(paidCell(r)); return row;
     });
@@ -1734,8 +1766,8 @@ function sheetDou(rs){
   rs.forEach(r=>(r.dou||[]).forEach(p=>(p.dou||[]).forEach(n=>(by[n]=by[n]||[]).push({p,r}))));
   const names = [...order.map(x=>x.name).filter(n=>by[n]), ...Object.keys(by).filter(n=>!order.some(x=>x.name===n))];
   const price = n => { const x=order.find(y=>y.name===n); return x ? x.price : null; };
-  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("生日","Birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[dateCell(p.birth,true),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
+  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("農曆生日","Lunar birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
+  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[lunarCell(p.birth),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
   const nP = rs.reduce((a,r)=>a+(r.dou||[]).length,0), nD = rs.reduce((a,r)=>a+(r.dou||[]).reduce((x,p)=>x+(p.dou||[]).length,0),0);
   return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${nD}</b> Dou lamps (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
 }
@@ -1744,15 +1776,15 @@ function sheetHuanku(rs){
   rs = rs.filter(r=>r.form==="huanku");
   let n=0, sumB=0, sumAmt=0;
   const rows=[];
-  const FX = rs.length && rs.every(kuFixed);
+  const FX = rs.length && rs.every(kuFixed), WV = rs.some(r=>waiveOf(r));   // 有減免才多一欄
   rs.forEach(r=>{ const pr=r.kuPrice||{bundle:8,lotus:80};
     (r.ku||[]).forEach((p,i)=>{ n++; const amt=kuFixed(r) ? pr.each : (p.bundles||0)*pr.bundle+pr.lotus; sumB+=p.bundles||0; sumAmt+=amt;
       rows.push([[n,"num"],[esc(p.name),"nm"],[esc(zText(p.zodiac||"")),"c"], [i?"":esc(r.contact.address||""),"addr"], i?"":[esc(r.contact.phone),"nw"],
         ...(FX?[]:[[kuFixed(r)?"—":p.bundles==null?`<span class="unp">${t("待擲杯","Not cast")}</span>`:p.bundles,"num"],[money(kuFixed(r)?0:pr.lotus),"num"]]),[p.bundles==null&&!kuFixed(r)?`${money(amt)}<small>＋</small>`:money(amt),"num"],
-        i?["","num"]:[money(recvOf(r)),"num"], i?["","num"]:[balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:money(Math.max(0,balOf(r))),"num"], i?"":[esc(r.ref),"mono"]]); }); });
+        ...(WV?[i?["","num"]:[waiveOf(r)?money(waiveOf(r)):"","num"]]:[]), i?["","num"]:[money(recvOf(r)),"num"], i?["","num"]:[balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:money(Math.max(0,balOf(r))),"num"], i?"":[esc(r.ref),"mono"]]); }); });
   const recv=rs.reduce((a,r)=>a+recvOf(r),0), due=rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), pend=rs.reduce((a,r)=>a+kuPendN(r),0), wv=rs.reduce((a,r)=>a+waiveOf(r),0);
-  const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("＋蓮花燈","+ Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
-  const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td><td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
+  const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("蓮花燈","Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],...(WV?[[t("減免","Waived"),"num"]]:[]),[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
+  const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td>${WV?`<td class="num">${money(wv)}</td>`:""}<td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
   const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt-wv)}</b>${wv?`（已扣減免 ${money(wv)}）`:""}</span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
     `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt-wv)}</b>${wv?` (after ${money(wv)} waived)`:""}</span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
   return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上庫錢。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
@@ -1814,8 +1846,13 @@ function sheetMoney(rs){
   const dFoot = list.length ? `<tfoot><tr><td></td><td colspan="${multi?4:3}">${t(`合計 ${list.length} 筆`,`Total: ${list.length}`)}</td><td class="num">${money(sumDue(list))}</td><td class="num">${money(list.reduce((a,r)=>a+xsOf(r).reduce((b,x)=>b+cashOfP(x),0),0))}</td><td class="num">${money(list.reduce((a,r)=>a+xsOf(r).reduce((b,x)=>b+ckOfP(x),0),0))}</td><td class="num">${money(list.reduce((a,r)=>a+Math.max(0,balOf(r)),0))}</td><td colspan="2"></td></tr></tfoot>` : "";
   const dSec = `<div class="rsec"><h3>${R.date?t(`${mdText(R.date)} 收款明細`,`Payments on ${mdText(R.date)}`):t("報名明細","Registrations")}<small>${t("依報名先後","In signup order")}</small></h3>${table(head, dRows, dFoot)}</div>`;
   const recvAll = pDay.reduce((s,x)=>s+x.p.amount,0);
+  // 支票明細：獨立一張報表（支票明細＋其他收入）
+  if(R.kind==="checks"){
+    const body = ckSec + oSec || `<div class="empty">${R.date?t(`${mdText(R.date)} 沒有收到支票。`,`No checks received on ${mdText(R.date)}.`):t("目前沒有支票。","No checks yet.")}</div>`;
+    return {title: kindTitle("checks")+(R.date?`・${mdText(R.date)}`:""), sum: t(`<span>支票 <b>${cks.length}</b> 張</span><span>共 <b>${money(ckSum)}</b></span>${unused?`<span>其中其他收入 <b>${money(unused)}</b></span>`:""}`,`<span>Checks <b>${cks.length}</b></span><span>Total <b>${money(ckSum)}</b></span>${unused?`<span>Other income <b>${money(unused)}</b></span>`:""}`), body};
+  }
   if(R.date){
-    return {title:`${kindTitle("money")}・${mdText(R.date)}`, sum:t(`<span>${mdText(R.date)} 收款 <b>${pDay.length}</b> 次</span><span>共 <b>${money(recvAll)}</b></span>`,`<span>Received on ${mdText(R.date)}: <b>${pDay.length}</b></span><span>Total <b>${money(recvAll)}</b></span>`) + recvTxt, body: bySec + ckSec + oSec + dSec};
+    return {title:`${kindTitle("money")}・${mdText(R.date)}`, sum:t(`<span>${mdText(R.date)} 收款 <b>${pDay.length}</b> 次</span><span>共 <b>${money(recvAll)}</b></span>`,`<span>Received on ${mdText(R.date)}: <b>${pDay.length}</b></span><span>Total <b>${money(recvAll)}</b></span>`) + recvTxt, body: bySec + dSec};
   }
   const groups = R.scope==="all"
     ? [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id,evName(e)])].map(([id,nm])=>[nm, rs.filter(r=>id==="lamp" ? r.form==="lamp" : inTab(r,id)), id==="lamp"]).filter(g=>g[1].length)
@@ -1829,7 +1866,7 @@ function sheetMoney(rs){
   const wItems = HO_RPT ? (mineOnly ? HO_RPT.mine : HO_RPT.items) : null;
   const wSec = wItems ? `<div class="rsec"><h3>${mineOnly?t("我收的款在哪裡","Where my collections are"):t("款項在哪裡","Where the money is")}<small>${t("交款、入帳在「交款」頁處理","Handled on the Hand over page")}</small></h3>${hoWhereTable(wItems, mineOnly)}</div>` : "";
   if(mineOnly) return {title:kindTitle("money"), sum: t(`<span>我收的 <b>${money(pAll.reduce((s,x)=>s+x.p.amount,0))}</b>（${pAll.length} 次）</span>`,`<span>I received <b>${money(pAll.reduce((s,x)=>s+x.p.amount,0))}</b> (${pAll.length})</span>`) + recvTxt, body: wSec + bySec + ckSec + oSec + dSec};
-  return {title:kindTitle("money"), sum: sum + recvTxt, body: iSec + wSec + oSec + bySec + ckSec + dSec};
+  return {title:kindTitle("money"), sum: sum + recvTxt, body: iSec + wSec + bySec + dSec};
 }
 // 流年太歲表：十二生肖一覽＋已報名但犯太歲、還沒點太歲燈的人
 function sheetTaisui(){
@@ -1858,13 +1895,13 @@ function renderReport(){
   if(!kindsShown().some(([k])=>k===R.kind)) R.kind="lamp";
   const TS = R.kind==="taisui";
   const yrs = TS ? [curYear(), curYear()+1, curYear()+2] : lampYears(); if(!yrs.includes(R.year)) R.year = curYear();
-  const lampInScope = R.kind==="lamp" || (R.kind==="money" && (R.scope==="lamp"||R.scope==="all"));
+  const lampInScope = R.kind==="lamp" || (isMon(R.kind) && (R.scope==="lamp"||R.scope==="all"));
   $("rYearWrap").hidden = !(TS || (lampInScope && yrs.length>1));
   $("rYear").innerHTML = yrs.map(y=>`<button type="button" data-ry="${y}" aria-pressed="${R.year===y}">${yearText(y)}</button>`).join("");
   $("rKinds").innerHTML = kindsShown().map(([k,nm,d])=>`<button type="button" data-rk="${k}" aria-pressed="${R.kind===k}"><b>${nm}</b><small>${d}</small></button>`).join("");
   const scopes = rScopes();
   if(scopes.length && !scopes.some(s=>s[0]===R.scope)) R.scope = scopes[0][0];
-  if(!scopes.length && R.kind==="money") R.scope = "lamp";
+  if(!scopes.length && isMon(R.kind)) R.scope = "lamp";
   $("rScopeWrap").hidden = !scopes.length;
   $("rScope").innerHTML = scopes.map(([v,nm])=>`<button type="button" data-rs="${esc(v)}" aria-pressed="${R.scope===v}">${esc(nm)}</button>`).join("");
   R.edate = scopes.length && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
@@ -1875,15 +1912,15 @@ function renderReport(){
   $("rSortWrap").hidden = R.kind!=="lamp";
   $("rSort").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rsort===R.sort));
   $("rType").innerHTML = [["all",t("依燈種分開","Separate by lamp type")],["sum",t("總表（一人一列）","Summary (one row per person)")],...LAMP_TYPES.map(x=>[x,lampDisp(x)])].map(([v,nm])=>`<button type="button" data-rt="${esc(v)}" aria-pressed="${R.type===v}">${esc(nm)}</button>`).join("");
-  $("rPaidWrap").hidden = R.kind==="money" || TS;
+  $("rPaidWrap").hidden = isMon(R.kind) || TS;
   $("rPaid").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rp===(R.paidOnly?"paid":R.unpaidOnly?"unpaid":"all")));
-  $("rDateWrap").hidden = R.kind!=="money"; $("rDate").value = R.date;
+  $("rDateWrap").hidden = !isMon(R.kind); $("rDate").value = R.date;
   // 清單
   const rs = rRows();
-  const s = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, taisui:sheetTaisui})[R.kind](rs);
+  const s = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, checks:sheetMoney, taisui:sheetTaisui})[R.kind](rs);
   const now = new Date();
   const demoTxt = DEMO?t("示範資料","Demo data"):"";
-  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), R.kind==="money"?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
+  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), isMon(R.kind)?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("含未繳費","Incl. unpaid")), demoTxt]).filter(Boolean).map(esc).join("｜");
   $("sheet").innerHTML = `<div class="sh-head"><div class="sh-org">${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple 紐約花蓮慈惠堂")}</div><h2>${esc(s.title)}</h2><div class="sh-sub">${sub}</div></div>
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
@@ -1903,7 +1940,10 @@ $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainV
 const LG = {tab:"reg", kind:"all", audit:null, err:false};
 const LOG_GROUP = {waive:"pay",contact:"edit",paid:"pay",unpaid:"pay",editpay:"pay",card:"card",uncard:"card",cancel:"cancel",restore:"cancel",edit:"edit",seat:"seat"};
 const logKinds = () => [["all",t("全部","All")],["pay",t("收款","Payments")],["card",t("點燈卡","Lamp cards")],["cancel",t("取消／恢復","Cancel / restore")],["edit",t("信眾修改","Devotee edits")]];
-const logTabs = () => [["reg",t("報名處理","Registrations")], ...(myRole()!=="volunteer"?[["audit",canMoney()?t("帳號、設定、支票","Accounts, settings, checks"):t("帳號與設定","Accounts & settings")]]:[])];
+// 紀錄分三種：報名處理（每份報名的處理紀錄）／交款與支票（錢）／帳號與設定。後兩種都存在試算表「紀錄」分頁，照動作分開
+const MONEY_ACT = ["支票註記","核對碼錯誤","交款送出","交款撤回","交款點收","交款退回","當面收款","入帳","交款作廢","入帳作廢","點收碼錯誤","匯入","取消匯入"];
+const logTabs = () => [["reg",t("報名處理","Registrations")], ...(canMoney()?[["money",t("交款與支票","Hand-overs & checks")]]:[]), ...(myRole()!=="volunteer"?[["audit",t("帳號與設定","Accounts & settings")]]:[])];
+const auditOf = tab => (LG.audit||[]).filter(l=>MONEY_ACT.includes(l.action)===(tab==="money"));
 const hm = iso => { const d=new Date(iso); return isNaN(d) ? "" : `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
 function regLog(){
   const me=sess(), mine = l => l.byId ? l.byId===me.uid : l.by===me.name;
@@ -1921,24 +1961,25 @@ function renderLog(){
   $("logKindsWrap").hidden = LG.tab!=="reg";
   $("logKinds").innerHTML = logKinds().map(([v,nm])=>`<button type="button" data-lk="${v}" aria-pressed="${LG.kind===v}">${esc(nm)}</button>`).join("");
   $("logHint").textContent = LG.tab==="audit"
-    ? t("帳號、PIN 碼和報名設定的變動，不能刪改。","Changes to accounts, PINs and registration settings. Can't be edited or deleted.")
+    ? t("帳號、PIN 碼、點收碼和報名設定的變動，不能刪改。","Changes to accounts, PINs, check-in codes and registration settings. Can't be edited or deleted.")
+    : LG.tab==="money" ? t("交款、點收、入帳、支票註記，和核對碼、點收碼打錯，不能刪改。","Hand-overs, check-ins, deposits, check notes, and wrong codes. Can't be edited or deleted.")
     : canMoney() ? t("所有人的處理紀錄，不能刪改。按報名編號可以打開那一筆。","Everyone's records. Can't be edited or deleted. Tap a registration number to open it.")
     : t("您經手的紀錄。按報名編號可以打開那一筆。","Records you handled. Tap a registration number to open it.");
   if(LG.tab==="reg"){
     $("logList").innerHTML = logRows(regLog(), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by||(l.action==="edit"?t("信眾","Devotee"):"—"))}</span><span class="act">${esc(LOG_TEXT(l))}</span><span class="ref"><button type="button" data-open="${esc(l.ref)}">${esc(l.ref)}</button> ${esc(l.contact)}</span></div>`);
   } else if(LG.err){ $("logList").innerHTML = `<div class="empty"><b>${t("讀不到紀錄","Couldn't load records")}</b>${t("請確認網路，或重新登入。","Please check the network, or log in again.")}</div>`; }
   else if(!LG.audit){ $("logList").innerHTML = `<div class="empty">${t("載入中…","Loading…")}</div>`; }
-  else $("logList").innerHTML = logRows(LG.audit, l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by)}</span><span class="act"><b>${esc(l.action)}</b>${l.target?`「${esc(l.target)}」`:""}${l.detail?`<br><small>${esc(l.detail)}</small>`:""}</span></div>`);
+  else $("logList").innerHTML = logRows(auditOf(LG.tab), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by)}</span><span class="act"><b>${esc(l.action)}</b>${l.target?`「${esc(l.target)}」`:""}${l.detail?`<br><small>${esc(l.detail)}</small>`:""}</span></div>`);
 }
 async function loadAudit(){ LG.audit=null; LG.err=false; renderLog(); try{ LG.audit=await API.audit(); }catch(e){ LG.err=true; } if(!$("logView").hidden) renderLog(); }
 async function openLog(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("hoView").hidden=true; $("logView").hidden=false; window.scrollTo(0,0);
   renderLog(); try{ ROWS = await API.list(); }catch(e){} renderLog();
-  if(LG.tab==="audit") loadAudit();
+  if(LG.tab!=="reg") loadAudit();
 }
 $("logBtn").addEventListener("click", openLog);
 $("logBack").addEventListener("click", ()=>{ $("logView").hidden=true; $("mainView").hidden=false; render(); });
-$("logTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-lt]"); if(!b) return; LG.tab=b.dataset.lt; if(LG.tab==="audit") loadAudit(); else renderLog(); });
+$("logTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-lt]"); if(!b) return; LG.tab=b.dataset.lt; if(LG.tab!=="reg" && !LG.audit) loadAudit(); else renderLog(); });
 $("logKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-lk]"); if(!b) return; LG.kind=b.dataset.lk; renderLog(); });
 $("logList").addEventListener("click", e=>{ const b=e.target.closest("[data-open]"); if(!b) return;
   $("logView").hidden=true; $("mainView").hidden=false; F.form="all"; F.item="all"; F.paid="all";
@@ -2069,21 +2110,6 @@ function renderHO(){
     bs.map(b=>[[esc(b.id),"mono"],[fmtDate(b.type==="入帳"?b.doneAt:b.createdAt).split(" ")[0],"nw"],[b.type==="入帳"?t("（入帳）","(Deposit)"):esc(b.fromName),"nw"],
       [`${hoStatusTxt(b.status)}${b.doneBy&&b.status!=="待確認"?`<br><small>${esc(b.doneBy)}</small>`:""}${b.note?`<br><small>${esc(b.note)}</small>`:""}`,"nw"],
       [money(b.cash),"num"],[`${b.checks}${t(" 張 "," × ")}${money(b.check)}`,"num"],[money(b.cash+b.check),"num"],[acts(b),"nw"]]))}</div></div>`);
-  // 7. 交款職責（堂主、管理員）
-  if(H.canPolicy){ const P=H.policy||{};
-    // 表格：每一列一個職位，每一欄一種權限；堂主固定，只顯示不能改
-    const cb=(k,label)=>`<td><input type="checkbox" data-hpol="${k}" ${P[k]?"checked":""} aria-label="${label}"></td>`;
-    const fixed=(on,label)=>`<td><input type="checkbox" ${on?"checked":""} disabled aria-label="${label}"></td>`;
-    const c1=t("可以點收、入帳","Check in & deposit"), c2=t("自己收的款要交給堂主","Hands own payments to head");
-    out.push(`<div class="hocard hopol"><h3>${t("交款職責","Hand-over roles")}</h3>
-      <table class="poltab"><thead><tr><th></th><th>${t("可以<br>點收、入帳","Check in<br>& deposit")}</th><th>${t("自己收的款<br>要交給堂主","Hands own<br>payments to head")}</th></tr></thead><tbody>
-        <tr class="fixed"><th>${t("堂主","Temple head")}</th>${fixed(true,c1)}${fixed(false,c2)}</tr>
-        <tr><th>${t("副堂主","Deputy")}</th>${cb("deputyConfirm",t("副堂主","Deputy")+" "+c1)}${cb("deputyHand",t("副堂主","Deputy")+" "+c2)}</tr>
-        <tr><th>${t("財務","Finance")}</th>${cb("financeConfirm",t("財務","Finance")+" "+c1)}${cb("financeHand",t("財務","Finance")+" "+c2)}</tr>
-      </tbody></table>
-      <p class="polnote">${t("堂主固定，不能改。","The temple head's row is fixed.")}</p>
-      <div class="hoact"><button class="btn ghost" type="button" data-hdo="policy">${t("儲存","Save")}</button><span class="homsg" data-hmsg="policy"></span></div></div>`);
-  }
   body.innerHTML=out.join("");
 }
 async function loadHO(keepSel){ HOERR=""; if(!keepSel) HOSEL={}; try{ HO=await API.handover(); }catch(e){ HO=null; HOERR=t("讀不到交款資料，請重新登入後再試。","Couldn't load. Please log in again."); } renderHO(); }
@@ -2165,7 +2191,7 @@ $("sheet").addEventListener("click", async e=>{
   catch(err){ alert(t("儲存失敗，請重新登入後再試。","Couldn't save. Please log in again and try again.")); }
 });
 $("sheet").addEventListener("keydown", e=>{ if(e.key!=="Enter" || !e.target.classList.contains("cknin")) return; e.preventDefault(); e.target.closest(".cknedit").querySelector("[data-cksave]").click(); });
-$("rKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-rk]"); if(!b) return; R.kind=b.dataset.rk; if(R.kind==="money") R.scope="all"; renderReport(); });
+$("rKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-rk]"); if(!b) return; R.kind=b.dataset.rk; if(isMon(R.kind)) R.scope="all"; renderReport(); });
 $("rScope").addEventListener("click", e=>{ const b=e.target.closest("[data-rs]"); if(!b) return; R.scope=b.dataset.rs; R.edate=null; renderReport(); });
 $("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-red]"); if(!b) return; R.edate=b.dataset.red; renderReport(); });
 $("rType").addEventListener("click", e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; R.type=b.dataset.rt; renderReport(); });
