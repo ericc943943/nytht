@@ -185,6 +185,7 @@ fieldset.addr{border:0;padding:0;margin:0 0 18px;min-width:0}
 fieldset.addr .legend{margin-bottom:8px;padding:0}
 fieldset.addr .field{margin-bottom:12px}
 .addrrow{display:grid;gap:10px;grid-template-columns:1fr 5.5rem 7.5rem}
+.addrrow2{display:grid;gap:10px;grid-template-columns:1fr 9rem;align-items:end}
 @media (max-width:480px){ .addrrow{grid-template-columns:1fr 1fr} .addrrow > .field:first-child{grid-column:span 2} }
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 label.chk{display:flex;gap:8px;align-items:center;font-size:.95rem;color:var(--muted)}
@@ -967,18 +968,25 @@ function parseAddr(s){ s=String(s||"").trim();
   const state=m[2].toUpperCase(), zip=m[3]; x=x.slice(0,m.index).replace(/[,\s]+$/,"");
   const parts=x.split(",").map(p=>p.trim()).filter(Boolean);
   if(parts.length===1 && !/\d/.test(parts[0])) return {street:"", city:parts[0], state, zip};   // 只有城市（Flushing, NY 11355）
-  if(parts.length<2 || /\d/.test(parts.at(-1))) return {street:x, city:"", state, zip};   // 城市分不出來：街道放全部，州和郵遞區號照樣填好
-  return {street:parts.slice(0,-1).join(", "), city:parts.at(-1), state, zip}; }
+  if(parts.length<2 || /\d/.test(parts.at(-1))) return Object.assign(splitUnit(parts), {city:"", state, zip});   // 城市分不出來：街道放全部，州和郵遞區號照樣填好
+  return Object.assign(splitUnit(parts.slice(0,-1)), {city:parts.at(-1), state, zip}); }
+// 街道裡的公寓號碼拆到自己一格：「637 Madison St, 1F」「41-60 Main St Apt 3B」「12 Elm St #2」
+const UNIT_RE = /^(?:(?:apt|apartment|unit|suite|ste|rm|room|fl|floor|bsmt|basement)\.?\s*[\w-]*|#\s*[\w-]+|\d+(?:st|nd|rd|th)\s*(?:fl|floor)|[\w-]{1,4})$/i;
+function splitUnit(parts){
+  if(parts.length>=2 && UNIT_RE.test(parts.at(-1)) && /\d/.test(parts[0])) return {street:parts.slice(0,-1).join(", "), unit:parts.at(-1)};
+  const one=parts.join(", "), m=one.match(/^(.*\d.*?)\s+((?:apt|apartment|unit|suite|ste|rm|room)\.?\s*[\w-]+|#\s*[\w-]+)$/i);
+  return m ? {street:m[1].replace(/,\s*$/,""), unit:m[2]} : {street:one, unit:""}; }
 function ensureAddr(c){ if(!c.a) c.a=parseAddr(c.address); if(!c.a.state) c.a.state="NY"; }
 function composeAddr(){ const c=S.contact; if(c.abroad) return; const a=c.a||{};
-  c.address=[a.street, a.city, [a.state, a.zip].filter(Boolean).join(" ")].map(x=>String(x||"").trim()).filter(Boolean).join(", "); }
+  c.address=[a.street, a.unit, a.city, [a.state, a.zip].filter(Boolean).join(" ")].map(x=>String(x||"").trim()).filter(Boolean).join(", "); }
 function addrFields(c){ ensureAddr(c); const a=c.a;
   const box=(k,label,inner)=>`<div class="field" data-err="contact.a.${k}"><label for="f-contact.a.${k}">${label}</label>${inner}</div>`;
   const inp=(k,attrs)=>`<input id="f-contact.a.${k}" type="text" data-path="contact.a.${k}" value="${esc(a[k]||"")}" ${attrs}>`;
   return `<fieldset class="addr"><legend class="legend">${t("住址","Address")}</legend>
     ${c.abroad ? `<div class="field" data-err="contact.address"><label class="sr" for="f-contact.address">${t("住址","Address")}</label>
       <textarea id="f-contact.address" data-path="contact.address" autocomplete="street-address" placeholder="${t("請寫完整住址，包含國家","Full address, including the country")}">${esc(c.address)}</textarea></div>`
-    : `${box("street",t("街道、門牌（有公寓號碼也請寫）","Street address (with apartment number)"),inp("street",'autocomplete="street-address" placeholder="'+t("例：1082 Pierce Ave, Apt 2B","e.g. 1082 Pierce Ave, Apt 2B")+'"'))}
+    : `<div class="addrrow2">${box("street",t("街道、門牌","Street address"),inp("street",'autocomplete="address-line1" placeholder="'+t("例：1082 Pierce Ave","e.g. 1082 Pierce Ave")+'"'))}
+        ${box("unit",t("公寓／單位","Apt / unit"),inp("unit",'autocomplete="address-line2" placeholder="'+t("選填，例：Apt 2B","Optional, e.g. 2B")+'"'))}</div>
       <div class="addrrow">
         ${box("city",t("城市","City"),inp("city",'autocomplete="address-level2" placeholder="'+t("例：Flushing","e.g. Flushing")+'"'))}
         ${box("state",t("州","State"),`<select id="f-contact.a.state" data-path="contact.a.state" autocomplete="address-level1">${US_STATES.map(s=>`<option${s===a.state?" selected":""}>${s}</option>`).join("")}</select>`)}
