@@ -166,6 +166,9 @@ function setup() {
 }
 
 /* ================= 進入點 ================= */
+// 保持醒著（選擇性）：在 Apps Script「觸發條件」加一個「時間驅動、每 5 分鐘」執行 keepWarm，
+// Google 比較不會把程式放冷，第一次連線比較快；也順便把帳號、設定放進暫存
+function keepWarm() { MEMO_ = {}; cacheDrop_("users"); cacheDrop_("settings"); readUsers_(); getSettings_(); }
 // 直接在試算表裡改了東西（例：手動改帳號、設定）：清掉暫存，後台馬上看到新的
 function onEdit(e) { cacheDrop_("users"); cacheDrop_("settings"); }
 function doGet(e) {

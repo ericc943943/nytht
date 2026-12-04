@@ -476,6 +476,7 @@ html.busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-in
 @keyframes busybar{from{background-position:-40% 0}to{background-position:140% 0}}
 html.busy, html.busy *{cursor:progress}
 button.isbusy{opacity:.6}
+#slowNote{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#fff7e0;border:1.5px solid #e0b84a;color:#5a4300;border-radius:999px;padding:6px 16px;font-size:.95rem;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 #perfBox{position:fixed;right:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.75);color:#fff;font:12px/1.5 monospace;padding:6px 8px;border-radius:6px;max-width:90vw}
 </style>
 </head>
@@ -777,9 +778,25 @@ async function apiCall(name, run){
 }
 function perfNote(name, total, server){ PERFLOG.unshift(`${name}　${(total/1000).toFixed(1)}s${server!=null?`（後端 ${(server/1000).toFixed(1)}s）`:""}`); PERFLOG.length=Math.min(PERFLOG.length,8);
   let b=$("perfBox"); if(!b){ b=document.createElement("div"); b.id="perfBox"; document.body.appendChild(b); } b.innerHTML=PERFLOG.map(esc).join("<br>"); }
+// 讀資料（GET）：Google 偶爾會卡住不回應。10 秒沒回來就放棄、自動重送一次（讀資料重送不會有副作用）；
+// 等超過 4 秒，畫面上方提示「Google 回應比較慢」。寫入（POST，例：收款）不自動重送，避免重複
+async function getOnce(url, ms){
+  const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms);
+  try{ const r=await fetch(url,{signal:ac.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(tm); }
+}
+function slowNote(on, txt){ let b=$("slowNote"); if(!on){ if(b) b.hidden=true; return; }
+  if(!b){ b=document.createElement("div"); b.id="slowNote"; b.setAttribute("role","status"); document.body.appendChild(b); } b.textContent=txt; b.hidden=false; }
 async function apiGet(q){
   return apiCall(q.action||"get", async ()=>{ if(DEMO) return window.DemoBackend.get(q);
-    const r=await fetch(CONFIG.apiUrl+"?"+new URLSearchParams(q)); if(!r.ok) throw new Error(r.status); return r.json(); });
+    const url=CONFIG.apiUrl+"?"+new URLSearchParams(q);
+    const warn=setTimeout(()=>slowNote(true, t("Google 回應比較慢，請稍候…","Google is responding slowly, please wait…")), 4000);
+    try{
+      try{ return await getOnce(url, 10000); }
+      catch(e){ if(e.name!=="AbortError") throw e;
+        slowNote(true, t("連線卡住了，自動重新連線中…","The connection stalled — retrying…"));
+        return await getOnce(url, 25000); }
+    } finally{ clearTimeout(warn); slowNote(false); }
+  });
 }
 async function apiPost(b){
   return apiCall(b.action||"submit", async ()=>{ if(DEMO) return window.DemoBackend.post(b);

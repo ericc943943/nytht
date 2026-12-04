@@ -709,9 +709,13 @@ const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.f
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
 const EVENTS = () => SETTINGS.events;
 /* ---------- 跟後端溝通（沒填 submitUrl 時用示範後端，規則完全一樣） ---------- */
+// 讀資料：Google 偶爾卡住不回應，10 秒沒回來就自動重送一次（讀資料重送沒有副作用；送出報名不重送）
 async function apiGet(q){
   if(!CONFIG.submitUrl) return window.DemoBackend.get(q);
-  const r=await fetch(CONFIG.submitUrl+"?"+new URLSearchParams(q)); if(!r.ok) throw new Error(r.status); return r.json();
+  const url=CONFIG.submitUrl+"?"+new URLSearchParams(q);
+  const once=async ms=>{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms);
+    try{ const r=await fetch(url,{signal:ac.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(tm); } };
+  try{ return await once(10000); }catch(e){ if(e.name!=="AbortError") throw e; return once(25000); }
 }
 async function apiPost(b){
   if(!CONFIG.submitUrl) return window.DemoBackend.post(b);
