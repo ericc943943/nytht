@@ -1675,7 +1675,7 @@ function evTimeHTML(e,i){
   return `<div class="evdates"><label for="evtf${i}"><b>${t("法會時間","Time")}</b>${timeSel(e,i,"timeFrom","evtf"+i)}</label><span>～</span><label for="evtt${i}"><b>${t("到","to")}</b>${timeSel(e,i,"timeTo","evtt"+i)}</label></div>
     <span class="hint" style="margin-top:-4px">${t("選填。報名頁會顯示時間。","Optional. Shown on the signup page.")}</span>
     <div class="evdates"><label for="evci${i}"><b>${t("最晚報到時間","Check in by")}</b>${timeSel(e,i,"checkIn","evci"+i)}</label></div>
-    <span class="hint" style="margin-top:-4px">${t("選填，例：中午 12:00。報名頁和提醒會寫「當天請於這時間前報到完成繳費，若超過請來電洽詢」；法會當天線上報名到這時間截止。沒填就到法會結束時間。","Optional, e.g. 12:00 PM. Devotees are told to check in and pay by then; online registration on the day closes then. If blank, it closes at the end time.")}</span>`;
+    <span class="hint" style="margin-top:-4px">${t("選填，例：中午 12:00。報名頁和提醒會寫「當天請於 12:00 前報到完成繳費，若超過 12:00 請來電洽詢」；法會當天線上報名到這時間截止。沒填就到法會結束時間。","Optional, e.g. 12:00 PM. Devotees are told to check in and pay by then; online registration on the day closes then. If blank, it closes at the end time.")}</span>`;
 }
 $("lampInfo").addEventListener("input", e=>{ DRAFT.lamp.info = e.target.value; });
 $("lampYear").addEventListener("input", e=>{ DRAFT.lamp.year = Number(e.target.value)||""; if(DRAFT.lamp.year>=2020) renderTsPick(); });
