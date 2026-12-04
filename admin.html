@@ -212,6 +212,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .mods .mtitle,.mods .mipre{display:grid;gap:4px;font-size:.9rem}
 .mods .mitem{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--surface)}
 .evdel{color:#b3261e;justify-self:start}
+.mods .mbtns{display:flex;gap:8px;flex-wrap:wrap}
 .mods .mirow{display:flex;gap:8px;align-items:center} .mods .mirow input{flex:1;font-weight:700}
 .mods input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:#356D82}
 .mods .mck{justify-content:flex-start;width:auto}
@@ -1578,7 +1579,7 @@ function modsHTML(e, i, used){
   const usedNote = used ? `<p class="hint">${t("已經有人報名：改內容或價格只影響之後的報名，已經報名的維持原本的。","People have already registered: changes only apply to new registrations.")}</p>` : "";
   if(locked) return `<div class="mods"><b>${t("報名內容","What people register for")}</b><p class="msum">${esc(modsSummary(e))}</p>
     <div class="evprice">${M.person==="fixed"?pin("each",M.each,t("每位","Per person")):M.person==="cast"?pin("bundle",M.bundle,t("庫錢每捆","Per bundle"))+pin("castLotus",M.castLotus,t("蓮花燈每位","Lotus Lamp per person")):""}</div>
-    ${usedNote}<button class="linkbtn" type="button" data-ev="${i}" data-unlock="1">${t("修改內容","Change the contents")}</button></div>`;
+    ${usedNote}<div class="mbtns"><button class="btn ghost small" type="button" data-ev="${i}" data-unlock="1">${t("修改內容","Change the contents")}</button>${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容","Reset to defaults")}</button>`:""}</div></div>`;
   const P=[["",t("不用（只填聯絡人）","None (contact only)")],["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯算捆數","Bundles by casting")],["dou",t("選斗","Dou lamps")]];
   const souls=[...new Set([...SOULS, ...((M.chaodu&&M.chaodu.souls)||[])])], sel=new Set((M.chaodu&&M.chaodu.souls)||[]);
   const ck = (k,lbl,extra) => `<div class="mopt"><label class="mck"><input type="checkbox" data-ev="${i}" data-mon="${k}"${M[k]?.on?" checked":""}> <b>${lbl}</b></label>${M[k]?.on&&extra?extra:""}</div>`;
@@ -1596,8 +1597,8 @@ function modsHTML(e, i, used){
       <div class="msadd"><input id="msnew${i}" placeholder="${t("新增對象，例：寵物","Add another, e.g. pets")}" maxlength="20"><button class="btn ghost small" type="button" data-ev="${i}" data-msadd="1">${t("新增","Add")}</button></div>`)}
     ${ck("items",t("品項清單（供品、供齋、隨喜功德…）","Item list (offerings, donations…)"),itemsEditHTML(M.items, i))}
     ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>
-      <button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改，恢復原本的內容","Cancel — keep the original contents")}</button>`:""}
-    ${e.builtin&&defaultMods(e.id)?`<button class="linkbtn" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容（價格不變）","Reset to the default contents (prices kept)")}</button>`:""}</div>`;
+`:""}
+    <div class="mbtns">${MODS_LOCKED.includes(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改","Cancel changes")}</button>`:""}${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容","Reset to defaults")}</button>`:""}</div></div>`;
 }
 function itemsEditHTML(I, i){ const L=(I&&I.list)||[];
   return `<label class="mtitle">${t("區塊名稱（信眾看到的）","Heading shown to devotees")}<input data-ev="${i}" data-mit="title" value="${esc(I&&I.title||"")}" maxlength="20" placeholder="${t("例：供品與功德","e.g. Offerings")}"></label>
@@ -1705,7 +1706,7 @@ $("evRows").addEventListener("click", e=>{
       if(d.person==="dou" && M.dou && M.dou.length) d.dou=JSON.parse(JSON.stringify(M.dou));   // 斗的種類和價格保留
       if(d.lamp && M.lamp && has(M.lamp.price)) d.lamp.price=M.lamp.price;
       if(d.chaodu && M.chaodu && has(M.chaodu.price)) d.chaodu.price=M.chaodu.price;
-      ev.mods=d; }); return; }
+      ev.mods=d; if(MODS_LOCKED.includes(ev.id)) SETUI.unlock=Object.assign(SETUI.unlock||{}, {[ev.id]:true}); }); return; }
   // 不小心按了「修改內容」：恢復成這次打開設定時的內容，再鎖起來
   const rl=e.target.closest("[data-relock]"); if(rl){ const ev=DRAFT.events[+rl.dataset.ev]; keep(()=>{
     let o=null; try{ o=(JSON.parse(SETUI.snap||"{}").events||[]).find(x=>x.id===ev.id); }catch(err){}
@@ -1830,7 +1831,7 @@ $("itemsSave").addEventListener("click", async ()=>{
   const tsBad=DRAFT.events.find(e=>e.id==="tianshe-huanku" && e.start && !isTianshe(e.start));
   if(tsBad && !confirm(t(`天赦日的日期 ${tsBad.start} 不是天赦日，確定要這樣存嗎？`,`${tsBad.start} is not a Tian She Ri. Save anyway?`))) return;
   DRAFT.events.forEach(e=>{ e.name=e.name.trim(); e.date=(e.date||"").trim(); if(!e.start) delete e.start; if(!e.end||e.end===e.start) delete e.end; ["timeFrom","timeTo","checkIn"].forEach(k=>{ if(!e[k]) delete e[k]; }); delete e.cutoff; delete e.cutoffTime; });
-  try{ await API.saveSettings(JSON.parse(JSON.stringify(DRAFT))); m.textContent=t("已儲存。報名頁重新整理後就會套用。","Saved. The signup page will use it after it is reloaded."); m.className="pwmsg ok"; buildFormFilter(); SETUI.snap=JSON.stringify(DRAFT); SETUI.warned=false; renderSetTabs(); }
+  try{ await API.saveSettings(JSON.parse(JSON.stringify(DRAFT))); m.textContent=t("已儲存。報名頁重新整理後就會套用。","Saved. The signup page will use it after it is reloaded."); m.className="pwmsg ok"; buildFormFilter(); SETUI.snap=JSON.stringify(DRAFT); SETUI.warned=false; SETUI.unlock={}; { const y=window.scrollY; renderItems(); window.scrollTo(0,y); } renderSetTabs(); }
   catch(err){ m.textContent=t("儲存失敗，請重新登入後再試。","Couldn't save. Please log in again and try again."); m.className="pwmsg bad"; }
 });
 // 設定頁分頁：報名項目（再分點燈／法會／禮斗／還祿庫）、帳號、我的設定。每次打開都從第一頁開始。
