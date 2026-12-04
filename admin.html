@@ -211,6 +211,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .mods .msadd{display:flex;gap:8px} .mods .msadd input{flex:1}
 .mods .mtitle,.mods .mipre{display:grid;gap:4px;font-size:.9rem}
 .mods .mitem{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--surface)}
+.evdel{color:#b3261e;justify-self:start}
 .mods .mirow{display:flex;gap:8px;align-items:center} .mods .mirow input{flex:1;font-weight:700}
 .mods input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:#356D82}
 .mods .mck{justify-content:flex-start;width:auto}
@@ -826,6 +827,15 @@ const LAMP_TYPES = ["光明燈","文昌燈","太歲燈","財神燈"];   // 照�
 const lampShort = t => String(t).replace("個人光明燈","光明燈").replace("五路財神燈","財神燈");
 const sortLamps = a => (a||[]).slice().sort((x,y)=>(LAMP_TYPES.indexOf(x)+99)%99-(LAMP_TYPES.indexOf(y)+99)%99);
 const FAHUI_ITEMS = ["超渡牌位","蓮花福慧燈","供齋"];
+// 品項清單（供品、供齋、隨喜功德…）：舊資料的供齋（meals）也當成品項「供齋」
+const recItems = r => [...(r.items||[]), ...(r.meals||[]).map(m=>({item:"供齋", name:m.name, amount:m.amount}))];
+const itemsTitleOf = r => (r.mods&&r.mods.items&&r.mods.items.title) || (!(r.items||[]).length&&(r.meals||[]).length ? lampDisp("供齋") : t("品項","Items"));
+const isExtraItem = x => x && x!=="all" && !LAMP_TYPES.includes(x) && x!=="超渡牌位" && x!=="蓮花福慧燈";
+// 這一項（場次）可以報的另外項目：後台勾的＋報名資料裡有的
+function subItems(id){ const ev=SETTINGS.events.find(e=>e.id===id), M=ev?modsOf(ev):{}, a=[];
+  if(M.lamp?.on) a.push("蓮花福慧燈"); if(M.chaodu?.on) a.push("超渡牌位"); (M.items?.on?M.items.list||[]:[]).forEach(x=>a.push(x.name));
+  ROWS.filter(r=>r.eventId===id).forEach(r=>{ if(r.form!=="lamp"&&(r.lamps||[]).length) a.push("蓮花福慧燈"); if((r.chaodu||[]).length) a.push("超渡牌位"); recItems(r).forEach(x=>a.push(x.item)); });
+  return [...new Set(a)]; }
 // 「點燈」分頁只看目前的點燈年度；舊年度的在「全部」裡找得到，報表可以選年度
 // 同一個項目的不同場次（天赦日一年好幾次、每年的地母）用日期分開看：報名時記下活動日期 eventDate
 const occOf = r => r.eventDate || "";
@@ -844,8 +854,7 @@ function hasItem(r,item){
   if(LAMP_TYPES.includes(item)) return (r.lamps||[]).some(p=>(p.lampTypes||[]).includes(item));
   if(item==="超渡牌位") return (r.chaodu||[]).length>0;
   if(item==="蓮花福慧燈") return r.form!=="lamp" && (r.lamps||[]).length>0;
-  if(item==="供齋") return (r.meals||[]).length>0;
-  return true;
+  return recItems(r).some(x=>x.item===item);
 }
 // 項目的數量：燈＝盞數、超渡＝牌位數、蓮花福慧燈＝人數、供齋＝人數
 function itemUnits(rows,item){
@@ -853,10 +862,10 @@ function itemUnits(rows,item){
     if(LAMP_TYPES.includes(item)) n+=(r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(item)).length;
     else if(item==="超渡牌位") n+=(r.chaodu||[]).length;
     else if(item==="蓮花福慧燈") n+=r.form!=="lamp"?(r.lamps||[]).length:0;
-    else if(item==="供齋") n+=(r.meals||[]).length;
+    else n+=recItems(r).filter(x=>x.item===item).reduce((a,x)=>a+(x.qty||1),0);
   }); return n;
 }
-const UNIT = (item,n) => LAMP_TYPES.includes(item)?t("盞",pl(n,"lamp")):item==="超渡牌位"?t("個牌位",pl(n,"tablet")):t("位",pl(n,"person","people"));
+const UNIT = (item,n) => LAMP_TYPES.includes(item)?t("盞",pl(n,"lamp")):item==="超渡牌位"?t("個牌位",pl(n,"tablet")):item==="蓮花福慧燈"||item==="供齋"?t("位",pl(n,"person","people")):t("份","");
 
 /* ================= 燈號 ================= */
 // 燈號直接顯示英文字母，例 G010512。搜尋時打國字（光文歲太財）也會自動換成字母
@@ -877,7 +886,7 @@ function match(r, q){
   if(qs.length>=3 && (r.lamps||[]).some(p=>Object.values(p.seats||{}).some(s=>s && s.toLowerCase().includes(qs)))) ok=true;
   if(qd.length>=3 && digits(r.contact.phone).includes(qd)) ok=true;
   if(qd.length>=3 && paysOf(r).some(p=>p.checkNo && digits(p.checkNo)===qd)) ok=true;   // 支票號碼（要打完整）
-  const names=[r.contact.name, r.checkName||"", ...paysOf(r).map(p=>p.checkName||""), ...(r.ku||[]).map(p=>p.name), ...(r.dou||[]).map(p=>p.name), ...(r.lamps||[]).map(p=>p.name), ...(r.chaodu||[]).flatMap(c=>[c.name,c.sponsor]), ...(r.meals||[]).map(m=>m.name)];
+  const names=[r.contact.name, r.checkName||"", ...paysOf(r).map(p=>p.checkName||""), ...(r.ku||[]).map(p=>p.name), ...(r.dou||[]).map(p=>p.name), ...(r.lamps||[]).map(p=>p.name), ...(r.chaodu||[]).flatMap(c=>[c.name,c.sponsor]), ...recItems(r).map(m=>m.name||"")];
   const qn=q.trim().toLowerCase();
   names.forEach(n=>{ if(n && qn && n.toLowerCase().includes(qn)){ ok=true; hits.add(n); } });
   return ok ? {hits} : null;
@@ -967,7 +976,7 @@ function oweHTML(r){
 }
 function cardHTML(r, m){
   const q=F.q, paid=!!r.paid, void_=!!r.cancelled;
-  const secDim = name => FAHUI_ITEMS.includes(F.item) && F.item!==name ? " dim" : "";
+  const secDim = name => F.item!=="all" && !LAMP_TYPES.includes(F.item) && F.item!==name ? " dim" : "";
   const seatChip = (p,t) => { const s=p.seats?p.seats[t]:undefined; const isLamp=r.form==="lamp";
     return `<span class="chip${isLamp&&!s?" wl":""}">${esc(lampDisp(t))}${isLamp?`<span class="seat">${s?hl(seatLabel(s),q):EN()?"Waitlist":"候補"}</span>`:""}</span>`; };
   const lampSec = (r.lamps||[]).length ? `<div class="sec${r.form==="lamp"?"":secDim("蓮花福慧燈")}"><h3>${r.form==="lamp"?t("點燈","Lamps"):lampDisp("蓮花福慧燈")}</h3>${r.lamps.map(p=>`
@@ -984,8 +993,9 @@ function cardHTML(r, m){
   const douSec = (r.dou||[]).length ? `<div class="sec"><h3>${t("禮斗","Li Dou")}</h3>${r.dou.map(p=>{ const L=p.birth&&p.birth.lunar;
       return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}
         <div class="chips">${(p.dou||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div></div>`; }).join("")}</div>` : "";
-  const mealSec = (r.meals||[]).length ? `<div class="sec${secDim("供齋")}"><h3>${lampDisp("供齋")}</h3>${r.meals.map(x=>`
-      <div class="person"><span class="nm">${hl(x.name,q)}</span><span class="info">${money(x.amount)}</span></div>`).join("")}</div>` : "";
+  const IT = recItems(r);
+  const mealSec = IT.length ? `<div class="sec${isExtraItem(F.item)||F.item==="all"||LAMP_TYPES.includes(F.item)?"":" dim"}"><h3>${esc(itemsTitleOf(r))}</h3>${IT.map(x=>`
+      <div class="person${isExtraItem(F.item)&&F.item!==x.item?" dim":""}"><span class="nm">${esc(x.item)}${x.name?`・${hl(x.name,q)}`:""}</span><span class="info">${x.qty!=null?`× ${x.qty}・`:""}${money(x.amount)}</span></div>`).join("")}</div>` : "";
   const total = r.totals ? r.totals.all : null;
   let action;
   if(confirming && confirming.ref===r.ref && (confirming.kind==="contact"||confirming.kind==="waive")) action="";
@@ -1098,7 +1108,7 @@ function renderTabs(){
   $("tabs").innerHTML=tabs.map(btn).join("") + (older.length ? (F.older ? older.map(btn).join("") : "")
     + `<button type="button" class="tmore" data-older="1"><b>${F.older?t("收起 ◂","Hide ◂"):t("更早 ▸","Older ▸")}</b><small>${F.older?"":t(`${older.length} 個`,`${older.length}`)}</small></button>` : "");
   const evK = SETTINGS.events.find(e=>e.id===F.form);
-  const items = F.form==="all" || (evK && ["huanku","lidou"].includes(evK.kind)) ? [] : F.form==="lamp" ? LAMP_TYPES : FAHUI_ITEMS;
+  const items = F.form==="all" ? [] : F.form==="lamp" ? LAMP_TYPES : subItems(F.form);
   // 狀態按鈕跟著分頁：「未領卡」只在點燈、「待擲杯」只在擲杯計價的還祿庫（例：地母法會）
   const evT = SETTINGS.events.find(e=>e.id===F.form);
   $("noCardBtn").hidden = F.form!=="lamp";
@@ -1576,6 +1586,8 @@ function renderItems(){
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
       ${e.status==="open" ? openBox(`<p class="msum"><b>${t("報名內容：","Contents: ")}</b>${esc(modsSummary(e))}</p>`+winHTML(i, e)) : ""}
       ${modsHTML(e,i,used)}
+      ${e.builtin ? "" : used ? `<p class="hint">${t("已經有人報名，不能刪除。不用了可以改成「不顯示」，報名資料都會留著。","People have registered, so it can't be deleted. Set it to \"Hidden\" instead; the registrations are kept.")}</p>`
+        : `<button class="linkbtn evdel" type="button" data-evdel="${i}">${t("刪除這個項目","Delete this item")}</button>`}
     </div>`; }).join("");
 }
 // 設定頁的日期：天赦日用選單選（最後一項「其他日期…」才出現日曆）；「到」只有多天的法會才顯示
@@ -1625,6 +1637,8 @@ $("evRows").addEventListener("click", e=>{
     if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price={mode:"fixed", each:""}; } else if(k.dataset.kind==="lidou"){ ev.kind="lidou"; ev.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; } else { delete ev.kind; ev.price={chaodu:160, lotus:60}; } SETUI.kind=evKindOf(ev); renderItems(); return; }
   const dd=e.target.closest("[data-ddel],[data-dadd]"); if(dd){ const ev=DRAFT.events[+dd.dataset.ev]; ev.price=ev.price||{}; ev.price.dou=(ev.price.dou&&ev.price.dou.length?ev.price.dou:JSON.parse(JSON.stringify(DOU_DEF)));
     if(dd.dataset.dadd) ev.price.dou.push({name:"",price:""}); else ev.price.dou.splice(+dd.dataset.ddel,1); renderItems(); if(dd.dataset.dadd) document.querySelector(`[data-ev="${dd.dataset.ev}"][data-dn="${ev.price.dou.length-1}"]`)?.focus(); return; }
+  const dl=e.target.closest("[data-evdel]"); if(dl){ const ev=DRAFT.events[+dl.dataset.evdel];
+    if(ev && !ev.builtin && !ROWS.some(r=>r.eventId===ev.id) && confirm(t(`確定要刪除「${evShort(ev)||ev.name||"新項目"}」？按「儲存報名項目」後才會生效。`,`Delete this item? It takes effect after you save.`))){ DRAFT.events.splice(+dl.dataset.evdel,1); SETUI.ev=null; renderItems(); } return; }
   const mu=e.target.closest("[data-multi]"); if(mu){ SETUI.multi=Object.assign(SETUI.multi||{}, {[mu.dataset.multi]:true}); const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
   const b=e.target.closest("[data-st]"); if(!b) return; const ev=DRAFT.events[+b.dataset.ev]; ev.status=b.dataset.st; if(b.dataset.st==="open") winDefault(ev,"ev"); renderItems(); });
 $("evRows").addEventListener("input", e=>{ const t=e.target;
@@ -1936,12 +1950,12 @@ $("mySave").addEventListener("click", async ()=>{
 // 給義工看、給師父用的清單：從報名資料重新排版，可直接列印
 const PRICE = {lamp:120, chaodu:160, lotus:60};
 const SOUL_TYPES = ["往生者","歷代祖先","冤親債主","地基主","水子靈"];
-const RKINDS_EN = {checks:["Checks received","Which registrations each check paid"], lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Food offering list","Who offered and the amount"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
+const RKINDS_EN = {checks:["Checks received","Which registrations each check paid"], lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Item list","Offerings and donations: who, how many, how much"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
 const RKINDS = [
   ["lamp","點燈名冊","依燈種列出點燈的人"],
   ["lotus","蓮花福慧燈名冊","法會的祈福消災點燈"],
   ["chaodu","超渡牌位清單","依超渡對象分類"],
-  ["meal","供齋名單","供齋的人和功德金"],
+  ["meal","品項名單","供品、供齋、隨喜功德：誰、數量、金額"],
   ["lidou","禮斗名冊","每一種斗有哪些人"],
   ["huanku","參加名冊","地母法會（捆數）、天赦日、開天門：應繳、已收、未收"],
   ["money","收款總表","應收、已收、誰經手"],
@@ -1952,6 +1966,11 @@ const R = {kind:"lamp", scope:"", type:"all", paidOnly:false, unpaidOnly:false, 
 const lampYears = () => [...new Set([curYear(), ...ROWS.filter(r=>r.form==="lamp").map(recYear)])].sort((a,b)=>b-a);
 // 有法會開放／暫停中，或已經有法會報名資料時，才顯示法會的三種報表
 const hasFahui = () => evList().some(e=>!["huanku","lidou"].includes(e.kind));
+// 報表：哪些項目（場次）有蓮花福慧燈、超渡牌位、品項清單（後台勾的，或報名資料裡有的）
+const MODK = {lotus:"lamp", chaodu:"chaodu", meal:"items"};
+const recHas = (r,k) => k==="lotus" ? r.form!=="lamp" && (r.lamps||[]).length>0 : k==="chaodu" ? (r.chaodu||[]).length>0 : recItems(r).length>0;
+const evHas = (e,k) => !!modsOf(e)[MODK[k]]?.on || ROWS.some(r=>r.eventId===e.id && recHas(r,k));
+const hasMod = k => evList().some(e=>evHas(e,k));
 const hasDou = () => evList().some(e=>e.kind==="lidou");
 const hasKu = () => evList().some(e=>e.kind==="huanku");
 // 看不到總帳的人（網站管理員、義工），「收款總表」換成「我收的款」
@@ -1960,7 +1979,7 @@ const isMon = k => k==="money" || k==="checks";
 // 報表分大類：點燈／法會／禮斗／還祿庫／帳目，選了大類再選那一類的報表（只有一張就不用選）
 const RGROUPS = [["lamp","點燈","Lamps",["lamp","taisui"]],["fahui","法會","Ceremonies",["lotus","chaodu","meal"]],["lidou","禮斗","Li Dou",["lidou"]],["huanku","地母・天赦日・開天門","Di Mu · Tian She Ri · Kai Tian Men",["huanku"]],["money","帳目","Accounts",["money","checks"]]];
 const groupOf = k => RGROUPS.find(g=>g[3].includes(k));   // 收款總表、支票明細共用：選項目、選日期
-const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasFahui()) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
+const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasMod(k)) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
 const kindTitle = k => k==="money"&&!canMoney() ? MY_MONEY()[1] : EN() ? RKINDS_EN[k][0] : RKINDS.find(x=>x[0]===k)[1];
 const gText = g => EN() ? genderText(g) : g==="男"?"信士":g==="女"?"信女":"";
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
@@ -1970,7 +1989,7 @@ const scopeName = s => s==="all" ? t("全部報名","All registrations") : s==="
 function rScopes(){
   if(R.kind==="lamp") return [];
   const want = R.kind==="huanku"||R.kind==="lidou" ? R.kind : "fahui";
-  const evs = evList().filter(e=>isMon(R.kind) || (e.kind||"fahui")===want).map(e=>[e.id,evShort(e)]);
+  const evs = evList().filter(e=>isMon(R.kind) || (MODK[R.kind] ? evHas(e,R.kind) : (e.kind||"fahui")===want)).map(e=>[e.id,evShort(e)]);
   return isMon(R.kind) ? (evs.length ? [["all",t("全部","All")],["lamp",t("點燈","Lamps")],...evs] : []) : evs;
 }
 const paidCell = r => r.paid ? [t("已繳","Paid"),"c"] : recvOf(r)>0 ? [`<span class="unp">${t("部分","Part")}</span>`,"c"] : [`<span class="unp">${t("未繳","Unpaid")}</span>`,"c"];
@@ -2040,8 +2059,9 @@ function sheetLotus(rs){
 }
 function sheetChaodu(rs){
   const all = rs.flatMap(r=>(r.chaodu||[]).map(c=>({c,r})));
-  const sum = SOUL_TYPES.map(tp=>{ const n=all.filter(x=>x.c.type===tp).length; return n?`<span>${soulDisp(tp)} <b>${n}</b></span>`:""; }).join("") + `<span>${t("共","Total")} <b>${all.length}</b> ${t("個牌位",pl(all.length,"tablet"))}</span>`;
-  const secs = SOUL_TYPES.map(tp=>{
+  const TYPES = [...new Set([...SOUL_TYPES, ...all.map(x=>x.c.type)])];   // 後台自己加的對象（例：寵物）也列
+  const sum = TYPES.map(tp=>{ const n=all.filter(x=>x.c.type===tp).length; return n?`<span>${soulDisp(tp)} <b>${n}</b></span>`:""; }).join("") + `<span>${t("共","Total")} <b>${all.length}</b> ${t("個牌位",pl(all.length,"tablet"))}</span>`;
+  const secs = TYPES.map(tp=>{
     const list = all.filter(x=>x.c.type===tp); if(!list.length) return "";
     const dead = tp==="往生者";
     const head = dead ? ["",[t("牌位","Tablet"),"" ],t("出生（農曆）","Born (lunar)"),t("往生（農曆）","Passed (lunar)"),[t("享年","Age"),"num"],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")] : ["",[t("牌位寫法","Tablet text"),""],t("陽世報恩人","Sponsor"),t("報名編號","Reg. no.")];
@@ -2056,20 +2076,30 @@ function sheetChaodu(rs){
   }).join("");
   return {title:kindTitle("chaodu"), sum, body: secs || `<div class="empty">${t("目前沒有超渡牌位","No memorial tablets yet")}</div>`};
 }
+// 品項名單：一個品項一組（例：龍船、隨喜功德、供齋），列出誰、數量、金額
 function sheetMeal(rs){
-  const list = rs.flatMap(r=>(r.meals||[]).map(m=>({m,r})));
-  const total = list.reduce((a,x)=>a+(+x.m.amount||0),0);
-  const head=["",[t("姓名","Name"),""],[t("功德金","Offering"),"num"],t("報名編號","Reg. no.")]; if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const rows = list.map(({m,r},i)=>{ const c=[[i+1,"num"],[esc(m.name),"nm"],[money(m.amount),"num"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; });
-  const foot = list.length ? `<tfoot><tr><td></td><td>${t(`合計 ${list.length} 位`,`Total: ${list.length} ${pl(list.length,"person","people")}`)}</td><td class="num">${money(total)}</td><td colspan="${R.paidOnly?1:2}"></td></tr></tfoot>` : "";
-  return {title:kindTitle("meal"), sum:`<span>${t("共","Total")} <b>${list.length}</b> ${t("位",pl(list.length,"person","people"))}</span><span>${t("功德金","Offerings")} <b>${money(total)}</b></span>`, body:`<div class="rsec">${table(head, rows, foot)}</div>`};
+  const all = rs.flatMap(r=>recItems(r).map(x=>({x,r})));
+  const ev = SETTINGS.events.find(e=>e.id===R.scope), order = ev ? ((modsOf(ev).items||{}).list||[]).map(x=>x.name) : [];
+  const names = [...order.filter(n=>all.some(a=>a.x.item===n)), ...[...new Set(all.map(a=>a.x.item))].filter(n=>!order.includes(n))];
+  const total = all.reduce((a,o)=>a+(+o.x.amount||0),0);
+  const secs = names.map(n=>{ const list=all.filter(a=>a.x.item===n), fixed=list.some(a=>a.x.qty!=null), sum=list.reduce((a,o)=>a+(+o.x.amount||0),0), q=list.reduce((a,o)=>a+(o.x.qty||0),0);
+    const head=["",[t("姓名","Name"),""],...(fixed?[[t("數量","Qty"),"num"]]:[]),[t("金額","Amount"),"num"],t("聯絡電話","Phone"),t("報名編號","Reg. no.")]; if(!R.paidOnly) head.push(t("繳費","Payment"));
+    const rows = list.map(({x,r},i)=>{ const c=[[i+1,"num"],[x.name?esc(x.name):`${esc(r.contact.name)} <small style="font-weight:400;color:var(--muted)">${t("（聯絡人）","(contact)")}</small>`,"nm"],...(fixed?[[x.qty,"num"]]:[]),[money(x.amount),"num"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; });
+    const foot = `<tfoot><tr><td></td><td>${t(`合計 ${list.length} 筆`,`Total: ${list.length}`)}</td>${fixed?`<td class="num">${q}</td>`:""}<td class="num">${money(sum)}</td><td colspan="${R.paidOnly?2:3}"></td></tr></tfoot>`;
+    return `<div class="rsec"><h3>${esc(n)}<small>${fixed?t(`${q} 份`,`× ${q}`):t(`${list.length} 筆`,`${list.length}`)}・${money(sum)}</small></h3>${table(head, rows, foot)}</div>`; }).join("");
+  return {title:kindTitle("meal"), sum:names.map(n=>{ const l=all.filter(a=>a.x.item===n); return `<span>${esc(n)} <b>${money(l.reduce((a,o)=>a+(+o.x.amount||0),0))}</b></span>`; }).join("")+`<span>${t("合計","Total")} <b>${money(total)}</b></span>`, body: secs || `<div class="empty">${t("目前沒有","None yet")}</div>`};
 }
 // 某一群報名的項目明細：[項目, 數量, 單價, 金額]
 function itemLines(rs, isLamp){
   const unit = (amt, n) => n ? (Number.isInteger(amt/n) || Math.abs(amt/n-Math.round(amt/n*100)/100)<1e-9 ? money(Math.round(amt/n*100)/100) : "—") : "—";
+  // 禮斗、還祿庫另外報了蓮花福慧燈、超渡牌位、品項的：每一位的部分＋另外的部分
+  if(!isLamp && rs.some(r=>(r.form==="lidou"||r.form==="huanku") && (r.items||[]).length+(r.chaodu||[]).length+(r.lamps||[]).length)){
+    const out=[], P=[["lidou",x=>x.form==="lidou"],["fx",x=>x.form==="huanku"&&kuFixed(x)],["cast",x=>x.form==="huanku"&&!kuFixed(x)]];
+    P.forEach(([,f])=>{ const g=rs.filter(f); if(g.length) itemLines(g.map(r=>Object.assign({},r,{items:[],chaodu:[],lamps:[],meals:[]})),false).forEach(l=>out.push(l)); });
+    extraLines(rs, unit).forEach(l=>out.push(l)); return out; }
   if(rs.length && rs.every(r=>r.form==="lidou")){ const by={}; rs.forEach(r=>Object.values(r.totals?.byDou||{}).forEach(x=>{ const o=(by[x.name]=by[x.name]||{n:0,a:0}); o.n+=x.count; o.a+=x.amount; }));
     return Object.entries(by).map(([n,o])=>[esc(n),[o.n+t(" 位",""),"num"],[unit(o.a,o.n),"num"],[money(o.a),"num"], o.a]); }
-  if(rs.length && rs.every(r=>r.form==="huanku" && kuFixed(r))){ const n=rs.reduce((a,r)=>a+(r.ku||[]).length,0), a=rs.reduce((x,r)=>x+(r.totals?.all||0),0), each=rs[0].kuPrice.each;
+  if(rs.length && rs.every(r=>r.form==="huanku" && kuFixed(r))){ const n=rs.reduce((a,r)=>a+(r.ku||[]).length,0), a=rs.reduce((x,r)=>x+(r.ku||[]).length*(r.kuPrice.each||0),0), each=rs[0].kuPrice.each;
     return [[kuWord(rs[0]),[n+t(" 位",""),"num"],[money(each),"num"],[money(a),"num"], a]]; }
   if(rs.length && rs.every(r=>r.form==="huanku")){ const nP=rs.reduce((a,r)=>a+(r.ku||[]).length,0), nB=rs.reduce((a,r)=>a+(r.totals?.bundles||0),0), aL=rs.reduce((a,r)=>a+(r.totals?.lotus||0),0), aB=rs.reduce((a,r)=>a+(r.totals?.bundleAmt||0),0), pr=rs[0].kuPrice||{bundle:8,lotus:80};
     return [[t("蓮花燈","Lotus Lamp"),[nP+t(" 位",""),"num"],[money(pr.lotus),"num"],[money(aL),"num"], aL],[t("庫錢","Treasury money"),[nB+t(" 捆",""),"num"],[money(pr.bundle),"num"],[money(aB),"num"], aB]]; }
@@ -2077,11 +2107,17 @@ function itemLines(rs, isLamp){
   if(isLamp) return LAMP_TYPES.map(tp=>{ const n=itemUnits(rs,tp), a=rs.reduce((x,r)=>x+(r.totals?.byType?.[tp]?.amount ?? ((r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tp)).length*PRICE.lamp)),0);
     const prices=new Set(rs.filter(r=>(r.totals?.byType?.[tp]?.count||0)>0).map(r=>r.totals.byType[tp].amount/r.totals.byType[tp].count));
     return [lampDisp(tp),[n+t(" 盞",""),"num"],[prices.size<=1?unit(a,n):"—","num"],[money(a),"num"], a]; });
-  const nC=itemUnits(rs,"超渡牌位"), nL=itemUnits(rs,"蓮花福慧燈"), meals=rs.flatMap(r=>r.meals||[]), mSum=meals.reduce((a,m)=>a+(+m.amount||0),0);
-  const aC=rs.reduce((x,r)=>x+(r.totals?.chaodu||0),0), aL=rs.reduce((x,r)=>x+(r.form!=="lamp"?(r.totals?.lamp||0):0),0);
-  return [[lampDisp("超渡牌位"),[nC+t(" 個",""),"num"],[unit(aC,nC),"num"],[money(aC),"num"], aC],
-          [lampDisp("蓮花福慧燈"),[nL+t(" 位",""),"num"],[unit(aL,nL),"num"],[money(aL),"num"], aL],
-          [lampDisp("供齋"),[meals.length+t(" 位",""),"num"],[t("隨喜","Any amount"),"num"],[money(mSum),"num"], mSum]];
+  const L=extraLines(rs, unit); return L.length ? L : [[lampDisp("超渡牌位"),["0","num"],["—","num"],[money(0),"num"],0]];
+}
+// 另外報的：超渡牌位、蓮花福慧燈、品項清單（一個品項一行）
+function extraLines(rs, unit){
+  const nC=itemUnits(rs,"超渡牌位"), nL=itemUnits(rs,"蓮花福慧燈");
+  const aC=rs.reduce((x,r)=>x+(r.totals?.chaodu||0),0), aL=rs.reduce((x,r)=>x+(r.form!=="lamp"?(r.totals?.lamp||0):0),0), out=[];
+  if(nC) out.push([lampDisp("超渡牌位"),[nC+t(" 個",""),"num"],[unit(aC,nC),"num"],[money(aC),"num"], aC]);
+  if(nL) out.push([lampDisp("蓮花福慧燈"),[nL+t(" 位",""),"num"],[unit(aL,nL),"num"],[money(aL),"num"], aL]);
+  const by={}; rs.forEach(r=>recItems(r).forEach(x=>{ const o=(by[x.item]=by[x.item]||{n:0,a:0,fixed:false}); o.n+=x.qty||1; o.a+=(+x.amount||0); if(x.qty!=null) o.fixed=true; }));
+  Object.entries(by).forEach(([n,o])=>out.push([esc(lampDisp(n)),[o.n+(o.fixed?t(" 份",""):t(" 筆","")),"num"],[o.fixed?unit(o.a,o.n):t("隨喜","Any amount"),"num"],[money(o.a),"num"], o.a]));
+  return out;
 }
 // 禮斗名冊：一種斗一組，列出認這個斗的人（寫疏文、排斗燈用）
 function sheetDou(rs){
@@ -2101,16 +2137,19 @@ function sheetHuanku(rs){
   let n=0, sumB=0, sumAmt=0;
   const rows=[];
   const FX = rs.length && rs.every(kuFixed), WV = rs.some(r=>waiveOf(r));   // 有減免才多一欄
+  const kuPart = r => { const pr=r.kuPrice||{bundle:8,lotus:80}; return (r.ku||[]).reduce((a,p)=>a+(kuFixed(r)?pr.each:(p.bundles||0)*pr.bundle+pr.lotus),0); };
+  const oth = r => Math.max(0, (r.totals?.all||0) - kuPart(r)), OX = rs.some(r=>oth(r)>0);   // 另外報的（超渡牌位、品項…）：寫在每份的第一位
+  let sumO=0; rs.forEach(r=>sumO+=oth(r));
   rs.forEach(r=>{ const pr=r.kuPrice||{bundle:8,lotus:80};
     (r.ku||[]).forEach((p,i)=>{ n++; const amt=kuFixed(r) ? pr.each : (p.bundles||0)*pr.bundle+pr.lotus; sumB+=p.bundles||0; sumAmt+=amt;
       rows.push([[n,"num"],[esc(p.name),"nm"],[esc(zText(p.zodiac||"")),"c"], [i?"":esc(r.contact.address||""),"addr"], i?"":[esc(r.contact.phone),"nw"],
         ...(FX?[]:[[kuFixed(r)?"—":p.bundles==null?`<span class="unp">${t("待擲杯","Not cast")}</span>`:p.bundles,"num"],[money(kuFixed(r)?0:pr.lotus),"num"]]),[p.bundles==null&&!kuFixed(r)?`${money(amt)}<small>＋</small>`:money(amt),"num"],
-        ...(WV?[i?["","num"]:[waiveOf(r)?money(waiveOf(r)):"","num"]]:[]), i?["","num"]:[money(recvOf(r)),"num"], i?["","num"]:[balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:money(Math.max(0,balOf(r))),"num"], i?"":[esc(r.ref),"mono"]]); }); });
+        ...(OX?[i?["","num"]:[oth(r)?money(oth(r)):"","num"]]:[]), ...(WV?[i?["","num"]:[waiveOf(r)?money(waiveOf(r)):"","num"]]:[]), i?["","num"]:[money(recvOf(r)),"num"], i?["","num"]:[balOf(r)>0?`<span class="unp">${money(balOf(r))}</span>`:money(Math.max(0,balOf(r))),"num"], i?"":[esc(r.ref),"mono"]]); }); });
   const recv=rs.reduce((a,r)=>a+recvOf(r),0), due=rs.reduce((a,r)=>a+Math.max(0,balOf(r)),0), pend=rs.reduce((a,r)=>a+kuPendN(r),0), wv=rs.reduce((a,r)=>a+waiveOf(r),0);
-  const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("蓮花燈","Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],...(WV?[[t("減免","Waived"),"num"]]:[]),[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
-  const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td>${WV?`<td class="num">${money(wv)}</td>`:""}<td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
-  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt-wv)}</b>${wv?`（已扣減免 ${money(wv)}）`:""}</span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
-    `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt-wv)}</b>${wv?` (after ${money(wv)} waived)`:""}</span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
+  const head=["",[t("姓名","Name"),""],[t("生肖","Zodiac"),"c"],t("住址","Address"),t("電話","Phone"),...(FX?[]:[[t("捆數","Bundles"),"num"],[t("蓮花燈","Lotus Lamp"),"num"]]),[t("合計","Total"),"num"],...(OX?[[t("另外報的","Other items"),"num"]]:[]),...(WV?[[t("減免","Waived"),"num"]]:[]),[t("已收","Paid"),"num"],[t("未收","Due"),"num"],[t("報名編號","Reg. no."),""]];
+  const foot = rows.length ? `<tfoot><tr><td></td><td colspan="4">${t(`合計 ${n} 位`,`Total: ${n}`)}</td>${FX?"":`<td class="num">${sumB}</td><td></td>`}<td class="num">${money(sumAmt)}</td>${OX?`<td class="num">${money(sumO)}</td>`:""}${WV?`<td class="num">${money(wv)}</td>`:""}<td class="num">${money(recv)}</td><td class="num">${money(due)}</td><td></td></tr></tfoot>` : "";
+  const sum = t(`<span>共 <b>${n}</b> 位・${rs.length} 份</span>${FX?"":`<span>庫錢 <b>${sumB}</b> 捆</span>`}${pend?`<span class="unp">待擲杯 <b>${pend}</b> 位</span>`:""}<span>應收 <b>${money(sumAmt+sumO-wv)}</b>${wv?`（已扣減免 ${money(wv)}）`:""}</span><span>已收 <b>${money(recv)}</b></span><span>未收 <b class="unp">${money(due)}</b></span>`,
+    `<span><b>${n}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${sumB}</b> bundles</span>${pend?`<span class="unp"><b>${pend}</b> not cast</span>`:""}<span>Due <b>${money(sumAmt+sumO-wv)}</b>${wv?` (after ${money(wv)} waived)`:""}</span><span>Paid <b>${money(recv)}</b></span><span>Outstanding <b class="unp">${money(due)}</b></span>`);
   return {title:kindTitle("huanku"), sum, body:`<div class="rsec">${table(head, rows, foot)}${pend?`<p class="sh-note">${t("「待擲杯」的合計只有蓮花燈，擲杯後會再加上庫錢。","For people not cast yet, the total is the Lotus Lamp only; the bundles are added after casting.")}</p>`:""}</div>`};
 }
 // 收款總表：以「每一次收款」為單位（一份報名可以分好幾次收）

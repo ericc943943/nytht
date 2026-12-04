@@ -1172,6 +1172,10 @@ function saveSettings_(s, me) {
     if (infoUrl_(e.info)) o.info = infoUrl_(e.info);   // 官網說明頁網址（報名頁顯示「了解更多」）
     if (BUILTIN_EVENTS.some(b => b.id === o.id)) o.builtin = true;   // 注意事項（例：請帶一件淺色衣服）
     return o; });
+  // 已經有人報名的項目不能刪：沒送來的就照原本的留著
+  { const used = {}, sh = sheet_(SHEET.reg), n = sh.getLastRow();
+    if (n > 1) sh.getRange(2, C.json, n - 1, 1).getValues().forEach(r => { try { const id = JSON.parse(r[0]).eventId; if (id) used[id] = 1; } catch (e) {} });
+    (old.events || []).forEach(e => { if (used[e.id] && !s.events.some(x => x.id === e.id)) s.events.push(e); }); }
   applyBuiltins_(s);
   delete s.seatsLeft;
   s.updatedAt = new Date().toISOString();
