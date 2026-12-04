@@ -1587,7 +1587,8 @@ function modsHTML(e, i, used){
       <div class="msouls">${souls.map(x=>`<label><input type="checkbox" data-ev="${i}" data-msoul="${esc(x)}"${sel.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div>
       <div class="msadd"><input id="msnew${i}" placeholder="${t("新增對象，例：寵物","Add another, e.g. pets")}" maxlength="20"><button class="btn ghost small" type="button" data-ev="${i}" data-msadd="1">${t("新增","Add")}</button></div>`)}
     ${ck("items",t("品項清單（供品、供齋、隨喜功德…）","Item list (offerings, donations…)"),itemsEditHTML(M.items, i))}
-    ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>`:""}</div>`;
+    ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>
+      <button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改，恢復原本的內容","Cancel — keep the original contents")}</button>`:""}</div>`;
 }
 function itemsEditHTML(I, i){ const L=(I&&I.list)||[];
   return `<label class="mtitle">${t("區塊名稱（信眾看到的）","Heading shown to devotees")}<input data-ev="${i}" data-mit="title" value="${esc(I&&I.title||"")}" maxlength="20" placeholder="${t("例：供品與功德","e.g. Offerings")}"></label>
@@ -1686,6 +1687,11 @@ $("lampWin").addEventListener("input", e=>{ const x=e.target; if(x.dataset.wf) D
 $("evRows").addEventListener("click", e=>{
   // 報名內容（模組）
   const keep = f => { const y=window.scrollY; f(); renderItems(); window.scrollTo(0,y); };
+  // 不小心按了「修改內容」：恢復成這次打開設定時的內容，再鎖起來
+  const rl=e.target.closest("[data-relock]"); if(rl){ const ev=DRAFT.events[+rl.dataset.ev]; keep(()=>{
+    let o=null; try{ o=(JSON.parse(SETUI.snap||"{}").events||[]).find(x=>x.id===ev.id); }catch(err){}
+    if(o && o.mods) ev.mods=JSON.parse(JSON.stringify(o.mods)); else delete ev.mods;
+    if(SETUI.unlock) delete SETUI.unlock[ev.id]; }); return; }
   const ul=e.target.closest("[data-unlock]"); if(ul){ const ev=DRAFT.events[+ul.dataset.ev]; if(confirm(t("這一項的報名內容已經確定了，確定要修改嗎？","This item's contents are already set. Change them?"))) keep(()=>{ SETUI.unlock=Object.assign(SETUI.unlock||{}, {[ev.id]:true}); }); return; }
   const mp=e.target.closest("[data-mperson]"); if(mp){ const ev=DRAFT.events[+mp.dataset.ev], M=ensureMods(ev); keep(()=>{ M.person=mp.dataset.mperson;
     if(M.person==="fixed" && M.each==null) M.each=""; if(M.person==="cast"){ if(M.bundle==null) M.bundle=8; if(M.castLotus==null) M.castLotus=80; }
