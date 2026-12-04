@@ -786,7 +786,15 @@ async function getOnce(url, ms){
 }
 function slowNote(on, txt){ let b=$("slowNote"); if(!on){ if(b) b.hidden=true; return; }
   if(!b){ b=document.createElement("div"); b.id="slowNote"; b.setAttribute("role","status"); document.body.appendChild(b); } b.textContent=txt; b.hidden=false; }
+const INFL={};   // 還在等回應的讀取：一樣的請求不再重送，共用同一個結果
 async function apiGet(q){
+  const key=JSON.stringify(q); if(INFL[key]) return INFL[key];
+  const p=apiGet0(q); INFL[key]=p; p.finally(()=>{ if(INFL[key]===p) delete INFL[key]; }).catch(()=>{}); return p;
+}
+// 兩分鐘內讀過的資料：切頁時直接用，不再連 Google
+const FRESH_MS=120000, LAST={};
+const fresh = k => !!LAST[k] && Date.now()-LAST[k] < FRESH_MS;
+async function apiGet0(q){
   return apiCall(q.action||"get", async ()=>{ if(DEMO) return window.DemoBackend.get(q);
     const url=CONFIG.apiUrl+"?"+new URLSearchParams(q);
     const warn=setTimeout(()=>slowNote(true, t("Google 回應比較慢，請稍候…","Google is responding slowly, please wait…")), 4000);
@@ -799,6 +807,7 @@ async function apiGet(q){
   });
 }
 async function apiPost(b){
+  LAST.ho=0;   // 收款、交款、取消…之後，交款資料一定要重讀
   return apiCall(b.action||"submit", async ()=>{ if(DEMO) return window.DemoBackend.post(b);
     const r=await fetch(CONFIG.apiUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)});
     if(!r.ok) throw new Error(r.status); return r.json(); });
@@ -812,13 +821,13 @@ const API = {
   // 清單：後端也會回傳我目前的身分（管理員改了身分，下次讀清單就生效）
   async list(){ const d=okOrThrow(await apiGet({action:"list", ...auth()})); FEAT=d.features||[]; if($("hoBtn")) $("hoBtn").hidden=!FEAT.includes("handover");
     if(d.me){ const s0=sess(); if(s0 && (s0.role!==d.me.role || s0.name!==d.me.name)) setSess({...s0, role:d.me.role, name:d.me.name}); }
-    return d.rows; },
+    LAST.list=Date.now(); return d.rows; },
   async findCheck(no, except, name, code, ref){ return okOrThrow(await apiGet({action:"findCheck", ...auth(), no, name:name||"", except:except||"", code:code||"", ref:ref||""})).checks; },
   async editPay(ref, pay){ return okOrThrow(await apiPost({action:"editPay", ...auth(), ref, ...(pay||{})})).record; },
   async setCheckNote(no, name, note){ return okOrThrow(await apiPost({action:"setCheckNote", ...auth(), no, name, note})); },
   async audit(){ return okOrThrow(await apiGet({action:"audit", ...auth()})).rows; },
   // 交款與入帳
-  async handover(){ return okOrThrow(await apiGet({action:"handover", ...auth()})); },
+  async handover(){ const h=okOrThrow(await apiGet({action:"handover", ...auth()})); LAST.ho=Date.now(); HO_RPT=h; return h; },
   async ho(action, data){ return okOrThrow(await apiPost({action, ...auth(), ...(data||{})})); },
   // 收款、取消、分配燈位：後端會記錄經手人和時間
   async setPaid(ref, paid, pay){ return okOrThrow(await apiPost({action:"setPaid", ...auth(), ref, paid, ...(pay||{})})).record; },
@@ -938,7 +947,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 API.getSettings = async function(){
-  try{ const j=await apiGet({action:"settings"}); if(j && j.events) SETTINGS=j; }catch(e){} return SETTINGS;
+  try{ const j=await apiGet({action:"settings"}); if(j && j.events){ SETTINGS=j; LAST.settings=Date.now(); } }catch(e){} return SETTINGS;
 };
 API.saveSettings = async function(st){
   delete st.seatsLeft;
@@ -1418,7 +1427,7 @@ async function enter(){
   // 登入時已經一起拿到設定和名單（新版後端）：直接用，不用再等
   if(BOOT){ const b=BOOT; BOOT=null; SETTINGS=b.settings; FEAT=b.features||[]; if($("hoBtn")) $("hoBtn").hidden=!FEAT.includes("handover"); buildFormFilter();
     const q1=new URLSearchParams(location.search).get("q"); if(q1 && !F.q){ F.q=q1; $("q").value=q1; $("clearQ").hidden=false; }
-    ROWS=b.rows||[]; LOADING=false; render(); $("q").focus(); return; }
+    ROWS=b.rows||[]; LAST.list=LAST.settings=Date.now(); LOADING=false; render(); $("q").focus(); return; }
   LOADING=true; const listP = API.list();
   $("list").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
   await API.getSettings(); buildFormFilter();
@@ -2354,11 +2363,14 @@ async function openReport(){
   window.scrollTo(0,0);
   const wait=`<div class="empty">${t("載入中…","Loading…")}</div>`;
   ["rScopeWrap","rEvDateWrap","rYearWrap","rTypeWrap","rSortWrap","rPaidWrap","rDateWrap"].forEach(id=>$(id).hidden=true);
-  $("rGroups").innerHTML=""; $("rKinds").hidden=false; $("rKinds").innerHTML=wait; $("sheet").innerHTML=wait;
-  const [, rows, ho] = await Promise.allSettled([API.getSettings(), API.list(), FEAT.includes("handover") ? API.handover() : Promise.resolve(null)]);
+  const needHo = FEAT.includes("handover"), have = ROWS.length || LAST.list;
+  // 兩分鐘內讀過：直接顯示，不連 Google；比較舊的：先顯示手上的，背景更新完再換上去
+  if(have && fresh("list") && fresh("settings") && (!needHo || fresh("ho"))){ renderReport(); return; }
+  if(have) renderReport(); else { $("rGroups").innerHTML=""; $("rKinds").hidden=false; $("rKinds").innerHTML=wait; $("sheet").innerHTML=wait; }
+  const [, rows, ho] = await Promise.allSettled([fresh("settings")?Promise.resolve(SETTINGS):API.getSettings(), fresh("list")?Promise.resolve(ROWS):API.list(), !needHo?Promise.resolve(null):fresh("ho")?Promise.resolve(HO_RPT):API.handover()]);
   if(rows.status==="fulfilled") ROWS = rows.value;
-  HO_RPT = ho.status==="fulfilled" ? ho.value : null;
-  if(!$("reportView").hidden) renderReport();
+  HO_RPT = ho.status==="fulfilled" ? ho.value : HO_RPT;
+  if(!$("reportView").hidden){ const y=window.scrollY; renderReport(); window.scrollTo(0,y); }
 }
 $("reportBtn").addEventListener("click", openReport);
 $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainView").hidden=false; render(); });
@@ -2403,7 +2415,8 @@ function renderLog(){
 async function loadAudit(){ LG.audit=null; LG.err=false; renderLog(); try{ LG.audit=await API.audit(); }catch(e){ LG.err=true; } if(!$("logView").hidden) renderLog(); }
 async function openLog(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("hoView").hidden=true; $("logView").hidden=false; window.scrollTo(0,0);
-  LG.loading=true; renderLog(); try{ ROWS = await API.list(); }catch(e){} LG.loading=false; renderLog();
+  if(fresh("list")) { LG.loading=false; renderLog(); }
+  else { LG.loading=!ROWS.length; renderLog(); try{ ROWS = await API.list(); }catch(e){} LG.loading=false; if(!$("logView").hidden){ const y=window.scrollY; renderLog(); window.scrollTo(0,y); } }
   if(LG.tab!=="reg") loadAudit();
 }
 $("logBtn").addEventListener("click", openLog);
@@ -2414,7 +2427,9 @@ new MutationObserver(markNav).observe(document.body, {subtree:true, attributes:t
 // 上方「名單」：從哪一頁都能回到報名名單（設定頁有沒存的修改，照「回到報名名單」一樣先提醒）
 $("listBtn").addEventListener("click", ()=>{
   if(!$("settingsView").hidden){ $("backBtn").click(); if(!$("settingsView").hidden) return; }
-  ["reportView","logView","hoView"].forEach(id=>$(id).hidden=true); $("mainView").hidden=false; render(); window.scrollTo(0,0); });
+  ["reportView","logView","hoView"].forEach(id=>$(id).hidden=true); $("mainView").hidden=false; render(); window.scrollTo(0,0);
+  // 名單超過兩分鐘沒更新：背景重讀，讀完再換上去（不擋畫面）
+  if(!fresh("list") && !confirming) API.list().then(rs=>{ if(confirming || $("mainView").hidden) return; ROWS=rs; buildOwe&&buildOwe(); const y=window.scrollY; render(); window.scrollTo(0,y); }).catch(()=>{}); });
 $("logBack").addEventListener("click", ()=>{ $("logView").hidden=true; $("mainView").hidden=false; render(); });
 $("logTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-lt]"); if(!b) return; LG.tab=b.dataset.lt; if(LG.tab!=="reg" && !LG.audit) loadAudit(); else renderLog(); });
 $("logKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-lk]"); if(!b) return; LG.kind=b.dataset.lk; renderLog(); });
@@ -2582,7 +2597,10 @@ function renderHO(){
 async function loadHO(keepSel){ HOERR=""; if(!keepSel) HOSEL={}; try{ HO=await API.handover(); }catch(e){ HO=null; HOERR=t("讀不到交款資料，請重新登入後再試。","Couldn't load. Please log in again."); } renderHO(); }
 async function openHO(){
   ["mainView","settingsView","reportView","logView"].forEach(id=>$(id).hidden=true); $("hoView").hidden=false; window.scrollTo(0,0);
-  HO=null; HOWHO=""; HOHAND=null; HOFLASH=""; renderHO(); await loadHO();
+  HOWHO=""; HOHAND=null; HOFLASH="";
+  if(HO && fresh("ho")){ renderHO(); return; }   // 兩分鐘內讀過：直接顯示
+  if(!HO && HO_RPT && fresh("ho")) { HO=HO_RPT; HOSEL={}; renderHO(); return; }
+  if(!HO) renderHO(); await loadHO();
 }
 $("hoBtn").addEventListener("click", openHO);
 $("hoBack").addEventListener("click", ()=>{ $("hoView").hidden=true; $("mainView").hidden=false; render(); });
