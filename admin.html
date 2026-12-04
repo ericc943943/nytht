@@ -2743,7 +2743,24 @@ $("sizeBtn").addEventListener("click", ()=>setBig(!document.documentElement.clas
 try{ if(localStorage.getItem("tsuhui-big")) setBig(true); }catch(e){}
 $("demoLoginNote").hidden=!DEMO;
 applyLang();
-if(sess()) enter(); else showLogin();
+// 重新整理時留在原本那一頁（設定、報表、紀錄、交款），連設定裡選的分頁和項目、報表選的種類和項目也記住
+const VIEWKEY="tsuhui-admin-view";
+const curView = () => ["settingsView","reportView","logView","hoView"].find(v=>!$(v).hidden) || "mainView";
+window.addEventListener("pagehide", ()=>{ try{ if(!sess()) return;
+  sessionStorage.setItem(VIEWKEY, JSON.stringify({v:curView(), st:{tab:SETUI.tab, kind:SETUI.kind, ev:SETUI.ev}, r:{kind:R.kind, scope:R.scope}, f:{form:F.form, year:F.year, item:F.item, paid:F.paid}, y:window.scrollY})); }catch(e){} });
+// 設定改了還沒存就要重新整理或關掉：瀏覽器先問一下
+window.addEventListener("beforeunload", e=>{ if(!$("settingsView").hidden && typeof itemsDirty==="function" && itemsDirty()){ e.preventDefault(); e.returnValue=""; } });
+async function restoreView(){
+  let s=null; try{ s=JSON.parse(sessionStorage.getItem(VIEWKEY)||"null"); sessionStorage.removeItem(VIEWKEY); }catch(e){}
+  if(!s) return;
+  if(s.f){ Object.assign(F, s.f); render(); }
+  if(s.v==="settingsView"){ await openSettings(); if(s.st){ SETUI.tab=s.st.tab||SETUI.tab; SETUI.kind=s.st.kind||SETUI.kind; SETUI.ev=s.st.ev||""; renderSetTabs(); if(canSettings()) renderItems(); } }
+  else if(s.v==="reportView"){ if(s.r){ R.kind=s.r.kind||R.kind; R.scope=s.r.scope||R.scope; } await openReport(); }
+  else if(s.v==="logView") await openLog();
+  else if(s.v==="hoView") await openHO();
+  if(s.y) setTimeout(()=>window.scrollTo(0, s.y), 50);
+}
+if(sess()) enter().then(restoreView); else showLogin();
 </script>
 <div id="hoPrint"></div>
 </body>
