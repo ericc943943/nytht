@@ -494,7 +494,7 @@ function inWindow_(it) {
 // 當天線上報名到法會結束時間為止（沒填結束時間就到開始時間）；都沒填就整天都可以
 function cutoffOf_(e) {
   if (!e || !e.start) return null;
-  const t = e.timeTo || e.timeFrom;
+  const t = e.checkIn || e.timeTo || e.timeFrom;   // 有「最晚報到時間」就到那時候為止
   return t ? { d: e.end || e.start, t: t } : null;
 }
 const hm_ = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || "")) ? String(v) : "";
@@ -1179,7 +1179,7 @@ function saveSettings_(s, me) {
     if (ymd(e.start)) { o.start = ymd(e.start); if (ymd(e.end) && ymd(e.end) > o.start) o.end = ymd(e.end); }
     cleanWindow_(o, e);
     // 法會時間（HH:mm，紐約時間）：當天線上報名到結束時間為止
-    if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); }
+    if (o.start) { if (hm_(e.timeFrom)) o.timeFrom = hm_(e.timeFrom); if (hm_(e.timeTo) && (!o.timeFrom || hm_(e.timeTo) > o.timeFrom || o.end)) o.timeTo = hm_(e.timeTo); if (hm_(e.checkIn)) o.checkIn = hm_(e.checkIn); }   // checkIn：最晚報到時間（例：12:00），當天線上報名到這時候截止
     if (evKind_(e) === "huanku") { o.kind = "huanku"; o.price = kuPriceOf_(e); } else if (evKind_(e) === "lidou") { o.kind = "lidou"; o.price = douPriceOf_(e); } else o.price = fahuiPriceOf_(e);
     if (e.note) o.note = String(e.note).slice(0, 300);
     { const md = cleanMods_(e.mods); if (md) o.mods = md; }   // 報名內容（模組）

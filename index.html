@@ -737,7 +737,9 @@ const evKind = e => e && FORMS_EV.includes(e.kind) ? e.kind : "fahui";
 const ymdNow = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 // 紐約時間的現在（HH:mm），跟後端一樣算當天線上報名截止
 const hmNY = () => { try{ const p=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()), g=k=>p.find(x=>x.type===k).value; return `${g("hour")}:${g("minute")}`; }catch(e){ const d=new Date(); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; } };
-const cutT = e => e && e.start ? (e.timeTo || e.timeFrom || "") : "";
+const cutT = e => e && e.start ? (e.checkIn || e.timeTo || e.timeFrom || "") : "";   // 有「最晚報到時間」就到那時候
+// 法會當天、報到時間過了、法會還沒結束：卡片照樣顯示，請信眾先與堂裡連絡
+const lateToday = e => !!(e && e.status==="open" && e.checkIn && isEvDay(e) && hmNY()>=e.checkIn && !(e.timeTo && hmNY()>=e.timeTo && ymdNow()>=(e.end||e.start)));
 const pastCut = e => { const c=cutT(e), d=e&&(e.end||e.start); return !!c && (ymdNow()>d || (ymdNow()===d && hmNY()>=c)); };
 const effState = it => !it || it.status!=="open" ? (it&&it.status)||"hidden" : it.openFrom && ymdNow()<it.openFrom ? "soon" : (it.openTo && ymdNow()>it.openTo) || pastCut(it) ? "ended" : "open";
 const mdW = v => { const d=evDay(v); return d ? t(`${d.getMonth()+1}/${d.getDate()}（週${"日一二三四五六"[d.getDay()]}）`, d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})) : ""; };
@@ -1778,13 +1780,22 @@ const isEvDay = e => !!(e && e.start) && ymdNow()>=e.start && ymdNow()<=(e.end||
 // 時間：有結束時間寫「16:00 前」；只有開始時間寫「09:00 法會開始前」
 const payBy = e => e.timeTo ? t(`${e.timeTo} 前`,`by ${e.timeTo}`) : e.timeFrom ? t(`${e.timeFrom} 法會開始前`,`before the ceremony starts at ${e.timeFrom}`) : t("法會開始前","before the ceremony begins");
 const zhWhen = (d, e) => { const b=payBy(e); return /^\d/.test(b) ? ` ${d?d+" ":""}${b}` : (d?` ${d} `:"")+b; };   // 數字前後留空格
-const payNote = e => { const d=mdW(e.start); return t(`請在${zhWhen(d,e)}，到堂裡完成繳費（現金或支票）。`,`Please pay at the temple${d?` on ${d}`:""} ${payBy(e)} (cash or check).`); };
-const dayNote = (e={}) => t(`今天是法會當天。請在${zhWhen("",e)}到堂裡現場繳費；如果今天不克前往，請務必致電 ${CONFIG.phone} 通知堂裡，討論因應辦法。`,`Today is the ceremony day. Please pay at the temple ${payBy(e)}. If you cannot come today, please be sure to call the temple at ${CONFIG.phone} to discuss what to do.`);
+// 時間的中文唸法：12:00 → 中午十二點、09:00 → 上午九點、15:30 → 下午三點半
+const ZN = ["零","一","二","三","四","五","六","七","八","九","十","十一","十二"];
+const zhNum = n => n<=12 ? ZN[n] : n<20 ? "十"+ZN[n-10] : ZN[Math.floor(n/10)]+"十"+(n%10?ZN[n%10]:"");
+const zhClock = hm => { const [h,m]=String(hm).split(":").map(Number); return (h<12?"上午":h===12?"中午":h<18?"下午":"晚上")+ZN[(h%12)||12]+"點"+(m===0?"":m===30?"半":zhNum(m)+"分"); };
+const enClock = hm => { const [h,m]=String(hm).split(":").map(Number); return `${(h%12)||12}:${String(m).padStart(2,"0")} ${h<12?"am":"pm"}`; };
+// 有最晚報到時間：當天請於中午十二點前報到完成繳費，若超過十二點請來電洽詢
+const checkInNote = (e, d) => t(`${d?`法會當天 ${d}`:""}請於${zhClock(e.checkIn)}前報到完成繳費，若超過${zhClock(e.checkIn).replace(/^(上午|中午|下午|晚上)/,"")}請來電洽詢（${CONFIG.phone}）。`,
+  `${d?`On the day (${d}), please`:"Please"} check in and pay by ${enClock(e.checkIn)}. If it is later than that, please call the temple (${CONFIG.phone}).`);
+const lateNote = e => t(`今天的報到時間（${zhClock(e.checkIn)}）已過，線上報名已截止。還想參加的話，請來電洽詢（${CONFIG.phone}）。`,`Today's check-in time (${enClock(e.checkIn)}) has passed and online registration is closed. If you still wish to take part, please call the temple (${CONFIG.phone}).`);
+const payNote = e => { if(e.checkIn) return checkInNote(e, mdW(e.start)); const d=mdW(e.start); return t(`請在${zhWhen(d,e)}，到堂裡完成繳費（現金或支票）。`,`Please pay at the temple${d?` on ${d}`:""} ${payBy(e)} (cash or check).`); };
+const dayNote = (e={}) => e.checkIn ? t("今天是法會當天。","Today is the ceremony day. ")+checkInNote(e,"")+t("如果今天不克前往，也請務必致電通知堂裡。"," If you cannot come today, please be sure to call the temple.") : t(`今天是法會當天。請在${zhWhen("",e)}到堂裡現場繳費；如果今天不克前往，請務必致電 ${CONFIG.phone} 通知堂裡，討論因應辦法。`,`Today is the ceremony day. Please pay at the temple ${payBy(e)}. If you cannot come today, please be sure to call the temple at ${CONFIG.phone} to discuss what to do.`);
 // 官網說明頁（後台設定網址；沒設定就不顯示）
 const infoUrl = e => { const u=String(e&&e.info||"").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) ? u : ""; };
 const infoLink = e => infoUrl(e) ? `<a class="infolink" href="${esc(infoUrl(e))}" target="_blank" rel="noopener">${t("了解更多 ›","Learn more ›")}</a>` : "";
 function renderEvents(){
-  const shownState = e => !["hidden","ended"].includes(effState(e));
+  const shownState = e => !["hidden","ended"].includes(effState(e)) || lateToday(e);
   const kus=EVENTS().filter(e=>shownState(e)&&evKind(e)==="huanku").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   const home=$("lampCard").parentNode; home.querySelectorAll(".kucard").forEach(x=>x.remove());
   kus.forEach(e=>{ const open=effState(e)==="open", P=kuPrice(e), I=KU_INFO[e.id], a=document.createElement("article");
@@ -1792,24 +1803,24 @@ function renderEvents(){
     a.innerHTML = `${I?`<div class="eyebrow">${esc(t(I.tag[0],I.tag[1]))}</div>`:""}<h2>${eventNameHtml(e)}</h2>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}
       ${I?`<p class="desc">${esc(t(I.desc[0],I.desc[1]))}</p>`:""}
       <div class="events"><div class="event">
-      ${open?"":`<b><span class="closedtag">${t("未開放","Closed")}</span></b>`}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      ${open?"":`<b><span class="closedtag">${lateToday(e)?t("報到已截止","Check-in closed"):t("未開放","Closed")}</span></b>`}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${kuFixed(P)?(Number(P.each)>0?`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`$${P.each}`,`$${P.each} per person`)}</span></li></ul>`:"")
         :`<ul class="items"><li><span>${t("每位","Each person")}</span><span>${t(`蓮花燈 $${P.lotus} ＋ 庫錢每捆 $${P.bundle}`,`Lotus Lamp $${P.lotus} + $${P.bundle} per bundle`)}</span></li></ul><div class="when">${t("捆數在堂裡擲杯決定","Bundles are decided by casting at the temple")}</div>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:lateToday(e)?`<p class="evnote daynote">${lateNote(e)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="huanku-${esc(e.id)}" type="button">${isEvDay(e)?t("現場報名","Register today"):kuFixed(P)?t("我要報名","Register"):t("登記還祿庫","Register")}</button>
         <p class="note" data-resume="huanku-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="huanku-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${lateToday(e)?t("今天的報到時間已過","Check-in time has passed"):effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
     </div></div>`;
     home.appendChild(a); });
   const dous=EVENTS().filter(e=>shownState(e)&&evKind(e)==="lidou").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   $("douCard").hidden = !dous.length;
   $("douList").innerHTML = dous.map(e=>{ const open=effState(e)==="open", L=douList(e), ps=L.map(x=>Number(x.price)), lo=Math.min(...ps), hi=Math.max(...ps); return `<div class="event">
-      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${lateToday(e)?t("報到已截止","Check-in closed"):t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       <ul class="items"><li><span>${t(`斗燈 ${L.length} 種`,`${L.length} kinds of Dou lamps`)}</span><span>${lo===hi?`$${lo.toLocaleString()}`:`$${lo.toLocaleString()}～$${hi.toLocaleString()}`}</span></li></ul>
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:lateToday(e)?`<p class="evnote daynote">${lateNote(e)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="lidou-${esc(e.id)}" type="button">${isEvDay(e)?t("現場報名","Register today"):t("報名禮斗","Register")}</button>
         <p class="note" data-resume="lidou-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="lidou-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${lateToday(e)?t("今天的報到時間已過","Check-in time has passed"):effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
     </div>`; }).join("");
   const shown=EVENTS().filter(e=>shownState(e)&&evKind(e)==="fahui").sort((a,b)=>cmpRank(evRank(a),evRank(b)));
   // 首頁卡片：照「最近要到的場次」排（點燈用點燈年度的正月初九；過了就當作一直開放）
@@ -1824,11 +1835,11 @@ function renderEvents(){
   $("heroTitle").textContent = (shown.length||dous.length||kus.length) ? t("線上點燈和法會報名","Online Lamp & Ceremony Registration") : t("線上點燈報名","Online Lamp Lighting Registration");
   const fpS=shown.map(e=>JSON.stringify(fahuiP(e))), fpSame=fpS.every(x=>x===fpS[0]);
   $("eventList").innerHTML = shown.length ? shown.map(e=>{ const open=effState(e)==="open", P=fahuiP(e); return `<div class="event">
-      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
+      <b>${eventNameHtml(e)}${open?"":`<span class="closedtag">${lateToday(e)?t("報到已截止","Check-in closed"):t("未開放","Closed")}</span>`}</b>${eventSub(e)?`<span class="en-sub">${esc(eventSub(e))}</span>`:EN()&&eventName(e)!==e.name?`<span class="en-sub">${esc(e.name)}</span>`:""}${evWhen(e)?`<div class="when">${esc(evWhen(e))}</div>`:""}${winText(e)?`<div class="when win">${esc(winText(e))}</div>`:""}
       ${fpSame?"":`<div class="when">${t(`超渡牌位 $${P.chaodu}・蓮花福慧燈 $${P.lotus}`,`Tablet $${P.chaodu} · Lotus Lamp $${P.lotus}`)}</div>`}
-      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:""}${infoLink(e)}
+      ${e.note?`<p class="evnote">${esc(e.note)}</p>`:""}${effState(e)==="open"&&isEvDay(e)?`<p class="evnote daynote">${dayNote(e)}</p>`:lateToday(e)?`<p class="evnote daynote">${lateNote(e)}</p>`:""}${infoLink(e)}
       ${open?`<button class="btn primary block" data-start="fahui-${esc(e.id)}" type="button">${isEvDay(e)?t("現場報名","Register today"):t("報名這場法會","Register for this ceremony")}</button>`
-            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
+            :`<button class="btn block closed" type="button" disabled aria-disabled="true">${lateToday(e)?t("今天的報到時間已過","Check-in time has passed"):effState(e)==="soon"?esc(winText(e)):t("目前未開放報名","Registration not open")}</button>`}
       ${open?`<p class="note" data-resume="fahui-${esc(e.id)}" hidden>${t("您上次填到一半的資料還在，按上面的按鈕會接著填。","Your unfinished form has been saved. Press the button above to continue. ")}<button class="linkbtn" data-clear="fahui-${esc(e.id)}" type="button">${t("清除重填","Start over")}</button></p>`:""}
     </div>`}).join("") : `<p class="desc">${t("目前沒有法會開放報名。請洽堂裡：","No ceremonies are open for registration. Please call the temple: ")}<span>${CONFIG.phone}</span></p>`;
   applyHomeTabs();
