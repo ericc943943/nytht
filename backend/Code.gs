@@ -63,7 +63,8 @@ const BUILTIN_EVENTS = [
   { id: "tianshe-huanku", kind: "huanku", name: "天赦日補財庫祈福法會", price: { mode: "fixed", each: 88 } },
   { id: "kaitianmen-huanku", kind: "huanku", name: "開天門祭改消災法會", price: { mode: "fixed", each: 88 } },
 ];
-// 報名內容（模組）：person 每一位怎麼算（""／fixed／cast／dou）＋ lamp 蓮花福慧燈、chaodu 超渡牌位（迴向對象 souls）、meal 供齋
+// 報名內容（模組）：person 每一位怎麼算（""／fixed／cast／dou）＋ lamp 蓮花福慧燈、chaodu 超渡牌位（迴向對象 souls）、
+// items 品項清單（供品、供齋、隨喜功德…）：title 區塊名稱，list [{name, mode: fixed 固定價選數量／free 自填金額, price, presets 常用金額, named 每份要填姓名}]
 function cleanMods_(m) {
   if (!m || typeof m !== "object") return null;
   const num = v => { const n = Number(v); return isFinite(n) && n >= 0 ? n : 0; };
@@ -71,9 +72,24 @@ function cleanMods_(m) {
   if (o.person === "fixed") o.each = num(m.each);
   if (o.person === "cast") { o.bundle = num(m.bundle); o.castLotus = num(m.castLotus); }
   if (o.person === "dou") o.dou = (Array.isArray(m.dou) ? m.dou : []).filter(x => x && String(x.name || "").trim()).slice(0, 60).map(x => ({ name: String(x.name).trim().slice(0, 30), price: num(x.price) }));
-  ["lamp", "chaodu", "meal"].forEach(k => { if (m[k] && m[k].on) { o[k] = { on: true }; if (k !== "meal") o[k].price = num(m[k].price); } });
+  ["lamp", "chaodu"].forEach(k => { if (m[k] && m[k].on) o[k] = { on: true, price: num(m[k].price) }; });
   if (o.chaodu) o.chaodu.souls = (Array.isArray(m.chaodu.souls) ? m.chaodu.souls : []).map(x => String(x).trim().slice(0, 20)).filter(Boolean).slice(0, 20);
+  // 以前的「供齋」勾選＝品項清單裡一項：供齋，自填金額、每份填姓名
+  const it = m.items && m.items.on ? m.items : m.meal && m.meal.on ? { title: "供齋", list: [{ name: "供齋", mode: "free", named: true }] } : null;
+  if (it) {
+    const seen = {}, list = (Array.isArray(it.list) ? it.list : []).slice(0, 30).map(x => {
+      const name = String(x && x.name || "").trim().slice(0, 30); if (!name || seen[name]) return null; seen[name] = 1;
+      const free = x.mode === "free";
+      return { name: name, mode: free ? "free" : "fixed", price: free ? 0 : num(x.price), presets: free ? (Array.isArray(x.presets) ? x.presets : []).map(num).filter(v => v > 0).slice(0, 6) : [], named: !!x.named };
+    }).filter(Boolean);
+    if (list.length) o.items = { on: true, title: String(it.title || "").trim().slice(0, 20) || "隨喜功德", list: list };
+  }
   return o;
+}
+// 法會還沒勾過報名內容的：蓮花福慧燈、超渡牌位（五種對象）、供齋
+function fahuiMods_(fp) {
+  fp = fp || { lotus: PRICES.lotus, chaodu: PRICES.chaodu };
+  return cleanMods_({ lamp: { on: true, price: fp.lotus }, chaodu: { on: true, price: fp.chaodu, souls: ["往生者", "歷代祖先", "冤親債主", "地基主", "水子靈"] }, meal: { on: true } });
 }
 function applyBuiltins_(s) {
   BUILTIN_EVENTS.forEach(b => {
@@ -240,7 +256,11 @@ function submit_(d) {
   const st = getSettings_();
   if (d.form === "lamp" && !inWindow_(st.lamp)) return { ok: false, error: "closed" };
   if (d.form !== "lamp") { const ev = st.events.find(x => x.id === d.eventId); if (!ev || !inWindow_(ev) || evKind_(ev) !== (["huanku", "lidou"].includes(d.form) ? d.form : "fahui")) return { ok: false, error: "closed" };
-    if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else if (d.form === "lidou") d.douPrice = douPriceOf_(ev); else { d.form = "fahui"; d.fahuiPrice = fahuiPriceOf_(ev); } }
+    if (d.form === "huanku") d.kuPrice = kuPriceOf_(ev); else if (d.form === "lidou") d.douPrice = douPriceOf_(ev); else { d.form = "fahui"; d.fahuiPrice = fahuiPriceOf_(ev); }
+    delete d.mods;
+    // 法會還沒勾過報名內容的：照原本的（蓮花福慧燈、超渡牌位、供齋）
+    const mods = ev.mods || (d.form === "fahui" ? fahuiMods_(d.fahuiPrice) : null);
+    if (mods) { d.mods = JSON.parse(JSON.stringify(mods)); d.fahuiPrice = { lotus: d.mods.lamp ? d.mods.lamp.price : 0, chaodu: d.mods.chaodu ? d.mods.chaodu.price : 0 }; } }
   if (d.form === "lamp") d.lampPrice = lampPriceOf_(st);   // 價格存在每一筆報名裡：之後後台改價格，已報名的不受影響
 
   const sh = sheet_(SHEET.reg);
@@ -296,12 +316,40 @@ function cleanData_(d) {
   normLamps_(d);
   if (d.form === "huanku") normKu_(d); else delete d.ku;
   if (d.form === "lidou") normDou_(d); else delete d.dou;
+  // 照報名內容（模組）報名的：只留下這一場有的項目
+  if (d.mods) { if (!d.mods.lamp) d.lamps = []; if (!d.mods.chaodu) d.chaodu = []; d.meals = []; }
+  if (d.mods && d.mods.items) normItems_(d); else delete d.items;
   delete d.totals; delete d.paid; delete d.paidAt; delete d.paidBy; delete d.payLog; delete d.cancelled; delete d.sample;
   delete d.payments; delete d.received; delete d.due; delete d.balance; delete d.paidById;
   (d.lamps || []).forEach(p => { delete p.seats; if (!p.pid) p.pid = Utilities.getUuid().slice(0, 8); });
 }
 
+// 金額：每一位的部分（禮斗、還祿庫、點燈）＋另外報的（蓮花福慧燈、超渡牌位、供齋、品項清單）
 function calcTotals_(d) {
+  const T = calcMain_(d);
+  if (T && !d.mods) return T;
+  const fp = d.fahuiPrice || { lotus: PRICES.lotus, chaodu: PRICES.chaodu };   // 報名當時的價格（舊資料用預設）
+  const lamp = (d.lamps || []).length * fp.lotus;
+  const chaodu = (d.chaodu || []).length * fp.chaodu;
+  const meal = (d.meals || []).reduce((a, m) => a + Math.max(0, Number(m.amount) || 0), 0);
+  const byItem = {}; let items = 0;
+  (d.items || []).forEach(x => { const v = Number(x.amount) || 0; byItem[x.item] = byItem[x.item] || { name: x.item, count: 0, amount: 0 }; byItem[x.item].count += x.qty || 1; byItem[x.item].amount = r2_(byItem[x.item].amount + v); items = r2_(items + v); });
+  const X = { lamp: lamp, chaodu: chaodu, meal: meal, items: items, byItem: byItem };
+  return Object.assign(T || {}, X, { all: r2_((T ? T.all : 0) + lamp + chaodu + meal + items) });
+}
+// 品項清單：每一行 {item 品項, name 姓名（要填的才有）, qty 數量（固定價）, amount 金額}。金額一律照報名當時的價格算
+function normItems_(d) {
+  const by = {}; (d.mods.items.list || []).forEach(x => by[x.name] = x);
+  d.items = (Array.isArray(d.items) ? d.items : []).slice(0, 100).map(x => {
+    const it = by[String(x && x.item || "")]; if (!it) return null;
+    const name = it.named ? String(x.name || "").trim().slice(0, 60) : "";
+    if (it.named && !name) return null;
+    if (it.mode === "fixed") { const q = Math.floor(Number(x.qty)); if (!(q >= 1 && q <= 999)) return null; return { item: it.name, name: name, qty: q, price: it.price, amount: r2_(q * it.price) }; }
+    const a = Math.round(Number(x.amount) * 100) / 100; if (!(a > 0 && a <= 100000)) return null;
+    return { item: it.name, name: name, amount: a };
+  }).filter(Boolean);
+}
+function calcMain_(d) {
   if (d.form === "lidou") {   // 禮斗：每一位認的每一個斗照價格加總
     const pm = {}; ((d.douPrice || {}).dou || []).forEach(x => pm[x.name] = x.price);
     const byDou = {}; let all = 0;
@@ -324,11 +372,7 @@ function calcTotals_(d) {
     }));
     return { byType: byType, all: all };
   }
-  const fp = d.fahuiPrice || { lotus: PRICES.lotus, chaodu: PRICES.chaodu };   // 報名當時的價格（舊資料用預設）
-  const lamp = (d.lamps || []).length * fp.lotus;
-  const chaodu = (d.chaodu || []).length * fp.chaodu;
-  const meal = (d.meals || []).reduce((a, m) => a + Math.max(0, Number(m.amount) || 0), 0);
-  return { lamp: lamp, chaodu: chaodu, meal: meal, all: lamp + chaodu + meal };
+  return null;   // 法會：全部都是另外報的
 }
 
 /* ================= 價格（後台設定；沒設定就用 PRICES） ================= */
@@ -634,7 +678,7 @@ function findRefs_(phone, name) {
   if (fails >= MAX_FAILS) return { ok: false, error: "locked" };
   if (digits_(phone).length < 7 || !norm(name)) return { ok: false, error: "not-found" };
   // 姓名：聯絡人、點燈的人、供齋的人、超渡的陽世報恩人，任何一個對上都算（不分大小寫、空格）
-  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
+  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.items || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
     .map(d => ({ ref: d.ref, form: d.form, eventId: d.eventId || null, eventDate: d.eventDate || "", formTitle: d.formTitle || "", lampYear: d.lampYear || null,
                  submittedAt: d.submittedAt, paid: !!d.paid, cancelled: !!d.cancelled }))
@@ -652,7 +696,7 @@ function profile_(phone, name) {
   const fails = Number(cache.get(key) || 0);
   if (fails >= MAX_FAILS) return { ok: false, error: "locked" };
   if (digits_(phone).length < 7 || !norm(name)) return { ok: false, error: "not-found" };
-  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
+  const names = d => [d.contact && d.contact.name, ...(d.lamps || []).map(p => p.name), ...(d.ku || []).map(p => p.name), ...(d.dou || []).map(p => p.name), ...(d.meals || []).map(m => m.name), ...(d.items || []).map(m => m.name), ...(d.chaodu || []).map(c => c.sponsor)];
   const hits = listRows_().filter(d => !d.cancelled && phoneMatch_(d.contact && d.contact.phone, phone) && names(d).some(n => n && norm(n) === norm(name)))
     .sort((a, b) => String(b.submittedAt).localeCompare(String(a.submittedAt)));   // 新的在前：同一個人以最近一次填的為準
   if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
@@ -678,7 +722,7 @@ function update_(b) {
   if (old.paid || (old.payments || []).length) return { ok: false, error: "paid" };
   const d = b.data || {};
   if (!d.contact) return { ok: false, error: "bad-data" };
-  d.form = old.form; d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
+  d.form = old.form; d.mods = old.mods || (old.form === "fahui" ? fahuiMods_(old.fahuiPrice) : undefined); d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
   cleanData_(d);
   // 不能改的欄位沿用原本的
   ["ref", "form", "eventId", "eventDate", "formTitle", "submittedAt", "clientId", "lang", "lampYear", "addTo", "kuPrice", "lampPrice", "fahuiPrice", "douPrice", "waive"].forEach(k => { d[k] = old[k]; });

@@ -209,6 +209,9 @@ tr.howsub td.nm{padding-left:1.6em}
 .mods .mck{display:flex;align-items:center;gap:8px;cursor:pointer}
 .mods .msouls{display:flex;flex-wrap:wrap;gap:6px 14px}
 .mods .msadd{display:flex;gap:8px} .mods .msadd input{flex:1}
+.mods .mtitle,.mods .mipre{display:grid;gap:4px;font-size:.9rem}
+.mods .mitem{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--surface)}
+.mods .mirow{display:flex;gap:8px;align-items:center} .mods .mirow input{flex:1;font-weight:700}
 .mods input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:#356D82}
 .mods .mck{justify-content:flex-start;width:auto}
 .itemgrid .iadd{border-style:dashed;color:#356D82}
@@ -1457,15 +1460,20 @@ const openBox = inner => `<div class="openbox"><b>${t("開放前請確認：報�
 const LAMP_DEF = 120;
 const DOU_DEF = [["三清道祖斗",1300],["虛空地母斗",1300],["瑤池金母斗",1300],["玉皇大天尊斗",1300],["斗姆斗",1300],["太乙救苦天尊斗",1200],["趙公明斗",1200],["華佗斗",1200],["文昌帝君斗",1200],["東斗",900],["西斗",900],["南斗",900],["北斗",900],["中斗",900],["五路財神斗",880],["天上聖母斗",420],["觀世音菩薩斗",420],["王三娘斗",420],["二郎神斗",420],["齊天大聖斗",420],["地藏王斗",420],["土地正神斗",420],["靖姑斗",420],["濟公活佛斗",420],["關聖帝君斗",420],["平安斗",260]].map(([name,price])=>({name,price}));
 function lampPriceHTML(){ const p=DRAFT.lamp.prices||{}; return `<div class="evprice">${LAMP_TYPES.map(k=>`<label>${esc(lampDisp(k))} $<input data-lp="${k}" value="${esc(p[k]??LAMP_DEF)}" inputmode="decimal"></label>`).join("")}</div>`; }
-// ===== 報名內容（模組）：每一位怎麼算（不用／每位固定價／擲杯捆數／選斗）＋另外可以報（蓮花福慧燈、超渡牌位、供齋）=====
+// ===== 報名內容（模組）：每一位怎麼算（不用／每位固定價／擲杯捆數／選斗）＋另外可以報（蓮花福慧燈、超渡牌位、品項清單）=====
+// 品項清單（items）：供品、供齋、隨喜功德…，每一行：名稱、固定價（選數量）或自填金額（可放常用金額）、要不要填姓名
+const MEAL_ITEM = () => ({name:"供齋", mode:"free", price:"", presets:[], named:true});
+const NEW_ITEM = () => ({name:"", mode:"fixed", price:"", presets:[], named:false});
+// 以前的「供齋」勾選換成品項清單裡的一項
+function migMods(m){ if(m && m.meal && !m.items){ m.items = m.meal.on ? {on:true, title:"供齋", list:[MEAL_ITEM()]} : {on:false, title:"", list:[]}; } if(m) delete m.meal; return m; }
 const SOULS = ["往生者","歷代祖先","冤親債主","地基主","水子靈"];
 const MODS_LOCKED = ["dimu-huanku","tianshe-huanku"];   // 內容已經確定的：預設鎖住，要按「修改內容」才能改
 function modsOf(e){
-  if(e.mods) return e.mods;
+  if(e.mods) return migMods(e.mods);
   const P=e.price||{};
   if(e.kind==="lidou") return {person:"dou", dou:(P.dou&&P.dou.length?P.dou:DOU_DEF).map(x=>({name:x.name, price:x.price}))};
   if(e.kind==="huanku") return P.mode==="fixed" ? {person:"fixed", each:P.each??""} : {person:"cast", bundle:P.bundle??8, castLotus:P.lotus??80};
-  return {person:"", lamp:{on:true, price:P.lotus??60}, chaodu:{on:true, price:P.chaodu??160, souls:[...SOULS]}, meal:{on:true}};
+  return {person:"", lamp:{on:true, price:P.lotus??60}, chaodu:{on:true, price:P.chaodu??160, souls:[...SOULS]}, items:{on:true, title:"供齋", list:[MEAL_ITEM()]}};
 }
 const ensureMods = ev => (ev.mods = ev.mods || JSON.parse(JSON.stringify(modsOf(ev))));
 const money0 = v => `$${Number(v)||0}`;
@@ -1476,7 +1484,7 @@ function modsSummary(e){
     : M.person==="dou" ? t(`選斗（${(M.dou||[]).length} 種）`,`Dou lamps (${(M.dou||[]).length} kinds)`) : "");
   if(M.lamp?.on) a.push(t(`蓮花福慧燈 ${money0(M.lamp.price)}`,`Lotus Lamp ${money0(M.lamp.price)}`));
   if(M.chaodu?.on) a.push(t(`超渡牌位 ${money0(M.chaodu.price)}（${(M.chaodu.souls||[]).join("、")}）`,`Memorial tablets ${money0(M.chaodu.price)}`));
-  if(M.meal?.on) a.push(t("供齋","Food offering"));
+  if(M.items?.on) a.push(`${M.items.title||t("品項","Items")}：${(M.items.list||[]).map(x=>`${x.name}${x.mode==="free"?t("（隨喜）","(any amount)"):` ${money0(x.price)}`}`).join("、")}`);
   const x=a.filter(Boolean); return x.length ? x.join(t("＋","＋")) : t("（還沒選內容）","(nothing chosen yet)");
 }
 function douEditHTML(L, i){
@@ -1505,9 +1513,20 @@ function modsHTML(e, i, used){
       <div class="mlbl small">${t("迴向對象（信眾可以選的）","Who it is for (choices shown to devotees)")}</div>
       <div class="msouls">${souls.map(x=>`<label><input type="checkbox" data-ev="${i}" data-msoul="${esc(x)}"${sel.has(x)?" checked":""}> ${esc(x)}</label>`).join("")}</div>
       <div class="msadd"><input id="msnew${i}" placeholder="${t("新增對象，例：寵物","Add another, e.g. pets")}" maxlength="20"><button class="btn ghost small" type="button" data-ev="${i}" data-msadd="1">${t("新增","Add")}</button></div>`)}
-    ${ck("meal",t("供齋","Food offering"),`<p class="hint">${t("功德金隨喜，信眾自己填金額。","Any amount; devotees enter it.")}</p>`)}
+    ${ck("items",t("品項清單（供品、供齋、隨喜功德…）","Item list (offerings, donations…)"),itemsEditHTML(M.items, i))}
     ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>`:""}</div>`;
 }
+function itemsEditHTML(I, i){ const L=(I&&I.list)||[];
+  return `<label class="mtitle">${t("區塊名稱（信眾看到的）","Heading shown to devotees")}<input data-ev="${i}" data-mit="title" value="${esc(I&&I.title||"")}" maxlength="20" placeholder="${t("例：供品與功德","e.g. Offerings")}"></label>
+    ${L.map((x,j)=>`<div class="mitem">
+      <div class="mirow"><input data-ev="${i}" data-mitn="${j}" value="${esc(x.name)}" maxlength="30" placeholder="${t("品項名稱，例：龍船","Item name")}" aria-label="${t("品項名稱","Item name")}"><button class="linkbtn" type="button" data-ev="${i}" data-mitdel="${j}">${t("刪除","Remove")}</button></div>
+      <div class="seg mseg small" role="group">${[["fixed",t("固定價，選數量","Fixed price × qty")],["free",t("自填金額（隨喜）","Any amount")]].map(([v,lb])=>`<button type="button" data-ev="${i}" data-mitm="${j}" data-v="${v}" aria-pressed="${x.mode===v}">${lb}</button>`).join("")}</div>
+      ${x.mode==="free"
+        ? `<label class="mipre">${t("常用金額（選填，用逗號分開）","Suggested amounts (optional, comma-separated)")}<input data-ev="${i}" data-mitr="${j}" value="${esc((x.presets||[]).join(", "))}" placeholder="20, 50, 100" inputmode="decimal"></label>`
+        : `<div class="evprice"><label>${t("每份","Each")} $<input data-ev="${i}" data-mitp="${j}" value="${esc(x.price??"")}" inputmode="decimal"></label></div>`}
+      <label class="mck"><input type="checkbox" data-ev="${i}" data-mitk="${j}"${x.named?" checked":""}> ${t("每份要填姓名（例：供齋寫在疏文上）","Ask for a name with each (e.g. for the prayer list)")}</label>
+    </div>`).join("")}
+    <button class="btn ghost small" type="button" data-ev="${i}" data-mitadd="1">${t("＋ 新增品項","＋ Add an item")}</button>`; }
 function evPriceHTML(e, i, used){
   if(e.kind==="lidou"){ const L=(e.price&&Array.isArray(e.price.dou)&&e.price.dou.length)?e.price.dou:DOU_DEF;
     return `<div class="douedit"><b>${t("斗和價格","Dou lamps and prices")}</b>${L.map((x,j)=>`<div class="dourow"><input data-ev="${i}" data-dn="${j}" value="${esc(x.name)}" aria-label="${t("斗名","Dou lamp name")}"><span>$</span><input data-ev="${i}" data-dp="${j}" value="${esc(x.price)}" inputmode="decimal" aria-label="${t("價格","Price")}"><button class="linkbtn" type="button" data-ev="${i}" data-ddel="${j}">${t("刪除","Remove")}</button></div>`).join("")}
@@ -1598,6 +1617,9 @@ $("evRows").addEventListener("click", e=>{
     keep(()=>{ M.chaodu=M.chaodu||{on:true,price:160,souls:[]}; if(!M.chaodu.souls.includes(v)) M.chaodu.souls.push(v); }); return; }
   const dd2=e.target.closest("[data-mddel],[data-mdadd]"); if(dd2){ const ev=DRAFT.events[+dd2.dataset.ev], M=ensureMods(ev); M.dou=M.dou&&M.dou.length?M.dou:DOU_DEF.map(x=>({name:x.name,price:x.price}));
     keep(()=>{ if(dd2.dataset.mdadd) M.dou.push({name:"",price:""}); else M.dou.splice(+dd2.dataset.mddel,1); }); return; }
+  const mi=e.target.closest("[data-mitadd],[data-mitdel],[data-mitm]"); if(mi){ const ev=DRAFT.events[+mi.dataset.ev], M=ensureMods(ev); M.items=M.items||{on:true,title:"",list:[]}; const L=M.items.list=M.items.list||[];
+    keep(()=>{ if(mi.dataset.mitadd) L.push(NEW_ITEM()); else if(mi.dataset.mitdel!=null) L.splice(+mi.dataset.mitdel,1); else L[+mi.dataset.mitm].mode=mi.dataset.v; });
+    if(mi.dataset.mitadd) document.querySelector(`[data-ev="${mi.dataset.ev}"][data-mitn="${L.length-1}"]`)?.focus(); return; }
   const md=e.target.closest("[data-mode]"); if(md){ const ev=DRAFT.events[+md.dataset.ev]; ev.price=Object.assign({bundle:8,lotus:80}, ev.price||{}, {mode:md.dataset.mode}); renderItems(); return; }
   const k=e.target.closest("[data-kind]"); if(k){ const ev=DRAFT.events[+k.dataset.ev];
     if(k.dataset.kind==="huanku"){ ev.kind="huanku"; ev.price={mode:"fixed", each:""}; } else if(k.dataset.kind==="lidou"){ ev.kind="lidou"; ev.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; } else { delete ev.kind; ev.price={chaodu:160, lotus:60}; } SETUI.kind=evKindOf(ev); renderItems(); return; }
@@ -1605,22 +1627,28 @@ $("evRows").addEventListener("click", e=>{
     if(dd.dataset.dadd) ev.price.dou.push({name:"",price:""}); else ev.price.dou.splice(+dd.dataset.ddel,1); renderItems(); if(dd.dataset.dadd) document.querySelector(`[data-ev="${dd.dataset.ev}"][data-dn="${ev.price.dou.length-1}"]`)?.focus(); return; }
   const mu=e.target.closest("[data-multi]"); if(mu){ SETUI.multi=Object.assign(SETUI.multi||{}, {[mu.dataset.multi]:true}); const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
   const b=e.target.closest("[data-st]"); if(!b) return; const ev=DRAFT.events[+b.dataset.ev]; ev.status=b.dataset.st; if(b.dataset.st==="open") winDefault(ev,"ev"); renderItems(); });
-$("evRows").addEventListener("input", e=>{ const t=e.target; if(t.dataset.ev==null) return; const ev=DRAFT.events[+t.dataset.ev];
+$("evRows").addEventListener("input", e=>{ const t=e.target;
+  if(t.dataset.win!=null && t.dataset.wf){ const w=DRAFT.events[+t.dataset.win]; if(w) w[t.dataset.wf]=t.value; return; }   // 開放日、截止日
+  if(t.dataset.ev==null) return; const ev=DRAFT.events[+t.dataset.ev];
   if(t.dataset.mf){ const M=ensureMods(ev), [a,b]=t.dataset.mf.split("."); if(b){ M[a]=M[a]||{on:true}; M[a][b]=t.value; } else M[a]=t.value; return; }
+  if(t.dataset.mit||t.dataset.mitn!=null||t.dataset.mitp!=null||t.dataset.mitr!=null){ const M=ensureMods(ev); M.items=M.items||{on:true,title:"",list:[]};
+    if(t.dataset.mit) M.items.title=t.value; else { const x=M.items.list[+(t.dataset.mitn??t.dataset.mitp??t.dataset.mitr)];
+      if(t.dataset.mitn!=null) x.name=t.value; else if(t.dataset.mitp!=null) x.price=t.value; else x.presets=t.value.split(/[,，、\s]+/).map(Number).filter(v=>v>0); } return; }
   if(t.dataset.mdn!=null||t.dataset.mdp!=null){ const M=ensureMods(ev); M.dou=M.dou&&M.dou.length?M.dou:DOU_DEF.map(x=>({name:x.name,price:x.price})); const row=M.dou[+(t.dataset.mdn??t.dataset.mdp)]; if(t.dataset.mdn!=null) row.name=t.value; else row.price=t.value; return; }
   if(t.dataset.dn!=null||t.dataset.dp!=null){ ev.price=ev.price||{}; ev.price.dou=(ev.price.dou&&ev.price.dou.length?ev.price.dou:JSON.parse(JSON.stringify(DOU_DEF))); const row=ev.price.dou[+(t.dataset.dn??t.dataset.dp)]; if(t.dataset.dn!=null) row.name=t.value; else row.price=t.value; return; }
   if(t.dataset.pf){ ev.price=ev.price||{}; ev.price[t.dataset.pf]=t.value; return; } if(t.dataset.wf){ ev[t.dataset.wf]=t.value; return; } ev[t.dataset.f]=t.value; });
 // 簡稱、日期改完（離開欄位）就更新上面的小分頁名稱
 $("evRows").addEventListener("change", e=>{
+  if(e.target.dataset.mitk!=null){ const ev=DRAFT.events[+e.target.dataset.ev], M=ensureMods(ev); M.items.list[+e.target.dataset.mitk].named=e.target.checked; return; }
   const on=e.target.dataset.mon, so=e.target.dataset.msoul;
   if(on!=null || so!=null){ const ev=DRAFT.events[+e.target.dataset.ev], M=ensureMods(ev), y=window.scrollY;
-    if(on!=null){ const def={lamp:{price:60}, chaodu:{price:160, souls:[...SOULS]}, meal:{}}[on]; M[on]=Object.assign({}, def, M[on]||{}, {on:e.target.checked}); }
+    if(on!=null){ const def={lamp:{price:60}, chaodu:{price:160, souls:[...SOULS]}, items:{title:"", list:[NEW_ITEM()]}}[on]; M[on]=Object.assign({}, def, M[on]||{}, {on:e.target.checked}); }
     else { M.chaodu=M.chaodu||{on:true,price:160,souls:[]}; const L=M.chaodu.souls||(M.chaodu.souls=[]); if(e.target.checked){ if(!L.includes(so)) L.push(so); } else M.chaodu.souls=L.filter(x=>x!==so); }
     renderItems(); window.scrollTo(0,y); return; } const ts=e.target.dataset.tsdate;
   if(ts!=null){ const ev=DRAFT.events[Number(ts)], v=e.target.value; if(v==="__other") SETUI.tsOther=true; else { SETUI.tsOther=false; if(v) ev.start=v; else delete ev.start; delete ev.end; } const y=window.scrollY; renderItems(); window.scrollTo(0,y); return; }
   const f=e.target.dataset.f; if(f==="short"){ renderItemTabs(); return; }   // 只更新上面的格子，不整頁重畫（不然點下一格會點不到）
   if(f==="start"||f==="timeFrom"||f==="timeTo"){ const y=window.scrollY; renderItems(); window.scrollTo(0,y); } });
-$("evAdd").addEventListener("click", ()=>{ const k=SETUI.kind, ne={id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}, mods:{person:"", lamp:{on:false,price:60}, chaodu:{on:false,price:160,souls:[...SOULS]}, meal:{on:false}}};
+$("evAdd").addEventListener("click", ()=>{ const k=SETUI.kind, ne={id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}, mods:{person:"", lamp:{on:false,price:60}, chaodu:{on:false,price:160,souls:[...SOULS]}, items:{on:false,title:"",list:[]}}};
   if(k==="huanku"){ ne.kind="huanku"; ne.price={mode:"fixed", each:""}; } else if(k==="lidou"){ ne.kind="lidou"; ne.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; }
   DRAFT.events.push(ne); SETUI.ev=ne.id; renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
 $("itemsSave").addEventListener("click", async ()=>{
@@ -1646,13 +1674,20 @@ $("itemsSave").addEventListener("click", async ()=>{
   { const num = v => String(v??"").trim()!=="" && Number(v)>=0;
     for(const e of DRAFT.events.filter(x=>x.mods)){ const M=e.mods, ix=DRAFT.events.indexOf(e);
       const go = (zh, sel) => { SETUI.kind=evKindOf(e); SETUI.ev=e.id; SETUI.unlock=Object.assign(SETUI.unlock||{}, {[e.id]:true}); renderItems(); m.textContent=`「${evShort(e)}」：${zh}`; m.className="pwmsg bad"; const f=sel&&document.querySelector(sel); (f||m).scrollIntoView({block:"center"}); if(f) f.focus(); };
-      if(!M.person && !M.lamp?.on && !M.chaodu?.on && !M.meal?.on) return go(t("請選報名內容（每一位怎麼算，或另外可以報的）。","Please choose what people register for."));
+      migMods(M);
+      if(!M.person && !M.lamp?.on && !M.chaodu?.on && !M.items?.on) return go(t("請選報名內容（每一位怎麼算，或另外可以報的）。","Please choose what people register for."));
       if(M.person==="fixed" && !num(M.each)) return go(t("請填每位的價格。","Please enter the price per person."), `[data-ev="${ix}"][data-mf="each"]`);
       if(M.person==="cast" && (!num(M.bundle)||!num(M.castLotus))) return go(t("請填庫錢每捆和蓮花燈每位的價格。","Please enter the bundle and lotus lamp prices."), `[data-ev="${ix}"][data-mf="bundle"]`);
       if(M.person==="dou"){ const L=M.dou||[], ns=L.map(x=>String(x.name||"").trim()); if(!L.length||ns.some(n=>!n)||new Set(ns).size!==ns.length||L.some(x=>!num(x.price))) return go(t("每一種斗都要有名稱和價格，名稱不能重複。","Every Dou lamp needs a name and price; names can't repeat.")); }
       if(M.lamp?.on && !num(M.lamp.price)) return go(t("請填蓮花福慧燈的價格。","Please enter the lotus lamp price."), `[data-ev="${ix}"][data-mf="lamp.price"]`);
       if(M.chaodu?.on && !num(M.chaodu.price)) return go(t("請填超渡牌位的價格。","Please enter the tablet price."), `[data-ev="${ix}"][data-mf="chaodu.price"]`);
       if(M.chaodu?.on && !(M.chaodu.souls||[]).length) return go(t("超渡牌位至少要勾一個迴向對象。","Please tick at least one option for the tablets."));
+      if(M.items?.on){ const L=M.items.list||[], ns=L.map(x=>String(x.name||"").trim());
+        if(!L.length) return go(t("品項清單至少要有一項。","Please add at least one item."));
+        if(ns.some(n=>!n)||new Set(ns).size!==ns.length) return go(t("每個品項都要有名稱，名稱不能重複。","Every item needs a name; names can't repeat."));
+        const bp=L.findIndex(x=>x.mode!=="free" && !(Number(x.price)>0)); if(bp>=0) return go(t(`請填「${ns[bp]}」每份的價格。`,`Please enter a price for ${ns[bp]}.`), `[data-ev="${ix}"][data-mitp="${bp}"]`);
+        if(!String(M.items.title||"").trim()) M.items.title = L.length===1 ? ns[0] : t("供品與功德","Offerings");
+        M.items.list=L.map(x=>({name:String(x.name).trim(), mode:x.mode==="free"?"free":"fixed", price:x.mode==="free"?0:Number(x.price), presets:x.mode==="free"?(x.presets||[]).map(Number).filter(v=>v>0).slice(0,6):[], named:!!x.named})); }
       // 換算
       if(M.person==="dou"){ e.kind="lidou"; e.price={dou:M.dou.map(x=>({name:String(x.name).trim(), price:Number(x.price)}))}; }
       else if(M.person==="fixed"){ e.kind="huanku"; e.price={mode:"fixed", each:Number(M.each)}; }
