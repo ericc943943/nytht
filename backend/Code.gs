@@ -161,11 +161,15 @@ function setup() {
   if (!st.getRange("A1").getValue()) st.getRange("A1").setValue(JSON.stringify(DEFAULT_SETTINGS));
   const def = ss.getSheetByName("工作表1") || ss.getSheetByName("Sheet1");
   if (def && ss.getSheets().length > 1 && def.getLastRow() === 0) ss.deleteSheet(def);
+  cacheDrop_("users"); cacheDrop_("settings");
   Logger.log("完成。管理員第一次登入 PIN：" + FIRST_ADMIN.pin + "（登入後會被要求改 PIN）");
 }
 
 /* ================= 進入點 ================= */
+// 直接在試算表裡改了東西（例：手動改帳號、設定）：清掉暫存，後台馬上看到新的
+function onEdit(e) { cacheDrop_("users"); cacheDrop_("settings"); }
 function doGet(e) {
+  T0_ = Date.now(); MEMO_ = {};
   const p = e.parameter || {};
   try {
     switch (p.action) {
@@ -174,7 +178,12 @@ function doGet(e) {
       case "login": {
         if (isLocked_(p.uid)) return out_({ ok: false, error: "locked" });
         const u = checkLogin_(p.uid, p.pin);
-        return out_(u ? { ok: true, user: Object.assign(pub_(u), { email: u.email }) } : { ok: false, error: "auth" });
+        // needRecv：能點收、還沒設定點收碼（登入後提醒設定），省得前端再問一次交款資料
+        if (!u) return out_({ ok: false, error: "auth" });
+        const res = { ok: true, user: Object.assign(pub_(u), { email: u.email, needRecv: hoCanConfirm_(u) && !u.recv }) };
+        // boot：登入時順便把設定和報名名單一起帶回去，後台不用再連兩次（省好幾秒）
+        if (p.boot === "1" && !u.mustChange) { const s = getSettings_(); s.lamp.year = lampYear_(s); res.boot = { settings: s, features: FEATURES_, rows: listRows_().map(d => viewFor_(u, d)) }; }
+        return out_(res);
       }
       case "accounts": {   // 帳號管理用：含 Email（只給能管帳號的人）
         const me = checkLogin_(p.uid, p.pin);
@@ -185,7 +194,7 @@ function doGet(e) {
       case "list": {
         const me = checkLogin_(p.uid, p.pin);
         if (!me) return out_({ ok: false, error: "auth" });
-        return out_({ ok: true, me: pub_(me), features: ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive"], rows: listRows_().map(d => viewFor_(me, d)) });
+        return out_({ ok: true, me: pub_(me), features: FEATURES_, rows: listRows_().map(d => viewFor_(me, d)) });
       }
       case "findCheck": {  // 收支票時：這張支票是不是已經用在別的報名表
         const me = checkLogin_(p.uid, p.pin);
@@ -211,6 +220,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  T0_ = Date.now(); MEMO_ = {};
   let body;
   try { body = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: "bad-json" }); }
   const lock = LockService.getScriptLock();
@@ -1043,7 +1053,10 @@ function assignWaitlist_(me, ref) {
 
 /* ================= 設定 ================= */
 function getSettings_() {
-  try { const v = sheet_(SHEET.settings).getRange("A1").getValue(); if (v) { const s = JSON.parse(v); if (s && s.events) { s.lamp = s.lamp || { status: "open" }; if (!s.lamp.year) s.lamp.year = DEFAULT_LAMP_YEAR;
+  try { let v = MEMO_.settings != null ? MEMO_.settings : cacheGet_("settings");
+    if (v == null) { v = String(sheet_(SHEET.settings).getRange("A1").getValue() || ""); cachePut_("settings", v); }
+    MEMO_.settings = v;
+    if (v) { const s = JSON.parse(v); if (s && s.events) { s.lamp = s.lamp || { status: "open" }; if (!s.lamp.year) s.lamp.year = DEFAULT_LAMP_YEAR;
     return applyBuiltins_(s); } } } catch (e) {}
   return applyBuiltins_(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)));
 }
@@ -1092,7 +1105,7 @@ function saveSettings_(s, me) {
   applyBuiltins_(s);
   delete s.seatsLeft;
   s.updatedAt = new Date().toISOString();
-  sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(s));
+  sheet_(SHEET.settings).getRange("A1").setValue(JSON.stringify(s)); cacheDrop_("settings");
   if (s.handover) clearRecvLost_(me);
   if (me) { const d = settingsDiff_(old, s); if (d) audit_(me, "修改報名設定", "", d); }
   return { ok: true };
@@ -1135,9 +1148,10 @@ function settingsDiff_(a, b) {
 
 /* ================= 帳號 ================= */
 function readUsers_() {
-  const sh = sheet_(SHEET.users), n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  return sh.getRange(2, 1, n, USER_HEAD.length).getValues().map((r, i) => ({
+  let vals = MEMO_.users || cacheGet_("users");
+  if (!vals) { const sh = sheet_(SHEET.users), n = sh.getLastRow() - 1; vals = n < 1 ? [] : sh.getRange(2, 1, n, USER_HEAD.length).getValues(); cachePut_("users", vals); }
+  MEMO_.users = vals;
+  return vals.map((r, i) => ({
     row: i + 2, id: String(r[0]), name: String(r[1]), role: ROLES.includes(String(r[2])) ? String(r[2]) : "volunteer",
     pin: String(r[3]), active: r[4] === true, mustChange: r[5] === true, email: String(r[6] || "").trim(), recv: String(r[7] || ""),
   }));
@@ -1154,6 +1168,7 @@ function writeUser_(u) {
   if (sh.getRange(1, 7).getValue() !== "Email") sh.getRange(1, 7).setValue("Email").setFontWeight("bold");   // 舊試算表補上 Email 欄標題
   if (sh.getRange(1, 8).getValue() !== USER_HEAD[7]) sh.getRange(1, 8).setValue(USER_HEAD[7]).setFontWeight("bold");
   if (u.row) sh.getRange(u.row, 1, 1, USER_HEAD.length).setValues(vals); else sh.appendRow(vals[0]);
+  cacheDrop_("users");
 }
 const pub_ = u => ({ id: u.id, name: u.name, role: u.role, active: u.active, mustChange: u.mustChange });   // 登入名單公開，不含 Email
 const emailOK_ = e => e === "" || (e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
@@ -1284,7 +1299,7 @@ function userOp_(me, b) {
     if (u.id === me.id) return { ok: false, error: "self" };
     if (lastAdmin) return { ok: false, error: "last-admin" };
     if (userUsed_(u)) return { ok: false, error: "used" };
-    sheet_(SHEET.users).deleteRow(u.row);
+    sheet_(SHEET.users).deleteRow(u.row); cacheDrop_("users");
     CacheService.getScriptCache().remove("fail-" + u.id);
     audit_(me, "刪除帳號", u.name, ROLE_ZH[u.role]);
     return { ok: true };
@@ -1310,7 +1325,16 @@ function sheet_(name) {
   if (!sh) throw new Error("找不到「" + name + "」分頁，請先執行 setup");
   return sh;
 }
+// 速度：每一次呼叫記下開始時間，回應裡帶 _ms（後端花了幾毫秒，後台 ?perf=1 看得到）；
+// 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
+let T0_ = 0, MEMO_ = {};
+const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive"];
+const CACHE_TTL_ = 300;
+function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+function cachePut_(k, v) { try { const s = JSON.stringify(v); if (s.length < 90000) CacheService.getScriptCache().put(k, s, CACHE_TTL_); } catch (e) {} }
+function cacheDrop_(k) { try { CacheService.getScriptCache().remove(k); } catch (e) {} delete MEMO_[k]; }
 function out_(obj) {
+  if (obj && typeof obj === "object" && T0_) obj._ms = Date.now() - T0_;
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 

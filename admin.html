@@ -470,6 +470,13 @@ details.log li{margin:2px 0}
   tr{break-inside:avoid}
   .rsec h3{break-after:avoid}
 }
+
+/* 連線中：上方一條進度條、按下的按鈕變淡 */
+html.busy::before{content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:9999;background:linear-gradient(90deg,transparent,#356D82,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:busybar 1s linear infinite}
+@keyframes busybar{from{background-position:-40% 0}to{background-position:140% 0}}
+html.busy, html.busy *{cursor:progress}
+button.isbusy{opacity:.6}
+#perfBox{position:fixed;right:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.75);color:#fff;font:12px/1.5 monospace;padding:6px 8px;border-radius:6px;max-width:90vw}
 </style>
 </head>
 <body>
@@ -755,14 +762,29 @@ const evName = e => (EN() && EVENTS_EN[e.id]) || e.name;
 
 /* ================= 資料來源 ================= */
 // 沒填 apiUrl 時用示範後端（demo-backend.js），規則跟正式版一模一樣，資料只存在這台電腦
+// 跟後端連線時：畫面上方出現「處理中」的進度條，按下去的按鈕先停用（避免以為沒按到又按一次）
+let BUSY=0;
+const PERF = /[?&]perf=1/.test(location.search), PERFLOG=[];
+function busy(on, btn){
+  BUSY=Math.max(0, BUSY+(on?1:-1)); document.documentElement.classList.toggle("busy", BUSY>0);
+  if(btn){ if(on){ btn.dataset.busyTxt=btn.textContent; btn.disabled=true; btn.classList.add("isbusy"); } else { btn.disabled=false; btn.classList.remove("isbusy"); } }
+}
+async function apiCall(name, run){
+  const el=document.activeElement, btn = el && el.tagName==="BUTTON" && !el.disabled ? el : null, t0=performance.now();
+  busy(true, btn);
+  try{ const j=await run(); if(PERF) perfNote(name, performance.now()-t0, j&&j._ms); return j; }
+  finally{ busy(false, btn); }
+}
+function perfNote(name, total, server){ PERFLOG.unshift(`${name}　${(total/1000).toFixed(1)}s${server!=null?`（後端 ${(server/1000).toFixed(1)}s）`:""}`); PERFLOG.length=Math.min(PERFLOG.length,8);
+  let b=$("perfBox"); if(!b){ b=document.createElement("div"); b.id="perfBox"; document.body.appendChild(b); } b.innerHTML=PERFLOG.map(esc).join("<br>"); }
 async function apiGet(q){
-  if(DEMO) return window.DemoBackend.get(q);
-  const r=await fetch(CONFIG.apiUrl+"?"+new URLSearchParams(q)); if(!r.ok) throw new Error(r.status); return r.json();
+  return apiCall(q.action||"get", async ()=>{ if(DEMO) return window.DemoBackend.get(q);
+    const r=await fetch(CONFIG.apiUrl+"?"+new URLSearchParams(q)); if(!r.ok) throw new Error(r.status); return r.json(); });
 }
 async function apiPost(b){
-  if(DEMO) return window.DemoBackend.post(b);
-  const r=await fetch(CONFIG.apiUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)});
-  if(!r.ok) throw new Error(r.status); return r.json();
+  return apiCall(b.action||"submit", async ()=>{ if(DEMO) return window.DemoBackend.post(b);
+    const r=await fetch(CONFIG.apiUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(b)});
+    if(!r.ok) throw new Error(r.status); return r.json(); });
 }
 // 登入狀態：{uid, pin, role:"admin"|"volunteer", name}
 function sess(){ try{ return JSON.parse(sessionStorage.getItem("tsuhui-admin")||"null"); }catch(e){ return window._sess||null; } }
@@ -791,7 +813,7 @@ const API = {
   async assignSeats(ref){ return okOrThrow(await apiPost({action:"assignSeats", ...auth(), ref})).record; },
   async users(){ return (await apiGet({action:"users"})).users; },   // 登入名單：只有名字，不含 PIN、Email
   async accounts(){ try{ const j=await apiGet({action:"accounts", ...auth()}); if(j && j.ok && j.users) return j.users; }catch(e){} return this.users(); },   // 帳號管理：含 Email（舊後端沒有就退回登入名單）
-  async login(uid, pin){ const j=await apiGet({action:"login", uid, pin}); if(j.error==="locked") throw new Error("locked"); return j.ok?j.user:null; },
+  async login(uid, pin){ const j=await apiGet({action:"login", uid, pin, boot:"1"}); if(j.error==="locked") throw new Error("locked"); BOOT=j.ok&&j.boot||null; return j.ok?j.user:null; },
   // 帳號管理（管理員）：add / edit / delete / resetPin / setActive；個人：changeMyPin。新的 PIN 用 newPin 傳，避免跟登入用的 pin 撞名
   async userOp(op, data){ const d={...data}; if("pin" in d){ d.newPin=d.pin; delete d.pin; } return okOrThrow(await apiPost({action:"userOp", op, ...d, ...auth()})); },
 };
@@ -896,6 +918,7 @@ const hl = (text, q) => { const t=esc(text); const k=q.trim(); if(!k || /^[\d\s(
 
 /* ================= 畫面 ================= */
 let LOADING = false;   // 登入後第一次讀報名名單時
+let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 API.getSettings = async function(){
   try{ const j=await apiGet({action:"settings"}); if(j && j.events) SETTINGS=j; }catch(e){} return SETTINGS;
@@ -1375,6 +1398,10 @@ async function enter(){
   $("loginView").hidden=true; $("settingsView").hidden=true; $("reportView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("mainView").hidden=false; $("logoutBtn").hidden=false; $("demoBar").hidden=!DEMO;
   $("settingsBtn").hidden = false; $("reportBtn").hidden = false; $("listBtn").hidden = false; $("topNav").hidden = false; $("logBtn").hidden = false; $("whoAmI").textContent = sess()?.name||"";
   // 設定和報名名單一起讀（以前是讀完設定才讀名單）；讀到之前分頁上的數字顯示「…」
+  // 登入時已經一起拿到設定和名單（新版後端）：直接用，不用再等
+  if(BOOT){ const b=BOOT; BOOT=null; SETTINGS=b.settings; FEAT=b.features||[]; if($("hoBtn")) $("hoBtn").hidden=!FEAT.includes("handover"); buildFormFilter();
+    const q1=new URLSearchParams(location.search).get("q"); if(q1 && !F.q){ F.q=q1; $("q").value=q1; $("clearQ").hidden=false; }
+    ROWS=b.rows||[]; LOADING=false; render(); $("q").focus(); return; }
   LOADING=true; const listP = API.list();
   $("list").innerHTML=`<div class="empty">${t("載入中…","Loading…")}</div>`;
   await API.getSettings(); buildFormFilter();
@@ -1397,17 +1424,23 @@ $("whoList").addEventListener("click", e=>{ const b=e.target.closest("[data-uid]
 $("whoBack").addEventListener("click", showLogin);
 $("loginBtn").addEventListener("click", async ()=>{
   const pin=$("pw").value.trim(); if(!pin){ $("loginErr").textContent=t("請輸入 PIN 碼。","Please enter your PIN."); return; }
+  const lb=$("loginBtn"); lb.textContent=t("登入中…","Logging in…"); $("loginErr").textContent="";
   let u=null; try{ u=await API.login(PICK.uid, pin); }catch(e){ $("loginErr").textContent = e.message==="locked" ? t("PIN 碼打錯太多次，請 15 分鐘後再試，或請管理員幫您重設 PIN 碼。","Too many wrong PINs. Please try again in 15 minutes, or ask an admin to reset your PIN.") : t("網路有問題，請稍後再試。","Network problem. Please try again later."); return; }
+  finally{ lb.textContent=t("登入","Log in"); }
   if(!u){ $("loginErr").textContent=t("PIN 碼不正確，請再試一次。","Wrong PIN. Please try again."); $("pw").value=""; return; }
+  LOGIN_RECV = u.needRecv;   // 新版後端：登入時就告訴我們要不要提醒設定點收碼
   setSess({uid:u.id, pin, role:u.role, name:u.name, email:u.email||""}); sessChecks(null);
   if(u.mustChange){ $("pinStep").hidden=true; $("forceStep").hidden=false; $("forceName").textContent=u.name; $("loginErr").textContent=""; $("fpNew").focus(); return; }
   if(!u.email){ $("pinStep").hidden=true; $("mailStep").hidden=false; $("mailName").textContent=u.name; $("loginErr").textContent=""; $("msEmail").focus(); return; }
   afterLogin();
 });
 // 登入後：能點收交款、還沒設定點收碼的人（堂主；副堂主、財務看交款職責），先請他設定；可以略過，下次登入再問
+let LOGIN_RECV;
 async function afterLogin(){
-  if(["owner","deputy","finance"].includes(sess()?.role)){
-    try{ const h=await API.handover(); if(h.canConfirm && h.myRecv===false){
+  const need = LOGIN_RECV; LOGIN_RECV = undefined;
+  if(need===false){ $("recvStep").hidden=true; enter(); return; }
+  if(need===true || ["owner","deputy","finance"].includes(sess()?.role)){
+    try{ const h = need===true ? {canConfirm:true, myRecv:false} : await API.handover(); if(h.canConfirm && h.myRecv===false){
       ["pinStep","forceStep","mailStep"].forEach(id=>$(id).hidden=true); $("recvStep").hidden=false; $("recvName").textContent=sess().name;
       $("rsNew").value=""; $("rsNew2").value=""; $("loginErr").textContent=""; $("rsNew").focus(); return; } }catch(e){}
   }
