@@ -213,6 +213,9 @@ tr.howsub td.nm{padding-left:1.6em}
 .mods .mitem{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;gap:8px;background:var(--surface)}
 .evdel{color:#b3261e;justify-self:start}
 .mods .mbtns{display:flex;gap:8px;flex-wrap:wrap}
+.itemgrid .iunsaved{display:block;margin-top:2px;font-size:.72rem;font-weight:700;color:#b3261e}
+.itemgrid button[aria-pressed="true"] .iunsaved{color:#ffd6cf}
+#itemsDiscard{margin-top:8px;width:100%}
 .mods .mirow{display:flex;gap:8px;align-items:center} .mods .mirow input{flex:1;font-weight:700}
 .mods input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:#356D82}
 .mods .mck{justify-content:flex-start;width:auto}
@@ -1549,7 +1552,7 @@ function modsOf(e){
   if(e.kind==="huanku") return P.mode==="fixed" ? {person:"fixed", each:P.each??""} : {person:"cast", bundle:P.bundle??8, castLotus:P.lotus??80};
   return {person:"", lamp:{on:true, price:P.lotus??60}, chaodu:{on:true, price:P.chaodu??160, souls:[...SOULS]}, items:{on:true, title:"供齋", list:[MEAL_ITEM()]}};
 }
-// 內建項目的預設內容（「恢復成預設內容」用）
+// 內建項目的預設內容（「套用預設內容」用）
 function defaultMods(id){
   if(id==="tianshe-huanku"||id==="kaitianmen-huanku") return {person:"fixed", each:88};
   if(id==="dimu-huanku") return {person:"cast", bundle:8, castLotus:80};
@@ -1579,7 +1582,7 @@ function modsHTML(e, i, used){
   const usedNote = used ? `<p class="hint">${t("已經有人報名：改內容或價格只影響之後的報名，已經報名的維持原本的。","People have already registered: changes only apply to new registrations.")}</p>` : "";
   if(locked) return `<div class="mods"><b>${t("報名內容","What people register for")}</b><p class="msum">${esc(modsSummary(e))}</p>
     <div class="evprice">${M.person==="fixed"?pin("each",M.each,t("每位","Per person")):M.person==="cast"?pin("bundle",M.bundle,t("庫錢每捆","Per bundle"))+pin("castLotus",M.castLotus,t("蓮花燈每位","Lotus Lamp per person")):""}</div>
-    ${usedNote}<div class="mbtns"><button class="btn ghost small" type="button" data-ev="${i}" data-unlock="1">${t("修改內容","Change the contents")}</button>${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容","Reset to defaults")}</button>`:""}</div></div>`;
+    ${usedNote}<div class="mbtns"><button class="btn ghost small" type="button" data-ev="${i}" data-unlock="1">${t("修改內容","Change the contents")}</button>${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("套用預設內容","Use the default contents")}</button>`:""}</div></div>`;
   const P=[["",t("不用（只填聯絡人）","None (contact only)")],["fixed",t("每位固定價","Fixed per person")],["cast",t("擲杯算捆數","Bundles by casting")],["dou",t("選斗","Dou lamps")]];
   const souls=[...new Set([...SOULS, ...((M.chaodu&&M.chaodu.souls)||[])])], sel=new Set((M.chaodu&&M.chaodu.souls)||[]);
   const ck = (k,lbl,extra) => `<div class="mopt"><label class="mck"><input type="checkbox" data-ev="${i}" data-mon="${k}"${M[k]?.on?" checked":""}> <b>${lbl}</b></label>${M[k]?.on&&extra?extra:""}</div>`;
@@ -1598,7 +1601,7 @@ function modsHTML(e, i, used){
     ${ck("items",t("品項清單（供品、供齋、隨喜功德…）","Item list (offerings, donations…)"),itemsEditHTML(M.items, i))}
     ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>
 `:""}
-    <div class="mbtns">${MODS_LOCKED.includes(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改","Cancel changes")}</button>`:""}${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容","Reset to defaults")}</button>`:""}</div></div>`;
+    <div class="mbtns">${MODS_LOCKED.includes(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改","Cancel changes")}</button>`:""}${e.builtin&&defaultMods(e.id)?`<button class="btn ghost small" type="button" data-ev="${i}" data-modreset="1">${t("套用預設內容","Use the default contents")}</button>`:""}</div></div>`;
 }
 function itemsEditHTML(I, i){ const L=(I&&I.list)||[];
   return `<label class="mtitle">${t("區塊名稱（信眾看到的）","Heading shown to devotees")}<input data-ev="${i}" data-mit="title" value="${esc(I&&I.title||"")}" maxlength="20" placeholder="${t("例：供品與功德","e.g. Offerings")}"></label>
@@ -1699,7 +1702,7 @@ $("evRows").addEventListener("click", e=>{
   const keep = f => { const y=window.scrollY; f(); renderItems(); window.scrollTo(0,y); };
   const mr=e.target.closest("[data-modreset]"); if(mr){ const ev=DRAFT.events[+mr.dataset.ev], d=defaultMods(ev.id);
     // 只恢復「要報哪些」的欄位；價格沿用目前填的（價格隨時可以自己改）
-    if(d && confirm(t("恢復成預設的報名內容？勾選的項目會換回預設，價格保留目前填的。按「儲存報名項目」後才生效。","Reset to the default contents? Prices you entered are kept. Takes effect after you save."))) keep(()=>{
+    if(d && confirm(t("套用預設的報名內容？勾選的項目會換回預設，價格保留目前填的。按「儲存報名項目」後才生效。","Reset to the default contents? Prices you entered are kept. Takes effect after you save."))) keep(()=>{
       const M=ev.mods||modsOf(ev), P=ev.price||{}, has=v=>v!=null&&v!=="";
       if(d.person==="fixed") d.each = has(M.each)?M.each : has(P.each)?P.each : d.each;
       if(d.person==="cast"){ if(has(M.bundle)) d.bundle=M.bundle; if(has(M.castLotus)) d.castLotus=M.castLotus; }
@@ -1756,7 +1759,7 @@ $("evRows").addEventListener("change", e=>{
 $("evAdd").addEventListener("click", ()=>{ const k=SETUI.kind, ne={id:"ev-"+Date.now().toString(36), name:"", date:"", status:"paused", price:{chaodu:160, lotus:60}, mods:{person:"", lamp:{on:false,price:60}, chaodu:{on:false,price:160,souls:[...SOULS]}, items:{on:false,title:"",list:[]}}};
   if(k==="huanku"){ ne.kind="huanku"; ne.price={mode:"fixed", each:""}; } else if(k==="lidou"){ ne.kind="lidou"; ne.price={dou:JSON.parse(JSON.stringify(DOU_DEF))}; }
   DRAFT.events.push(ne); SETUI.ev=ne.id; renderItems(); document.getElementById("evn"+(DRAFT.events.length-1)).focus(); });
-$("itemsSave").addEventListener("click", async ()=>{
+async function saveItemsAll(){
   const m=$("itemsMsg");
   // 哪一個項目有問題：切到那一頁、捲到要改的欄位，訊息寫出項目名稱
   const itName = it => it===DRAFT.lamp ? t("點燈","Lamps") : `「${evShort(it)||it.name}」`;
@@ -1831,9 +1834,38 @@ $("itemsSave").addEventListener("click", async ()=>{
   const tsBad=DRAFT.events.find(e=>e.id==="tianshe-huanku" && e.start && !isTianshe(e.start));
   if(tsBad && !confirm(t(`天赦日的日期 ${tsBad.start} 不是天赦日，確定要這樣存嗎？`,`${tsBad.start} is not a Tian She Ri. Save anyway?`))) return;
   DRAFT.events.forEach(e=>{ e.name=e.name.trim(); e.date=(e.date||"").trim(); if(!e.start) delete e.start; if(!e.end||e.end===e.start) delete e.end; ["timeFrom","timeTo","checkIn"].forEach(k=>{ if(!e[k]) delete e[k]; }); delete e.cutoff; delete e.cutoffTime; });
-  try{ await API.saveSettings(JSON.parse(JSON.stringify(DRAFT))); m.textContent=t("已儲存。報名頁重新整理後就會套用。","Saved. The signup page will use it after it is reloaded."); m.className="pwmsg ok"; buildFormFilter(); SETUI.snap=JSON.stringify(DRAFT); SETUI.warned=false; SETUI.unlock={}; { const y=window.scrollY; renderItems(); window.scrollTo(0,y); } renderSetTabs(); }
+  try{ await API.saveSettings(JSON.parse(JSON.stringify(DRAFT))); m.textContent=t("已儲存。報名頁重新整理後就會套用。","Saved. The signup page will use it after it is reloaded."); m.className="pwmsg ok"; buildFormFilter(); SETUI.snap=JSON.stringify(DRAFT); SETUI.warned=false; return true; }
   catch(err){ m.textContent=t("儲存失敗，請重新登入後再試。","Couldn't save. Please log in again and try again."); m.className="pwmsg bad"; }
+  return false;
+}
+// 儲存只存「現在這一項」：其他項目改了沒存的，照樣留著（上面的格子標「未儲存」），要存再切過去按儲存，或按「放棄修改」
+const curItemId = () => SETUI.kind==="lamp" ? "lamp" : SETUI.ev;
+const snapObj = () => { try{ return JSON.parse(SETUI.snap||"{}"); }catch(e){ return {}; } };
+function itemDirty(id){ const o=snapObj(); if(id==="lamp") return JSON.stringify(DRAFT.lamp)!==JSON.stringify(o.lamp);
+  const a=DRAFT.events.find(e=>e.id===id), b=(o.events||[]).find(e=>e.id===id); return JSON.stringify(a||null)!==JSON.stringify(b||null); }
+$("itemsSave").addEventListener("click", async ()=>{
+  const full=DRAFT, so=snapObj(), cur=curItemId(), cl=x=>JSON.parse(JSON.stringify(x));
+  // 要存的＝上次存好的設定＋這一項的修改（其他項目維持上次存好的樣子；按了刪除的項目照樣刪掉）
+  const merged=cl(so); merged.lamp = cur==="lamp" ? cl(full.lamp) : cl(so.lamp);
+  merged.events = full.events.map(e=> e.id===cur ? cl(e) : (so.events||[]).find(x=>x.id===e.id)).filter(Boolean).map(cl);
+  const act=document.activeElement&&document.activeElement.id, y=window.scrollY;
+  DRAFT=merged; let ok=false;
+  try{ ok=await saveItemsAll(); }
+  finally{
+    if(ok){ const me = cur==="lamp" ? merged.lamp : merged.events.find(e=>e.id===cur);
+      if(cur==="lamp") full.lamp=cl(me); else { const i=full.events.findIndex(e=>e.id===cur); if(i>=0&&me) full.events[i]=cl(me); }
+      SETUI.snap=JSON.stringify(merged); if(SETUI.unlock) delete SETUI.unlock[cur]; }
+    const msg=$("itemsMsg").textContent, cls=$("itemsMsg").className, k=SETUI.kind, ev=SETUI.ev;   // 檢查不過時會切到有問題的那一項
+    DRAFT=full; SETUI.kind=k; SETUI.ev=ev; renderItems(); $("itemsMsg").textContent=msg; $("itemsMsg").className=cls;
+    if(ok) window.scrollTo(0,y); else { const f=document.activeElement&&document.activeElement.id ? null : (act&&$(act)); if(f) f.focus(); }
+  }
 });
+// 放棄這一項的修改：換回上次存好的樣子
+function discardItem(){ const so=snapObj(), cur=curItemId(), cl=x=>JSON.parse(JSON.stringify(x));
+  if(cur==="lamp") DRAFT.lamp=cl(so.lamp);
+  else { const i=DRAFT.events.findIndex(e=>e.id===cur), o=(so.events||[]).find(e=>e.id===cur);
+    if(o && i>=0) DRAFT.events[i]=cl(o); else if(i>=0 && !o){ DRAFT.events.splice(i,1); SETUI.ev=""; } }
+  if(SETUI.unlock) delete SETUI.unlock[cur]; $("itemsMsg").textContent=""; const y=window.scrollY; renderItems(); window.scrollTo(0,y); }
 // 設定頁分頁：報名項目（再分點燈／法會／禮斗／還祿庫）、帳號、我的設定。每次打開都從第一頁開始。
 const SETUI = {tab:"items", kind:"lamp", ev:"", snap:"", warned:false};
 // 小分頁上的短名稱：內建項目用固定的短名，其他用名稱（太長就截短）
@@ -1905,11 +1937,23 @@ function renderItemTabs(){
   const dot = st => st==="open" ? `<span class="ico" title="${t("開放報名中","Open")}">${ICO_PLAY}</span>` : st==="paused" ? `<span class="ico pause" title="${t("暫停（看得到但不能報名）","Paused")}">${ICO_PAUSE}</span>` : "";
   const evs = DRAFT.events.map((e,i)=>[e,i]).sort((a,b)=>(ITEM_ORDER[a[0].id]||9)-(ITEM_ORDER[b[0].id]||9) || a[1]-b[1]);
   const lampOn = SETUI.kind==="lamp";
+  const unsaved = `<span class="iunsaved">${t("未儲存","Unsaved")}</span>`;
   const lt = x => { const L=evLetter(x); return L ? `<span class="iltr" title="${t("報名編號開頭","Reference letter")}">${L}</span>` : ""; };
-  $("itemTabs").innerHTML = `<p class="itemlegend" style="grid-column:1/-1"><span class="ico">${ICO_PLAY}</span>${t("開放報名中","Open for registration")}<span class="ico pause" style="margin-left:14px">${ICO_PAUSE}</span>${t("暫停（看得到但不能報名）","Paused (shown, not open)")}</p><button type="button" data-item="lamp" aria-pressed="${lampOn}">${lt("lamp")}${t("點燈","Lamps")}${dot(DRAFT.lamp.status)}</button>`
-    + evs.map(([e])=>`<button type="button" data-item="${esc(e.id)}" aria-pressed="${!lampOn && SETUI.ev===e.id}">${lt(e)}${esc(evShort(e))}${dot(e.status)}</button>`).join("")
+  $("itemTabs").innerHTML = `<p class="itemlegend" style="grid-column:1/-1"><span class="ico">${ICO_PLAY}</span>${t("開放報名中","Open for registration")}<span class="ico pause" style="margin-left:14px">${ICO_PAUSE}</span>${t("暫停（看得到但不能報名）","Paused (shown, not open)")}</p><button type="button" data-item="lamp" aria-pressed="${lampOn}">${lt("lamp")}${t("點燈","Lamps")}${dot(DRAFT.lamp.status)}${itemDirty("lamp")?unsaved:""}</button>`
+    + evs.map(([e])=>`<button type="button" data-item="${esc(e.id)}" aria-pressed="${!lampOn && SETUI.ev===e.id}">${lt(e)}${esc(evShort(e))}${dot(e.status)}${itemDirty(e.id)?unsaved:""}</button>`).join("")
     + `<button type="button" class="iadd" data-additem="1">${t("＋ 新增項目","＋ Add an item")}</button>`;
+  // 下面的儲存鍵寫出存哪一項；這一項有改才出現「放棄修改」
+  const cur=curItemId(), nm = cur==="lamp" ? t("點燈","Lamps") : evShort(DRAFT.events.find(e=>e.id===cur)||{}) || t("這一項","this item");
+  $("itemsSave").textContent = t(`儲存「${nm}」`,`Save “${nm}”`);
+  let dc=$("itemsDiscard"); if(!dc){ dc=document.createElement("button"); dc.id="itemsDiscard"; dc.type="button"; dc.className="btn ghost"; dc.addEventListener("click", discardItem); $("itemsSave").insertAdjacentElement("afterend", dc); }
+  dc.textContent = t(`放棄「${nm}」的修改`,`Discard changes to “${nm}”`); dc.hidden = !itemDirty(cur);
+  const others = [["lamp",t("點燈","Lamps")], ...DRAFT.events.map(e=>[e.id, evShort(e)])].filter(([id])=>id!==cur && itemDirty(id));
+  let on=$("itemsOthers"); if(!on){ on=document.createElement("p"); on.id="itemsOthers"; on.className="hint"; dc.insertAdjacentElement("afterend", on); }
+  on.textContent = others.length ? t(`還有沒儲存的修改：${others.map(x=>x[1]).join("、")}。只會存現在這一項，其他的要切過去再存或放棄。`,`Unsaved changes also in: ${others.map(x=>x[1]).join(", ")}. Only this item is saved.`) : ""; on.hidden=!others.length;
 }
+// 一邊改，上面的格子一邊標「未儲存」、下面出現「放棄修改」
+{ let q=0; const upd=()=>{ if(q) return; q=requestAnimationFrame(()=>{ q=0; if(DRAFT && canSettings()) renderItemTabs(); }); };
+  $("setItemsBox").addEventListener("input", upd); $("setItemsBox").addEventListener("change", upd); $("setItemsBox").addEventListener("click", e=>{ if(!e.target.closest("#itemTabs")) upd(); }); }
 $("setTabs").addEventListener("click", e=>{ const b=e.target.closest("[data-stab]"); if(!b) return; SETUI.tab=b.dataset.stab; renderSetTabs(); });
 $("itemTabs").addEventListener("click", e=>{
   if(e.target.closest("[data-additem]")){ SETUI.kind="fahui"; $("evAdd").click(); return; }
