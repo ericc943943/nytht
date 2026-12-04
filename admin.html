@@ -479,6 +479,7 @@ html.busy, html.busy *{cursor:progress}
 button.isbusy{opacity:.6}
 #slowNote{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:9999;background:#fff7e0;border:1.5px solid #e0b84a;color:#5a4300;border-radius:999px;padding:6px 16px;font-size:.95rem;box-shadow:0 2px 8px rgba(0,0,0,.12)}
 #perfBox{position:fixed;right:6px;bottom:6px;z-index:9999;background:rgba(0,0,0,.75);color:#fff;font:12px/1.5 monospace;padding:6px 8px;border-radius:6px;max-width:90vw}
+.evnote-in{width:100%;box-sizing:border-box;min-height:5.5rem;resize:vertical;font:inherit;line-height:1.5;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -1643,7 +1644,7 @@ function renderItems(){
       ${evDateHTML(e,i)}
       ${evTimeHTML(e,i)}
       <label for="evd${i}"><b>${t("其他時間說明","Other time note")}</b> <span class="hint">${t("（選填，例：祭改隨到隨做）","(optional)")}</span></label><input id="evd${i}" data-ev="${i}" data-f="date" value="${esc(e.date||"")}">
-      <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><input id="evx${i}" data-ev="${i}" data-f="note" value="${esc(e.note||"")}">
+      <label for="evx${i}"><b>${t("注意事項","Note")}</b> <span class="hint">${t("（選填，顯示在報名頁，例：請帶一件淺色衣服）","(optional, shown on the signup page)")}</span></label><textarea id="evx${i}" class="evnote-in" data-ev="${i}" data-f="note" rows="3" maxlength="300">${esc(e.note||"")}</textarea>
       <label for="evu${i}"><b>${t("說明網址","Information page")}</b> <span class="hint">${t("（選填，官網的說明頁，報名頁會顯示「了解更多」）","(optional, a page on the official website; the signup page shows \"Learn more\")")}</span></label><input id="evu${i}" type="url" inputmode="url" placeholder="https://nytht.com/…" data-ev="${i}" data-f="info" value="${esc(e.info||"")}">
       <div class="seg" role="group" aria-label="${t("報名狀態","Status")}">${ST_LABEL().map(([v,lb])=>`<button type="button" data-ev="${i}" data-st="${v}" aria-pressed="${e.status===v}">${lb}</button>`).join("")}</div>
       ${e.status==="open" ? openBox(`<p class="msum"><b>${t("報名內容：","Contents: ")}</b>${esc(modsSummary(e))}</p>`+winHTML(i, e)) : ""}
