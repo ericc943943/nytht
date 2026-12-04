@@ -778,11 +778,18 @@ async function apiCall(name, run){
 }
 function perfNote(name, total, server){ PERFLOG.unshift(`${name}　${(total/1000).toFixed(1)}s${server!=null?`（後端 ${(server/1000).toFixed(1)}s）`:""}`); PERFLOG.length=Math.min(PERFLOG.length,8);
   let b=$("perfBox"); if(!b){ b=document.createElement("div"); b.id="perfBox"; document.body.appendChild(b); } b.innerHTML=PERFLOG.map(esc).join("<br>"); }
-// 讀資料（GET）：Google 偶爾會卡住不回應。10 秒沒回來就放棄、自動重送一次（讀資料重送不會有副作用）；
-// 等超過 4 秒，畫面上方提示「Google 回應比較慢」。寫入（POST，例：收款）不自動重送，避免重複
-async function getOnce(url, ms){
-  const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms);
-  try{ const r=await fetch(url,{signal:ac.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(tm); }
+// 讀資料（GET）：Google 常常有一陣子卡住不回應（實測：卡住的那次等 10 秒以上，重送一次 1～2 秒就回來）。
+// 所以等 3 秒還沒回來，就同時再送一份，哪一份先回來用哪一份；最多送三份、等 30 秒。讀資料重送沒有副作用。
+// 等超過 4 秒，畫面上方提示「Google 回應比較慢」。寫入（POST，例：收款）不重送，避免重複
+function getHedged(url){
+  return new Promise((resolve, reject)=>{
+    const acs=[], timers=[]; let done=false, fails=0, sent=0;
+    const finish = (ok, v) => { if(done) return; done=true; timers.forEach(clearTimeout); acs.forEach(a=>a.abort()); ok?resolve(v):reject(v); };
+    const fire = () => { if(done) return; sent++; const ac=new AbortController(); acs.push(ac);
+      fetch(url,{signal:ac.signal}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+        .then(j=>finish(true,j), e=>{ if(done) return; if(++fails>=3) finish(false,e); else if(fails>=sent) fire(); }); };
+    fire(); timers.push(setTimeout(fire, 3000), setTimeout(fire, 8000), setTimeout(()=>finish(false, new Error("timeout")), 30000));
+  });
 }
 function slowNote(on, txt){ let b=$("slowNote"); if(!on){ if(b) b.hidden=true; return; }
   if(!b){ b=document.createElement("div"); b.id="slowNote"; b.setAttribute("role","status"); document.body.appendChild(b); } b.textContent=txt; b.hidden=false; }
@@ -798,12 +805,7 @@ async function apiGet0(q){
   return apiCall(q.action||"get", async ()=>{ if(DEMO) return window.DemoBackend.get(q);
     const url=CONFIG.apiUrl+"?"+new URLSearchParams(q);
     const warn=setTimeout(()=>slowNote(true, t("Google 回應比較慢，請稍候…","Google is responding slowly, please wait…")), 4000);
-    try{
-      try{ return await getOnce(url, 10000); }
-      catch(e){ if(e.name!=="AbortError") throw e;
-        slowNote(true, t("連線卡住了，自動重新連線中…","The connection stalled — retrying…"));
-        return await getOnce(url, 25000); }
-    } finally{ clearTimeout(warn); slowNote(false); }
+    try{ return await getHedged(url); } finally{ clearTimeout(warn); slowNote(false); }
   });
 }
 async function apiPost(b){

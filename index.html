@@ -709,13 +709,19 @@ const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.f
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
 const EVENTS = () => SETTINGS.events;
 /* ---------- 跟後端溝通（沒填 submitUrl 時用示範後端，規則完全一樣） ---------- */
-// 讀資料：Google 偶爾卡住不回應，10 秒沒回來就自動重送一次（讀資料重送沒有副作用；送出報名不重送）
+// 讀資料：Google 偶爾卡住不回應（讀資料重送沒有副作用；送出報名不重送）
 async function apiGet(q){
   if(!CONFIG.submitUrl) return window.DemoBackend.get(q);
   const url=CONFIG.submitUrl+"?"+new URLSearchParams(q);
-  const once=async ms=>{ const ac=new AbortController(), tm=setTimeout(()=>ac.abort(), ms);
-    try{ const r=await fetch(url,{signal:ac.signal}); if(!r.ok) throw new Error(r.status); return await r.json(); } finally{ clearTimeout(tm); } };
-  try{ return await once(10000); }catch(e){ if(e.name!=="AbortError") throw e; return once(25000); }
+  // 3 秒還沒回來就同時再送一份，先回來的算（Google 偶爾卡住，重送通常 1～2 秒就回來）
+  return new Promise((resolve, reject)=>{
+    const acs=[], timers=[]; let done=false, fails=0, sent=0;
+    const finish=(ok,v)=>{ if(done) return; done=true; timers.forEach(clearTimeout); acs.forEach(a=>a.abort()); ok?resolve(v):reject(v); };
+    const fire=()=>{ if(done) return; sent++; const ac=new AbortController(); acs.push(ac);
+      fetch(url,{signal:ac.signal}).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); })
+        .then(j=>finish(true,j), e=>{ if(done) return; if(++fails>=3) finish(false,e); else if(fails>=sent) fire(); }); };
+    fire(); timers.push(setTimeout(fire,3000), setTimeout(fire,8000), setTimeout(()=>finish(false,new Error("timeout")),30000));
+  });
 }
 async function apiPost(b){
   if(!CONFIG.submitUrl) return window.DemoBackend.post(b);
