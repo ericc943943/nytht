@@ -1597,7 +1597,7 @@ function modsHTML(e, i, used){
     ${ck("items",t("品項清單（供品、供齋、隨喜功德…）","Item list (offerings, donations…)"),itemsEditHTML(M.items, i))}
     ${usedNote}${MODS_LOCKED.includes(e.id)?`<p class="hint">${t("這一項的內容原本已經確定，改完記得再確認一次。","This item's contents were already set; please double-check after changing.")}</p>
       <button class="btn ghost small" type="button" data-ev="${i}" data-relock="1">${t("取消修改，恢復原本的內容","Cancel — keep the original contents")}</button>`:""}
-    ${e.builtin&&defaultMods(e.id)?`<button class="linkbtn" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容","Reset to the default contents")}</button>`:""}</div>`;
+    ${e.builtin&&defaultMods(e.id)?`<button class="linkbtn" type="button" data-ev="${i}" data-modreset="1">${t("恢復成預設內容（價格不變）","Reset to the default contents (prices kept)")}</button>`:""}</div>`;
 }
 function itemsEditHTML(I, i){ const L=(I&&I.list)||[];
   return `<label class="mtitle">${t("區塊名稱（信眾看到的）","Heading shown to devotees")}<input data-ev="${i}" data-mit="title" value="${esc(I&&I.title||"")}" maxlength="20" placeholder="${t("例：供品與功德","e.g. Offerings")}"></label>
@@ -1697,7 +1697,15 @@ $("evRows").addEventListener("click", e=>{
   // 報名內容（模組）
   const keep = f => { const y=window.scrollY; f(); renderItems(); window.scrollTo(0,y); };
   const mr=e.target.closest("[data-modreset]"); if(mr){ const ev=DRAFT.events[+mr.dataset.ev], d=defaultMods(ev.id);
-    if(d && confirm(t("恢復成預設內容？目前勾的內容和價格會換回預設，按「儲存報名項目」後才生效。","Reset to the default contents? Takes effect after you save."))) keep(()=>{ ev.mods=d; }); return; }
+    // 只恢復「要報哪些」的欄位；價格沿用目前填的（價格隨時可以自己改）
+    if(d && confirm(t("恢復成預設的報名內容？勾選的項目會換回預設，價格保留目前填的。按「儲存報名項目」後才生效。","Reset to the default contents? Prices you entered are kept. Takes effect after you save."))) keep(()=>{
+      const M=ev.mods||modsOf(ev), P=ev.price||{}, has=v=>v!=null&&v!=="";
+      if(d.person==="fixed") d.each = has(M.each)?M.each : has(P.each)?P.each : d.each;
+      if(d.person==="cast"){ if(has(M.bundle)) d.bundle=M.bundle; if(has(M.castLotus)) d.castLotus=M.castLotus; }
+      if(d.person==="dou" && M.dou && M.dou.length) d.dou=JSON.parse(JSON.stringify(M.dou));   // 斗的種類和價格保留
+      if(d.lamp && M.lamp && has(M.lamp.price)) d.lamp.price=M.lamp.price;
+      if(d.chaodu && M.chaodu && has(M.chaodu.price)) d.chaodu.price=M.chaodu.price;
+      ev.mods=d; }); return; }
   // 不小心按了「修改內容」：恢復成這次打開設定時的內容，再鎖起來
   const rl=e.target.closest("[data-relock]"); if(rl){ const ev=DRAFT.events[+rl.dataset.ev]; keep(()=>{
     let o=null; try{ o=(JSON.parse(SETUI.snap||"{}").events||[]).find(x=>x.id===ev.id); }catch(err){}
