@@ -428,6 +428,11 @@ footer span{white-space:nowrap}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;text-align:center}
 footer a{color:inherit}
 @media (prefers-reduced-motion:no-preference){ .panel{animation:fade .25s ease} @keyframes fade{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}} }
+.owelist{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.owelist li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.owehint{margin:8px 0 0;font-size:.9rem;color:var(--muted)}
+/* 下拉選單：Safari 不吃高度，自己畫箭頭，跟輸入框一樣高 */
+select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23666' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;padding-right:32px!important}
 </style>
 </head>
 <body>
@@ -912,13 +917,16 @@ async function checkProfile(){
   if(S.profKey!==k) return;   // 等回應時又改了
   const ok = j && j.ok && Array.isArray(j.people) && (j.people.length || j.address);
   S.unpaidN = j && j.ok ? Number(j.unpaid)||0 : 0;   // 之前還有幾份沒繳清（修改自己的報名時不問）
+  S.unpaidList = j && j.ok && Array.isArray(j.unpaidList) ? j.unpaidList : [];   // 新版後端：每一份的編號，可以點開看、修改
   S.prof = ok ? {address:j.address||"", people:j.people} : null; S.profAsk = ok ? "ask" : "";
   save();
   const k2=steps()[S.step].k, typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if(k2==="contact" || (["lamp","ku","dou"].includes(k2) && !typing)) render();
 }
 // 之前的報名還沒繳清：提醒來堂裡時一併辦理（報名照樣可以送出）
-const oweNote = () => !S.unpaidN || S.editRef ? "" : `<div class="owenote" role="status">${t(`提醒您：您之前的報名還有 ${S.unpaidN} 份尚未繳清，來堂裡時請一併辦理，謝謝。`,`Reminder: ${S.unpaidN} of your earlier ${S.unpaidN>1?"registrations are":"registration is"} not yet paid in full. Please take care of ${S.unpaidN>1?"them":"it"} when you visit the temple. Thank you.`)}</div>`;
+const oweNote = () => !S.unpaidN || S.editRef ? "" : `<div class="owenote" role="status">${t(`提醒您：您之前的報名還有 ${S.unpaidN} 份尚未繳清，來堂裡時請一併辦理，謝謝。`,`Reminder: ${S.unpaidN} of your earlier ${S.unpaidN>1?"registrations are":"registration is"} not yet paid in full. Please take care of ${S.unpaidN>1?"them":"it"} when you visit the temple. Thank you.`)}
+  ${(S.unpaidList||[]).length ? `<ul class="owelist">${S.unpaidList.map(x=>`<li><span><b>${esc(x.ref)}</b> ${esc(x.title)}${x.due>0?`・${t("還差","due")} $${Number(x.due).toLocaleString()}`:""}</span><button class="btn ghost small" type="button" data-oweopen="${esc(x.ref)}">${x.canEdit?t("打開／修改","Open / edit"):t("打開","Open")}</button></li>`).join("")}</ul>
+    <p class="owehint">${t("要改之前那一份（例如加人、改燈），請打開它修改，不用重填一份。這一份填到一半的資料會先幫您留著。","To change an earlier registration (add people, change lamps), open and edit it instead of filling in a new one. What you've entered here is kept.")}</p>` : ""}</div>`;
 function profBox(){
   const P=S.prof; if(!P || S.profAsk!=="ask") return "";
   const names=P.people.map(p=>esc(p.name)).join("、");
@@ -1867,6 +1875,8 @@ function renderLampBtn(){
 document.addEventListener("click", e=>{
   const st=e.target.closest("[data-start]"); if(st){ const k=st.dataset.start; if(!isOpen(k)){ renderEvents(); renderLampBtn(); return; } const [f,ev]=keyToForm(k); S=load(k)||freshState(f,ev); show("form"); render(); return; }
   const cl=e.target.closest("[data-clear]"); if(cl){ clearSaved(cl.dataset.clear); refreshResume(); }
+  // 報名時的「之前還有沒繳清的」：打開那一份（這一份的草稿會留著）
+  const ow=e.target.closest("[data-oweopen]"); if(ow){ save(); openRecord(ow.dataset.oweopen, S.contact.phone, "view"); return; }
   const sl=e.target.closest("[data-slip]"); if(sl){ const x=getSlips().find(y=>y.ref===sl.dataset.slip); if(x) openRecord(x.ref, x.phone, "view", x.rec); }
 });
 // LOGO 連到官網；共用裝置的平板不離開報名網站，點 LOGO 回報名首頁

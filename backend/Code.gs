@@ -723,8 +723,11 @@ function profile_(phone, name) {
     if (!o.zodiac && p.zodiac) o.zodiac = p.zodiac;
   }));
   const address = (hits.find(d => d.contact && d.contact.address) || { contact: {} }).contact.address || "";
-  // 還有幾份沒繳清（只給筆數，不給項目和金額）：信眾報名時提醒來堂裡一併辦理
-  return { ok: true, address: address, people: people.slice(0, 30), unpaid: hits.filter(d => !d.paid).length };
+  // 還有幾份沒繳清：信眾報名時提醒來堂裡一併辦理，也可以點開那一份看、修改（跟「忘記報名編號」一樣，電話＋姓名對了才給編號）
+  const st = getSettings_(), unpaid = hits.filter(d => !d.paid);
+  const title = d => d.form === "lamp" ? (recYear_(d) + " 點燈") : (((st.events || []).find(e => e.id === d.eventId) || {}).name || d.formTitle || "法會") + (d.eventDate ? " " + d.eventDate : "");
+  return { ok: true, address: address, people: people.slice(0, 30), unpaid: unpaid.length,
+           unpaidList: unpaid.slice(0, 10).map(d => ({ ref: d.ref, title: title(d), due: r2_(d.balance != null ? d.balance : (d.totals && d.totals.all) || 0), canEdit: !(d.payments || []).length })) };
 }
 // 繳費前可以修改；修改後重新計算金額，原本的燈位盡量保留
 function update_(b) {
