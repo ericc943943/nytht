@@ -385,7 +385,17 @@ details.log li{margin:2px 0}
 .kuin{width:6.5rem;min-height:2.6rem;font-size:1.1rem;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px}
 .kumsg{color:var(--red);font-size:.85rem;width:100%}
 .sec h3 small{font-weight:400;margin-left:8px;letter-spacing:0}
-.tools{display:flex;flex-wrap:wrap;gap:4px 14px;width:100%}
+.tools{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 14px;width:100%}
+.tools .more{margin-left:auto;position:relative}
+.tools .more summary{list-style:none;cursor:pointer;color:var(--muted);font-size:.85rem;padding:4px;text-decoration:underline}
+.tools .more summary::-webkit-details-marker{display:none}
+.tools .more summary::after{content:" ▾"}
+.tools .more[open] summary::after{content:" ▴"}
+.tools .more[open]{flex-basis:100%;margin-left:0;text-align:right}
+.tools .morebox{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px 14px;padding:6px 0 2px;border-top:1px dashed var(--line);margin-top:4px}
+.linkbtn.danger{color:var(--red);font-weight:700;margin-left:10px}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+.amt .wvlink{margin-left:6px;vertical-align:middle}
 
 /* 報表 */
 .rpt-ctl{max-width:820px;margin:16px auto 0;display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
@@ -968,10 +978,10 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261206v3", NEED_BACKEND = "20261206v3";
+const WEB_VERSION = "20261206v4", NEED_BACKEND = "20261206v3";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
-const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"舊版"}`,`Web ${WEB_VERSION} | Backend ${b||"old"}`); };
+const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
 function showVer(){ const l=document.getElementById("verLine"), w=document.getElementById("verWarn"); if(l) l.textContent=verLine();
   if(w){ w.hidden=!backendOld(); w.textContent=t(`後端需要更新：請部署最新的 Code.gs（需要 ${NEED_BACKEND} 以上）`,`Backend needs updating: please deploy the latest Code.gs (${NEED_BACKEND} or newer)`); } }
 const backendOld = () => !!(SETTINGS && SETTINGS.events && verKey(SETTINGS.backendVersion) < verKey(NEED_BACKEND));
@@ -1110,17 +1120,20 @@ function cardHTML(r, m){
   else if(void_) action = `<button class="btn ghost small" data-ask="restore" data-ref="${esc(r.ref)}" type="button">${t("恢復報名","Restore registration")}</button>`;
   // 點燈卡：狀態看上方標籤；按鈕只寫動作。正月初九（天公生）起統一祭改發卡，之前不放大按鈕（避免收完錢順手按到），只留下方小字連結；
   // 初九以後點燈的可以現場祭改發卡，大按鈕一直都在
-  else if(paid && r.form==="lamp") action = r.cardAt || !cardTime(r) ? ""
+  else if(paid && r.form==="lamp") action = r.cardAt || !cardTime(r) ? `<a class="btn ghost" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>`
       : `<button class="btn cardb" data-ask="card" data-ref="${esc(r.ref)}" type="button">${t("交點燈卡給信眾","Give lamp card to devotee")}</button>`;
-  else action = paid ? "" : `<button class="btn okb" data-ask="pay" data-ref="${esc(r.ref)}" type="button">${recvOf(r)>0?t(`再收款（還差 ${money(balOf(r))}）`,`Receive more (${money(balOf(r))} due)`):t("收款","Receive payment")}</button>`;
+  else action = paid ? `<a class="btn ghost" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>` : `<button class="btn okb" data-ask="pay" data-ref="${esc(r.ref)}" type="button">${recvOf(r)>0?t(`再收款（還差 ${money(balOf(r))}）`,`Receive more (${money(balOf(r))} due)`):t("收款","Receive payment")}</button>`;
+  const printTop = paid && !void_ && !(confirming&&confirming.ref===r.ref);   // 繳清後列印已經是大按鈕
+  const more = [
+      !void_&&r.form==="lamp"&&hasWait(r)?`<button class="linkbtn" data-seat="${esc(r.ref)}" type="button">${t("分配候補燈位","Assign waitlisted lamps")}</button>`:"",
+      paid&&!void_&&r.form==="lamp"&&!r.cardAt&&!cardTime(r)&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="card" data-ref="${esc(r.ref)}" type="button">${t("交點燈卡給信眾","Give lamp card to devotee")}</button>`:"",
+      paid&&!void_&&r.form==="lamp"&&r.cardAt&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="uncard" data-ref="${esc(r.ref)}" type="button">${t("改回未領點燈卡","Change back to card not collected")}</button>`:"",
+      !void_&&!paid&&!paysOf(r).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn danger" data-ask="void" data-ref="${esc(r.ref)}" type="button">${t("取消報名","Cancel registration")}</button>`:"",
+    ].filter(Boolean);
   const tools = `<div class="tools">
-      <a class="linkbtn" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>
-      ${canWaiveUI()&&!r.cancelled&&(balOf(r)>0||waiveOf(r))&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="waive" data-ref="${esc(r.ref)}" type="button">${waiveOf(r)?t("修改減免","Edit waiver"):t("減免","Waive")}</button>`:""}
+      ${printTop?"":`<a class="linkbtn" href="${printURL(r)}" target="_blank" rel="noopener">${t("列印報名表","Print form")}</a>`}
       ${FEAT.includes("editContact")&&["admin","owner","deputy","finance"].includes(myRole())&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="contact" data-ref="${esc(r.ref)}" type="button">${t("修改聯絡人","Edit contact")}</button>`:""}
-      ${!void_&&r.form==="lamp"&&hasWait(r)?`<button class="linkbtn" data-seat="${esc(r.ref)}" type="button">${t("分配候補燈位","Assign waitlisted lamps")}</button>`:""}
-      ${!void_&&!paid&&!paysOf(r).length&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="void" data-ref="${esc(r.ref)}" type="button">${t("取消報名","Cancel registration")}</button>`:""}
-      ${paid&&!void_&&r.form==="lamp"&&!r.cardAt&&!cardTime(r)&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="card" data-ref="${esc(r.ref)}" type="button">${t("交點燈卡給信眾","Give lamp card to devotee")}</button>`:""}
-      ${paid&&!void_&&r.form==="lamp"&&r.cardAt&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn" data-ask="uncard" data-ref="${esc(r.ref)}" type="button">${t("改回未領點燈卡","Change back to card not collected")}</button>`:""}
+      ${more.length?`<details class="more"><summary>${t("更多","More")}</summary><div class="morebox">${more.join("")}</div></details>`:""}
     </div>`;
   const part = !paid && !void_ && recvOf(r)>0;
   const status = (void_ ? `<span class="status void">${t("已取消","Cancelled")}</span>` : `<span class="status ${paid?"paid":part?"part":"unpaid"}">${paid?`${t("已繳清","Paid")} ${r.paidAt?fmtDate(r.paidAt):""}`:part?t("部分繳費","Part paid"):t("待繳費","Unpaid")}</span>`)
@@ -1137,7 +1150,7 @@ function cardHTML(r, m){
     ${confirming&&confirming.ref===r.ref&&confirming.kind==="contact" ? contactForm(r) : `<div class="contact"><span>${t("聯絡人","Contact")} <b>${hl(r.contact.name,q)}</b></span><span class="phone">${esc(r.contact.phone)}</span>${r.contact.address?`<span class="addr">${esc(r.contact.address)}</span>`:""}</div>`}
     ${oweHTML(r)}
     ${lampSec}${kuSec}${douSec}${soulSec}${mealSec}
-    <div class="foot"><span class="amt"><small>${kuPendN(r)?t("目前應繳","Due so far"):t("應繳","Amount due")}</small>${money(waiveOf(r)?dueOf(r):total)}${waiveOf(r)?`<small class="partamt">${t(`原價 ${money(total)}・減免 ${money(waiveOf(r))}`,`full ${money(total)} · waived ${money(waiveOf(r))}`)}${r.waive.reason?`（${esc(r.waive.reason)}）`:""}</small>`:""}${part?`<small class="partamt">${t(`已收 ${money(recvOf(r))}・還差 <b>${money(balOf(r))}</b>`,`paid ${money(recvOf(r))} · <b>${money(balOf(r))}</b> due`)}</small>`:""}${balOf(r)<0&&!void_?`<small class="partamt">${t(`多收 ${money(-balOf(r))}`,`overpaid ${money(-balOf(r))}`)}</small>`:""}</span>${action}${tools}</div>
+    <div class="foot"><span class="amt"><small>${kuPendN(r)?t("目前應繳","Due so far"):t("應繳","Amount due")}</small>${money(waiveOf(r)?dueOf(r):total)}${canWaiveUI()&&!r.cancelled&&(balOf(r)>0||waiveOf(r))&&!(confirming&&confirming.ref===r.ref)?`<button class="linkbtn wvlink" data-ask="waive" data-ref="${esc(r.ref)}" type="button">${waiveOf(r)?t("修改減免","Edit waiver"):t("減免","Waive")}</button>`:""}${waiveOf(r)?`<small class="partamt">${t(`原價 ${money(total)}・減免 ${money(waiveOf(r))}`,`full ${money(total)} · waived ${money(waiveOf(r))}`)}${r.waive.reason?`（${esc(r.waive.reason)}）`:""}</small>`:""}${part?`<small class="partamt">${t(`已收 ${money(recvOf(r))}・還差 <b>${money(balOf(r))}</b>`,`paid ${money(recvOf(r))} · <b>${money(balOf(r))}</b> due`)}</small>`:""}${balOf(r)<0&&!void_?`<small class="partamt">${t(`多收 ${money(-balOf(r))}`,`overpaid ${money(-balOf(r))}`)}</small>`:""}</span>${action}${tools}</div>
     ${payList}
     ${(r.payLog||[]).length?`<details class="log"><summary>${t("處理紀錄","History")}${t(`（${r.payLog.length}）`,` (${r.payLog.length})`)}</summary><ul>${r.payLog.map(l=>`<li>${fmtDate(l.at)}　${esc(l.by)}　${esc(LOG_TEXT(l))}</li>`).join("")}</ul></details>`:""}
   </article>`;
