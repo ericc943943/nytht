@@ -327,6 +327,7 @@ function doPost(e) {
       case "assignSeats":  return out_(assignWaitlist_(me, body.ref));
       case "setCard":      return out_(setCard_(me, body.ref, !!body.given));
       case "editContact":  return out_(editContact_(me, body.ref, body.contact));
+      case "editPerson":   return out_(editPerson_(me, body.ref, body.coll, body.pid, body.person));
       case "setWaive":     return out_(setWaive_(me, body.ref, body.amount, body.reason));
       case "editPay":      return out_(editPay_(me, body.ref, body));
       case "setBundles":   return out_(setBundles_(me, body.ref, body.pid, body.bundles));
@@ -1085,6 +1086,53 @@ function editContact_(me, ref, c) {
   if (!f) return { ok: false, error: "not-found" };
   return setContact_(f, c, me.name, me.id);
 }
+// 後台修改名單裡的一位：姓名、性別、生日、住址（管理員、堂主；收過錢也可以改）
+// 這幾樣不影響金額，燈種、燈數、人數不能在這裡改。燈號不變。改了什麼記在紀錄裡
+const canEditPerson_ = u => ["admin", "owner"].includes(u.role);
+function birthOK_(b) {
+  if (!b || !b.lunar) return null;
+  const n = (v, lo, hi) => { const x = Math.floor(Number(v)); return x >= lo && x <= hi ? x : null; };
+  const L = b.lunar, S = b.solar || {};
+  const out = { lunar: { year: n(L.year, 1900, 2100), month: n(L.month, 1, 12), leap: !!L.leap, day: n(L.day, 1, 30), hour: "子丑寅卯辰巳午未申酉戌亥".indexOf(L.hour) >= 0 && String(L.hour).length === 1 ? L.hour : "" },
+                solar: S.year ? { year: n(S.year, 1900, 2101), month: n(S.month, 1, 12), day: n(S.day, 1, 31), time: /^\d{2}:\d{2}$/.test(S.time || "") ? S.time : "" } : null,
+                entered: b.entered === "lunar" ? "lunar" : "solar" };
+  if (!out.lunar.year || !out.lunar.month || !out.lunar.day) return null;
+  if (out.solar && (!out.solar.year || !out.solar.month || !out.solar.day)) out.solar = null;
+  return out;
+}
+const birthText_ = b => b && b.lunar ? "農曆 " + b.lunar.year + "/" + (b.lunar.leap ? "閏" : "") + b.lunar.month + "/" + b.lunar.day + (b.lunar.hour ? " " + b.lunar.hour + "時" : "") : "";
+function editPerson_(me, ref, coll, pid, x) {
+  if (!canEditPerson_(me)) return { ok: false, error: "auth" };
+  if (["lamps", "ku", "dou"].indexOf(coll) < 0 || !x) return { ok: false, error: "bad-data" };
+  const f = findRow_(ref);
+  if (!f) return { ok: false, error: "not-found" };
+  const d = f.rec;
+  if (d.cancelled) return { ok: false, error: "cancelled" };
+  const p = (d[coll] || []).find(y => y.pid === String(pid || ""));
+  if (!p) return { ok: false, error: "not-found" };
+  const name = String(x.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const gender = x.gender === "男" || x.gender === "女" ? x.gender : "";
+  const address = String(x.address || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  const birth = x.birth === undefined ? p.birth : birthOK_(x.birth);
+  if (!name) return { ok: false, error: "bad-data" };
+  if (coll !== "ku" && (!gender || !birth)) return { ok: false, error: "bad-data" };   // 點燈、禮斗：性別、生日必填（還祿庫可以只有生肖）
+  const before = { name: p.name || "", gender: p.gender || "", birth: birthText_(p.birth), address: p.address || "" };
+  const after = { name: name, gender: gender, birth: birthText_(birth), address: address };
+  const fields = Object.keys(after).filter(k => before[k] !== after[k]);
+  if (!fields.length) return { ok: true, record: viewFor_(me, d) };
+  p.name = name; p.gender = gender;
+  if (address) p.address = address; else delete p.address;
+  if (birth) {
+    p.birth = birth;
+    const y = Number(birth.lunar.year); p.zodiac = ZODIAC_[((y - 4) % 12 + 12) % 12];
+  } else if (coll === "ku") p.birth = null;
+  if (d.form === "lamp") applyAges_(d, recYear_(d));
+  else if (coll === "lamps") { const y = birth && Number(birth.lunar.year); p.age_xu = y ? Number(String(d.submittedAt || new Date().toISOString()).slice(0, 4)) - y + 1 : null; }
+  writeData_(f, d);
+  const from = {}, to = {}; fields.forEach(k => { from[k] = before[k]; to[k] = after[k]; });
+  addLog_(f, { action: "person", by: me.name, byId: me.id, at: new Date().toISOString(), name: before.name, fields: fields, from: from, to: to });
+  return { ok: true, record: viewFor_(me, readRecord_(f.sh.getRange(f.row, 1, 1, REG_HEAD.length).getValues()[0])) };
+}
 function updateContact_(b) {
   const look = lookup_(b.ref, b.phone);
   if (!look.ok) return look;
@@ -1423,7 +1471,7 @@ function sheet_(name) {
 // 速度：每一次呼叫記下開始時間，回應裡帶 _ms（後端花了幾毫秒，後台 ?perf=1 看得到）；
 // 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
 let T0_ = 0, MEMO_ = {};
-const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive"];
+const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson"];
 const CACHE_TTL_ = 300;
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function cachePut_(k, v) { try { const s = JSON.stringify(v); if (s.length < 90000) CacheService.getScriptCache().put(k, s, CACHE_TTL_); } catch (e) {} }

@@ -252,6 +252,11 @@ tr.howsub td.nm{padding-left:1.6em}
 .ctedit label{display:block;font-size:.88rem;margin:6px 0}
 .ctedit input,.ctedit textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:1rem;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ctedit .hint{font-size:.82rem;color:var(--muted);margin:4px 0}
+.ctedit .perow{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+.ctedit .perow label{flex:1 1 90px;margin:4px 0}
+.ctedit select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:1rem;padding:7px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.ctedit .pg{display:flex;gap:14px;margin:6px 0}.ctedit .pg label{display:flex;gap:6px;align-items:center;margin:0}.ctedit .pg input{width:auto;margin:0}
+.person .pedit{margin-left:8px;font-size:.85rem}
 .ctedit .ctbtns{display:flex;gap:8px;margin-top:6px}
 .contact .phone{font-variant-numeric:tabular-nums}
 .sec h3{font-family:var(--sans);font-size:.82rem;color:var(--muted);letter-spacing:.1em;margin-bottom:4px}
@@ -843,6 +848,7 @@ const API = {
   async setBundles(ref, pid, bundles){ return okOrThrow(await apiPost({action:"setBundles", ...auth(), ref, pid, bundles})).record; },
   async setCard(ref, given){ return okOrThrow(await apiPost({action:"setCard", ...auth(), ref, given})).record; },
   async editContact(ref, contact){ return okOrThrow(await apiPost({action:"editContact", ...auth(), ref, contact})).record; },
+  async editPerson(ref, coll, pid, person){ return okOrThrow(await apiPost({action:"editPerson", ...auth(), ref, coll, pid, person})).record; },
   async setWaive(ref, amount, reason){ return okOrThrow(await apiPost({action:"setWaive", ...auth(), ref, amount, reason})).record; },
   async setCancelled(ref, cancelled){ return okOrThrow(await apiPost({action:"setCancelled", ...auth(), ref, cancelled})).record; },
   async assignSeats(ref){ return okOrThrow(await apiPost({action:"assignSeats", ...auth(), ref})).record; },
@@ -1016,6 +1022,7 @@ const payText = r => !("payMethod" in r) ? "" : r.payMethod==="mix" ? `${t("支�
 const payPText = p => p.hidden ? t("（別人經手）","(handled by someone else)") : isCkP(p) ? `${t("支票","Check")} #${p.checkNo||""}${p.checkName?"・"+p.checkName:""} ${money(p.checkPart)}${p.cash>0?`＋${t("現金","cash")} ${money(p.cash)}`:""}` : `${t("現金","Cash")} ${money(p.cash)}`;
 const ckSame = (a,b) => String(a||"").replace(/\s+/g,"").toLowerCase()===String(b||"").replace(/\s+/g,"").toLowerCase();
 const LOG_TEXT = l => l.action==="waive" ? (l.amount>0 ? t(`減免 ${money(l.amount)}${l.from?`（原本 ${money(l.from)}）`:""}：${l.reason||""}`,`Waived ${money(l.amount)}${l.from?` (was ${money(l.from)})`:""}: ${l.reason||""}`) : t(`取消減免（原本 ${money(l.from)}）`,`Waiver removed (was ${money(l.from)})`))
+  : l.action==="person" ? t(`修改 ${l.name}：`,`Edited ${l.name}: `)+(l.fields||[]).map(k=>`${({name:t("姓名","name"),gender:t("性別","gender"),birth:t("生日","birthday"),address:t("住址","address")})[k]||k} ${l.from&&l.from[k]||t("（空白）","(blank)")} → ${l.to&&l.to[k]||t("（空白）","(blank)")}`).join(t("；","; "))
   : l.action==="bundles" ? t(`${l.name} 捆數：${l.from==null?"待擲杯":l.from} → ${l.to==null?"待擲杯":l.to}（應繳 ${money(l.amount)}）`,`${l.name} bundles: ${l.from==null?"not cast":l.from} → ${l.to==null?"not cast":l.to} (due ${money(l.amount)})`)
   : l.action==="paid" && l.full===false ? t(`收款 ${money(l.amount)}（部分，${l.method==="check"||l.method==="mix"?`支票 #${l.checkNo}・${l.checkName}${l.method==="mix"?`＋現金 ${money(l.cashPart)}`:""}`:"現金"}${l.byCode?"，憑核對碼":""}）`,`Received ${money(l.amount)} (partial${l.method==="check"||l.method==="mix"?`, check #${l.checkNo} from ${l.checkName}`:", cash"}${l.byCode?", with receipt code":""})`)
   : l.action==="unpaid" && l.payId ? t(`撤銷收款 ${money(l.amount)}（${l.from||""}）`,`Payment removed: ${money(l.amount)} (${l.from||""})`)
@@ -1038,25 +1045,27 @@ function cardHTML(r, m){
   const seatChip = (p,t) => { const s=p.seats?p.seats[t]:undefined; const isLamp=r.form==="lamp";
     return `<span class="chip${isLamp&&!s?" wl":""}">${esc(lampDisp(t))}${isLamp?`<span class="seat">${s?hl(seatLabel(s),q):EN()?"Waitlist":"候補"}</span>`:""}</span>`; };
   const lampSec = (r.lamps||[]).length ? `<div class="sec${r.form==="lamp"?"":secDim("蓮花福慧燈")}"><h3>${r.form==="lamp"?t("點燈","Lamps"):lampDisp("蓮花福慧燈")}</h3>${r.lamps.map(p=>`
-      <div class="person${LAMP_TYPES.includes(F.item)&&!(p.lampTypes||[]).includes(F.item)?" dim":""}"><span class="nm">${hl(p.name,q)}</span><span class="info">${p.gender?esc(genderText(p.gender))+"・":""}${esc(zText(p.zodiac))}・${t(`${p.age_xu??""} 歲`,`age ${p.age_xu??""}`)}</span><span class="info dates">${dateCell(p.birth,true)}</span>${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
-      ${r.form==="lamp"?`<div class="chips">${sortLamps(p.lampTypes).map(t=>seatChip(p,t)).join("")}</div>`:""}</div>`).join("")}</div>` : "";
+      ${peEditing(r,"lamps",p)?personForm(r,"lamps",p):`<div class="person${LAMP_TYPES.includes(F.item)&&!(p.lampTypes||[]).includes(F.item)?" dim":""}"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"lamps",p)}<span class="info">${p.gender?esc(genderText(p.gender))+"・":""}${esc(zText(p.zodiac))}・${t(`${p.age_xu??""} 歲`,`age ${p.age_xu??""}`)}</span><span class="info dates">${dateCell(p.birth,true)}</span>${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
+      ${r.form==="lamp"?`<div class="chips">${sortLamps(p.lampTypes).map(t=>seatChip(p,t)).join("")}</div>`:""}</div>`}`).join("")}</div>` : "";
   const soulSec = (r.chaodu||[]).length ? `<div class="sec${secDim("超渡牌位")}"><h3>${lampDisp("超渡牌位")}</h3>${r.chaodu.map(c=>`
       <div class="person"><span class="nm">${c.type==="往生者"?`${esc(c.title)} ${hl(c.name,q)}`:(c.name?hl(c.name,q):esc(soulDisp(c.type)))}</span><span class="info">${t("陽世報恩人","Sponsor")} ${hl(c.sponsor,q)}</span>${c.type==="往生者"&&(c.birth||c.death)?`<span class="info dates">${[...dateLines(c.birth,true).map(x=>t("出生 ","Born · ")+x), ...dateLines(c.death).map(x=>t("往生 ","Passed · ")+x)].map(esc).join("<br>")}</span>`:""}</div>`).join("")}</div>` : "";
   const kuSec = (r.ku||[]).length ? `<div class="sec"><h3>${r.eventId==="dimu-huanku"?t("還祿庫","Treasury repayment"):t("參加名單","People")}${r.kuPrice?`<small>${kuFixed(r)?t(`每位 ${money(r.kuPrice.each)}`,`${money(r.kuPrice.each)} per person`):t(`每捆 ${money(r.kuPrice.bundle)}・蓮花燈 ${money(r.kuPrice.lotus)}`,`${money(r.kuPrice.bundle)} per bundle · Lotus Lamp ${money(r.kuPrice.lotus)}`)}</small>`:""}</h3>${r.ku.map(p=>{
       const ed = KUED && KUED.ref===r.ref && KUED.pid===p.pid;
       const L=p.birth&&p.birth.lunar;
-      return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
+      if(peEditing(r,"ku",p)) return personForm(r,"ku",p);
+      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"ku",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
         ${kuFixed(r)?"":`<div class="chips kub">${ed ? `<input class="kuin" id="kuIn" value="${esc(p.bundles??"")}" inputmode="numeric" aria-label="${t("捆數","Bundles")}"><span>${t("捆","bundles")}</span><button class="btn okb small" type="button" data-kusave="${esc(r.ref)}|${esc(p.pid)}">${t("儲存","Save")}</button>${p.bundles!=null?`<button class="btn ghost small" type="button" data-kupend="${esc(r.ref)}|${esc(p.pid)}">${t("改回待擲杯","Not cast yet")}</button>`:""}<button class="btn ghost small" type="button" data-kucancel="1">${t("取消","Cancel")}</button><span class="kumsg" id="kuMsg"></span>`
           : `${p.bundles==null?`<span class="chip wl">${t("待擲杯","Not yet cast")}</span>`:`<span class="chip">${t("庫錢","Bundles")} <b>${p.bundles}</b> ${t("捆","")}</span>`}${void_?"":`<button class="linkbtn" type="button" data-kued="${esc(r.ref)}|${esc(p.pid)}">${p.bundles==null?t("填捆數","Enter bundles"):t("改捆數","Change")}</button>`}`}</div>`}</div>`; }).join("")}</div>` : "";
   const douSec = (r.dou||[]).length ? `<div class="sec"><h3>${t("禮斗","Li Dou")}</h3>${r.dou.map(p=>{ const L=p.birth&&p.birth.lunar;
-      return `<div class="person"><span class="nm">${hl(p.name,q)}</span><span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
+      if(peEditing(r,"dou",p)) return personForm(r,"dou",p);
+      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"dou",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
         <div class="chips">${(p.dou||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div></div>`; }).join("")}</div>` : "";
   const IT = recItems(r);
   const mealSec = IT.length ? `<div class="sec${isExtraItem(F.item)||F.item==="all"||LAMP_TYPES.includes(F.item)?"":" dim"}"><h3>${esc(itemsTitleOf(r))}</h3>${IT.map(x=>`
       <div class="person${isExtraItem(F.item)&&F.item!==x.item?" dim":""}"><span class="nm">${esc(x.item)}${x.name?`・${hl(x.name,q)}`:""}</span><span class="info">${x.qty!=null?`× ${x.qty}・`:""}${money(x.amount)}</span></div>`).join("")}</div>` : "";
   const total = r.totals ? r.totals.all : null;
   let action;
-  if(confirming && confirming.ref===r.ref && (confirming.kind==="contact"||confirming.kind==="waive")) action="";
+  if(confirming && confirming.ref===r.ref && (confirming.kind==="contact"||confirming.kind==="waive"||confirming.kind==="person")) action="";
   else if(confirming && confirming.ref===r.ref){
     const k=confirming.kind;
     const who = esc(sess()?.name||"");
@@ -1230,7 +1239,7 @@ $("list").addEventListener("click", async e=>{
     try{ const rec=await API.setBundles(ref, pid, pend?null:+v); Object.assign(ROWS.find(x=>x.ref===ref), rec); KUED=null; render(); }
     catch(err){ ks.disabled=false; $("kuMsg").textContent=t("沒有存好，請再按一次。","Not saved. Please try again."); }
     return; }
-  const ask=e.target.closest("[data-ask]"); if(ask){ confirming={ref:ask.dataset.ref, kind:ask.dataset.ask, method:"cash", payId:ask.dataset.pay||null}; KUED=null;
+  const ask=e.target.closest("[data-ask]"); if(ask){ confirming={ref:ask.dataset.ref, kind:ask.dataset.ask, method:"cash", payId:ask.dataset.pay||null, coll:ask.dataset.coll||null, pid:ask.dataset.pid||null}; KUED=null;
     // 修改收款：帶入原本的付款資料
     if(ask.dataset.ask==="editpay"){ const r=ROWS.find(x=>x.ref===ask.dataset.ref), p=r&&paysOf(r).find(x=>x.id===ask.dataset.pay);
       if(p && isCkP(p)){ Object.assign(confirming,{method:"check", checkName:p.checkName||"", checkNo:p.checkNo||"", checkAmount:String(p.checkAmt||p.checkPart||""), checkUse:String(p.checkPart||""), useTouched:true, checkNote:p.note||"", found:[]});
@@ -1258,6 +1267,18 @@ $("list").addEventListener("click", async e=>{
     d.disabled=true;
     try{ const rec=await API.setWaive(ref, amt, why); Object.assign(ROWS.find(x=>x.ref===ref), rec); if(un) delete ROWS.find(x=>x.ref===ref).waive; confirming=null; render(); }
     catch(err){ d.disabled=false; msg.innerHTML=`<b class="unp">${err.message==="over"?t("減免不能超過還沒收的金額。","Can't waive more than the unpaid amount."):t("沒有存好，請再按一次。","Not saved. Please try again.")}</b>`; }
+    return; }
+  if(d && d.dataset.do==="person"){ const ref=d.dataset.ref, msg=$("peMsg"), r=ROWS.find(x=>x.ref===ref), coll=confirming.coll, p=r&&(r[coll]||[]).find(x=>x.pid===confirming.pid); if(!p) return;
+    const name=$("peName").value.trim(), g=(document.querySelector('input[name="peG"]:checked')||{}).value||"", B=peRead(), I=peInit(p);
+    const changed = ["cal","y","m","d","leap","h"].some(k=>String(B[k])!==String(I[k]));
+    const blank = !B.y && !B.m && !B.d;
+    let birth; if(changed){ birth = blank && coll==="ku" ? null : peBirth(B, p.birth); if(birth===null && !(blank && coll==="ku")){ msg.innerHTML=`<b class="unp">${t("生日不對，請檢查年、月、日（農曆要看有沒有這個閏月、這一天）。","The birthday isn't valid. Please check the year, month and day.")}</b>`; return; } }
+    if(!name){ msg.innerHTML=`<b class="unp">${t("請填姓名。","Please enter the name.")}</b>`; return; }
+    if(coll!=="ku" && !g){ msg.innerHTML=`<b class="unp">${t("請選性別。","Please choose a gender.")}</b>`; return; }
+    const person={name, gender:g, address:$("peAddr").value.trim()}; if(changed) person.birth=birth;
+    d.disabled=true; d.textContent=t("儲存中…","Saving…");
+    try{ const rec=await API.editPerson(ref, coll, p.pid, person); Object.assign(r, rec); confirming=null; render(); }
+    catch(err){ d.disabled=false; d.textContent=t("儲存","Save"); msg.textContent=t("沒有存好，請再按一次。","Not saved. Please try again."); }
     return; }
   if(d && d.dataset.do==="contact"){ const ref=d.dataset.ref, v=id=>($(id)?.value||"").trim(), msg=$("ctMsg");
     const c={name:v("ctName"), phone:v("ctPhone"), address:v("ctAddr")};
@@ -1310,6 +1331,49 @@ function waiveForm(r){ const w=r.waive||{}, max=(r.totals?.all||0)-recvOf(r);
     <div class="ctbtns"><button class="btn primary small" data-do="waive" data-ref="${esc(r.ref)}" type="button">${t("儲存","Save")}</button>
     ${w.amount?`<button class="btn ghost small" data-do="unwaive" data-ref="${esc(r.ref)}" type="button">${t("取消減免","Remove waiver")}</button>`:""}
     <button class="btn ghost small" data-do="back" type="button">${t("返回","Back")}</button></div></div>`; }
+
+// 修改名單裡的一位（管理員、堂主）：姓名、性別、生日、住址。收過錢也可以改；金額、燈號不變
+const canEditPerson = () => FEAT.includes("editPerson") && ["admin","owner"].includes(myRole());
+const peEditing = (r, coll, p) => confirming && confirming.kind==="person" && confirming.ref===r.ref && confirming.coll===coll && confirming.pid===p.pid;
+const peBtn = (r, coll, p) => canEditPerson() && !r.cancelled && p.pid && !(confirming&&confirming.ref===r.ref) ? `<button class="linkbtn pedit" data-ask="person" data-coll="${coll}" data-pid="${esc(p.pid)}" data-ref="${esc(r.ref)}" type="button">${t("修改","Edit")}</button>` : "";
+// 生日表單的初始值：照信眾當初填的曆（國曆或農曆）
+function peInit(p){ const b=p.birth||{}, L=b.lunar||{}, S=b.solar||{}, sol=b.entered!=="lunar" && S.year;
+  return sol ? {cal:"solar", y:S.year, m:S.month, d:S.day, leap:false, h:L.hour||""} : {cal:"lunar", y:L.year||"", m:L.month||"", d:L.day||"", leap:!!L.leap, h:L.hour||""}; }
+function personForm(r, coll, p){ const B=confirming.pb || (confirming.pb=peInit(p)), lun=B.cal==="lunar";
+  const opts=(list,sel)=>list.map(([v,l])=>`<option value="${v}"${String(v)===String(sel)?" selected":""}>${l}</option>`).join("");
+  const months = lun ? LMONTH.map((x,i)=>[i+1,x]) : Array.from({length:12},(_,i)=>[i+1,t(`${i+1}月`,String(i+1))]);
+  const days = lun ? LDAY.map((x,i)=>[i+1,x]) : Array.from({length:31},(_,i)=>[i+1,t(`${i+1}日`,String(i+1))]);
+  const hours = [["",t("不知道","Not sure")], ...[..."子丑寅卯辰巳午未申酉戌亥"].map(z=>[z, EN()?`${z} (${HOURS_EN[z]})`:`${z}時`])];
+  return `<div class="ctedit" id="peForm"><h3>${t("修改這一位","Edit this person")}</h3>
+    <label>${t("姓名","Name")}<input id="peName" value="${esc(p.name||"")}" autocomplete="off"></label>
+    <div class="pg"><label><input type="radio" name="peG" value="男"${p.gender==="男"?" checked":""}>${t("男（信士）","Male")}</label><label><input type="radio" name="peG" value="女"${p.gender==="女"?" checked":""}>${t("女（信女）","Female")}</label></div>
+    <div class="perow"><label>${t("生日","Birthday")}<select id="peCal">${opts([["solar",t("國曆","Western")],["lunar",t("農曆","Lunar")]],B.cal)}</select></label>
+      <label>${t("年","Year")}<input id="peY" value="${esc(B.y)}" inputmode="numeric" maxlength="4"></label>
+      <label>${t("月","Month")}<select id="peM"><option value=""></option>${opts(months,B.m)}</select></label>
+      <label>${t("日","Day")}<select id="peD"><option value=""></option>${opts(days,B.d)}</select></label>
+      <label>${t("時辰","Hour")}<select id="peH">${opts(hours,B.h)}</select></label></div>
+    ${lun?`<div class="pg"><label><input type="checkbox" id="peLeap"${B.leap?" checked":""}>${t("閏月","Leap month")}</label></div>`:""}
+    <label>${t("住址（跟聯絡人一樣就空白）","Address (leave blank if same as contact)")}<textarea id="peAddr" rows="2">${esc(p.address||"")}</textarea></label>
+    <p class="hint">${t("金額、燈號不會變。改了什麼會記在紀錄裡。","Amounts and lamp numbers stay the same. The change is recorded in the history.")}</p>
+    <span class="cmsg" id="peMsg"></span>
+    <div class="ctbtns"><button class="btn primary small" data-do="person" data-ref="${esc(r.ref)}" type="button">${t("儲存","Save")}</button>
+    <button class="btn ghost small" data-do="back" type="button">${t("返回","Back")}</button></div></div>`; }
+// 表單目前的生日欄位
+const peRead = () => ({cal:$("peCal").value, y:$("peY").value.trim(), m:$("peM").value, d:$("peD").value, leap:!!($("peLeap")&&$("peLeap").checked), h:$("peH").value});
+// 換成要存的生日（國曆、農曆都算好）；日期不對回 null
+function peBirth(B, old){
+  const y=+B.y, m=+B.m, d=+B.d; if(!(y>=1900&&y<=2100) || !m || !d) return null;
+  try{
+    if(B.cal==="solar"){ const dt=new Date(y,m-1,d); if(dt.getMonth()!==m-1) return null;
+      const L=Solar.fromYmd(y,m,d).getLunar(), os=old&&old.solar, same=os&&os.year===y&&os.month===m&&os.day===d;
+      return {lunar:{year:L.getYear(), month:Math.abs(L.getMonth()), leap:L.getMonth()<0, day:L.getDay(), hour:B.h}, solar:{year:y, month:m, day:d, time:same?(os.time||""):""}, entered:"solar"}; }
+    const mm=LunarMonth.fromYm(y, B.leap?-m:m); if(!mm || d>mm.getDayCount()) return null;
+    const S=Lunar.fromYmd(y, B.leap?-m:m, d).getSolar();
+    return {lunar:{year:y, month:m, leap:B.leap, day:d, hour:B.h}, solar:{year:S.getYear(), month:S.getMonth(), day:S.getDay(), time:""}, entered:"lunar"};
+  }catch(e){ return null; } }
+document.addEventListener("change", e=>{ if(e.target.id==="peCal" && confirming && confirming.kind==="person"){ const n=$("peName").value, g=document.querySelector('input[name="peG"]:checked'), a=$("peAddr").value;
+  confirming.pb={cal:e.target.value, y:$("peY").value, m:"", d:"", leap:false, h:$("peH").value}; render();
+  $("peName").value=n; $("peAddr").value=a; if(g){ const x=document.querySelector(`input[name="peG"][value="${g.value}"]`); if(x) x.checked=true; } } });
 
 // 修改聯絡人：姓名、電話、住址（已繳費的也可以改，金額和燈位不變）
 function contactForm(r){ const c=r.contact||{};
@@ -2458,7 +2522,7 @@ $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainV
 /* ================= 紀錄 ================= */
 // 報名處理紀錄：從每筆報名的處理紀錄整理出來（堂主、財務看全部；其他人只看自己經手的）。帳號與設定紀錄：後端「紀錄」分頁
 const LG = {tab:"reg", kind:"all", audit:null, err:false};
-const LOG_GROUP = {waive:"pay",contact:"edit",paid:"pay",unpaid:"pay",editpay:"pay",card:"card",uncard:"card",cancel:"cancel",restore:"cancel",edit:"edit",seat:"seat"};
+const LOG_GROUP = {waive:"pay",contact:"edit",person:"edit",paid:"pay",unpaid:"pay",editpay:"pay",card:"card",uncard:"card",cancel:"cancel",restore:"cancel",edit:"edit",seat:"seat"};
 const logKinds = () => [["all",t("全部","All")],["pay",t("收款","Payments")],["card",t("點燈卡","Lamp cards")],["cancel",t("取消／恢復","Cancel / restore")],["edit",t("信眾修改","Devotee edits")]];
 // 紀錄分三種：報名處理（每份報名的處理紀錄）／交款與支票（錢）／帳號與設定。後兩種都存在試算表「紀錄」分頁，照動作分開
 const MONEY_ACT = ["支票註記","核對碼錯誤","交款送出","交款撤回","交款點收","交款退回","當面收款","入帳","交款作廢","入帳作廢","點收碼錯誤","匯入","取消匯入"];

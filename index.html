@@ -1431,7 +1431,7 @@ function formHTML(r){
   const isLamp = r.form==="lamp";
   const persons = (r.lamps||[]).map(p=>`<div class="f-person">
       <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), zText(p.zodiac), p.age_xu!=null?t(`${p.age_xu} 歲`,`age ${p.age_xu}`):""].filter(Boolean).join("・")}</span></div>
-      ${recDateLines(p.birth,true).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
+      ${(l=>l.length?`<div class="f-sub">${l.map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join("　")}</div>`:"")(recDateLines(p.birth,true))}
       ${p.address?`<div class="f-sub">${t("住址：","Address: ")}${esc(p.address)}</div>`:""}
       ${isLamp?`<div class="f-pl">${sortLamps(p.lampTypes).map(tn=>`<span>${esc(lampShort(tn))} ${seatHTML(p.seats&&p.seats[tn])}</span>`).join("")}</div>`:""}
     </div>`).join("");
@@ -1444,13 +1444,13 @@ function formHTML(r){
   const isKuR = r.form==="huanku", isDouR = r.form==="lidou", pend = kuPending(r);
   const dous = (r.dou||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
       <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t(`${ganzhi(L.y)}年生`,`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
-      ${recDateLines(p.birth,true).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
+      ${(l=>l.length?`<div class="f-sub">${l.map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join("　")}</div>`:"")(recDateLines(p.birth,true))}
       ${p.address?`<div class="f-sub">${t("住址：","Address: ")}${esc(p.address)}</div>`:""}
       <div class="f-pl">${(p.dou||[]).map(n=>`<span>${esc(n)}</span>`).join("")}</div>
     </div>`; }).join("");
   const kus = (r.ku||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
       <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t(`${ganzhi(L.y)}年生`,`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
-      ${recDateLines(p.birth,true).map(x=>`<div class="f-sub">${esc(x)}</div>`).join("")}
+      ${(l=>l.length?`<div class="f-sub">${l.map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join("　")}</div>`:"")(recDateLines(p.birth,true))}
       ${p.address?`<div class="f-sub">${t("住址：","Address: ")}${esc(p.address)}</div>`:""}
       ${kuFixed(r.kuPrice)?"":`<div class="f-pl"><span>${p.bundles==null?`<span class="wait">${t("待擲杯","Not yet cast")}</span>`:t(`庫錢 <b>${p.bundles}</b> 捆`,`<b>${p.bundles}</b> bundles`)}</span><span>${t("蓮花燈","Lotus Lamp")}</span></div>`}
     </div>`; }).join("");
