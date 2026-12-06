@@ -334,7 +334,7 @@ function cleanData_(d) {
   if (d.mods && d.mods.items) normItems_(d); else delete d.items;
   delete d.totals; delete d.paid; delete d.paidAt; delete d.paidBy; delete d.payLog; delete d.cancelled; delete d.sample;
   delete d.payments; delete d.received; delete d.due; delete d.balance; delete d.paidById;
-  (d.lamps || []).forEach(p => { delete p.seats; if (!p.pid) p.pid = Utilities.getUuid().slice(0, 8); });
+  (d.lamps || []).forEach(p => { delete p.seats; if (!p.pid) p.pid = Utilities.getUuid().slice(0, 8); const a = addrOf_(p); delete p.address; Object.assign(p, a); });
 }
 
 // 金額：每一位的部分（禮斗、還祿庫、點燈）＋另外報的（蓮花福慧燈、超渡牌位、供齋、品項清單）
@@ -423,14 +423,16 @@ function douPriceOf_(ev) {
   return { dou: out };
 }
 // 禮斗：每一位的姓名、性別、生日、生肖，和認的斗（可以好幾個）
+// 家人住在別的地方：每一位可以另外填住址（沒填就是聯絡人的住址）
+const addrOf_ = p => { const a = String((p && p.address) || "").trim().slice(0, 200); return a ? { address: a } : {}; };
 function normDou_(d) {
   const ok = {}; ((d.douPrice || {}).dou || []).forEach(x => ok[x.name] = 1);
   d.dou = (Array.isArray(d.dou) ? d.dou : []).slice(0, 60).map(p => {
     const y = p.birth && p.birth.lunar && Number(p.birth.lunar.year);
     const z = y ? ZODIAC_[((y - 4) % 12 + 12) % 12] : (ZODIAC_.indexOf(p.zodiac) >= 0 && String(p.zodiac).length === 1 ? p.zodiac : "");
     const pick = []; (Array.isArray(p.dou) ? p.dou : []).forEach(n => { n = String(n || ""); if (ok[n] && pick.indexOf(n) < 0) pick.push(n); });
-    return { pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
-             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, dou: pick };
+    return Object.assign({ pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
+             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, dou: pick }, addrOf_(p));
   }).filter(p => p.name && p.dou.length);
 }
 function kuPriceOf_(ev) {
@@ -445,8 +447,8 @@ function normKu_(d) {
   d.ku = (Array.isArray(d.ku) ? d.ku : []).slice(0, 60).map(p => {
     const y = p.birth && p.birth.lunar && Number(p.birth.lunar.year);
     const z = y ? ZODIAC_[((y - 4) % 12 + 12) % 12] : (ZODIAC_.indexOf(p.zodiac) >= 0 && String(p.zodiac).length === 1 ? p.zodiac : "");
-    return { pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
-             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, bundles: fixed ? null : kuBundles_(p.bundles) };
+    return Object.assign({ pid: p.pid ? String(p.pid).slice(0, 12) : Utilities.getUuid().slice(0, 8), name: String(p.name || "").trim().slice(0, 60),
+             gender: p.gender === "男" || p.gender === "女" ? p.gender : "", birth: y ? p.birth : null, zodiac: z, bundles: fixed ? null : kuBundles_(p.bundles) }, addrOf_(p));
   }).filter(p => p.name);
 }
 // 後台：擲杯後填（或改）捆數。金額重算；已經收過的錢不變，畫面會顯示還差多少
@@ -717,7 +719,7 @@ function profile_(phone, name) {
   const seen = {}, people = [];
   hits.forEach(d => [...(d.lamps || []), ...(d.ku || []), ...(d.dou || [])].forEach(p => {
     const k = norm(p.name); if (!k) return;
-    const o = seen[k] || (seen[k] = people[people.push({ name: String(p.name).trim(), gender: "", birth: null, zodiac: "" }) - 1]);
+    const o = seen[k] || (seen[k] = people[people.push({ name: String(p.name).trim(), gender: "", birth: null, zodiac: "", address: p.address || "" }) - 1]);
     if (!o.gender && p.gender) o.gender = p.gender;
     if (!o.birth && p.birth && p.birth.lunar && p.birth.lunar.year) o.birth = p.birth;
     if (!o.zodiac && p.zodiac) o.zodiac = p.zodiac;
