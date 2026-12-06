@@ -297,6 +297,7 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 /* 金額數字放在正中央：左欄「應繳金額」靠右、右欄放待繳費章 */
 .f-total{display:grid!important;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:16px}
 .f-total .tot-l{justify-self:end}
+.f-total .tot-n{margin-right:1.4em}
 .f-total .stamp{justify-self:start}
 .stub-code{justify-self:end;font-weight:400;font-size:.85rem;color:#4A453E;white-space:nowrap}
 .stub-code b{font-size:1.15rem;letter-spacing:.12em;color:#23201C;border:1.5px solid #23201C;border-radius:4px;padding:0 5px}
@@ -332,7 +333,6 @@ html[lang="en"] .f-head .doc{letter-spacing:.03em;white-space:normal;font-size:1
 .stub-list .sp{white-space:nowrap}
 .stub-list .sptotal{font-weight:700}
 .stub-list .spline{flex-basis:100%;white-space:normal;line-height:1.35}
-.stub-list .sptot{margin-left:1.2em;white-space:nowrap}
 .stub-list.many{font-size:.85rem}.stub-list.many .spline{line-height:1.2}
 .stub-qr{width:84px}
 .lookupcard .desc{margin:0}
@@ -1432,6 +1432,8 @@ function stampHTML(r){
   return `<span class="stamp">${t("待繳費","UNPAID")}</span>`;
 }
 const kuPending = r => r.form==="huanku" && !kuFixed(r.kuPrice) && (r.ku||[]).some(p=>p.bundles==null);
+// 點燈：應繳金額前面寫「共 N 盞」
+const lampN = r => { if(r.form!=="lamp") return ""; const n=(r.lamps||[]).reduce((a,p)=>a+(p.lampTypes||[]).length,0); return n?`<span class="tot-n">${t(`共 ${n} 盞`,`${n} lamps`)}</span>`:""; };
 function formHTML(r){
   const logo=document.querySelector(".logo img").src;
   const isLamp = r.form==="lamp";
@@ -1477,7 +1479,7 @@ function formHTML(r){
     ${sec(esc(itemsTitle), itemsH)}
     ${r.note?sec(t("備註","Notes"), `<div class="f-sub">${esc(r.note)}</div>`):""}
     <ul class="f-items${isLamp&&chargeLinesOf(r,true).length>1?" grid2":""}">${chargeLinesOf(r,true).map(([a,b])=>`<li><span>${a}</span><span>${money(b)}</span></li>`).join("")}${WV(r)?`<li><span>${t("減免","Waived")}</span><span>－${money(WV(r))}</span></li>`:""}</ul>
-    <div class="f-total"><span class="tot-l">${pend?t("目前應繳","Due so far"):t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${stampHTML(r)}</div>
+    <div class="f-total"><span class="tot-l">${lampN(r)}${pend?t("目前應繳","Due so far"):t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${stampHTML(r)}</div>
     ${pend?`<p class="f-pend">${t("還有人待擲杯，擲杯後會加上庫錢的費用，再列印收執聯。","Someone has not cast yet. The treasury money is added after casting, and then the receipt is printed.")}</p>`:""}
     <div class="f-temple"><div class="sign"><span>已收 $＿＿＿＿ □現金 □支票#＿＿＿</span><span>經手人簽名＿＿＿＿＿＿</span><span>日期＿＿＿＿＿</span></div><div class="f-qr" aria-hidden="true">${qrSVG(`${CONFIG.siteUrl}/admin?q=${encodeURIComponent(r.ref)}`)}</div></div>
   </section>`;
@@ -1494,7 +1496,6 @@ function formHTML(r){
     ? sortLamps([...new Set((r.lamps||[]).flatMap(p=>p.lampTypes||[]))]).map(tn=>{ const ns=(r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tn)).map(p=>esc(p.name));
         const names = ns.length>8 ? ns.slice(0,8).join(t("、",", "))+t(` 等 ${ns.length} 位`,` and ${ns.length-8} more`) : ns.join(t("、",", "));
         return `<span class="sp spline"><b>${esc(lampShort(tn))} ${t(`${ns.length} 盞`,`× ${ns.length}`)}</b>${t("：",": ")}${names}</span>`; }).join("")
-        .replace(/<\/span>$/, `<b class="sptot">${t(`共 ${totalLamps} 盞`,`${totalLamps} lamps in total`)}</b></span>`)
     : isDouR ? (r.dou||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b> ${t(`${(p.dou||[]).length}斗`,`× ${(p.dou||[]).length}`)}</span>`).join("") + `<span class="sp sptotal">${t(`共 ${(r.dou||[]).reduce((a,p)=>a+(p.dou||[]).length,0)} 斗`,`${(r.dou||[]).reduce((a,p)=>a+(p.dou||[]).length,0)} in total`)}</span>`
     : isKuR && kuFixed(r.kuPrice) ? (r.ku||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b></span>`).join("") + `<span class="sp sptotal">${t(`共 ${(r.ku||[]).length} 位`,`${(r.ku||[]).length} in total`)}</span>`
     : isKuR ? (r.ku||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b> ${p.bundles==null?t("待擲杯","not cast"):t(`${p.bundles}捆`,`${p.bundles} bundles`)}</span>`).join("")
@@ -1508,7 +1509,7 @@ function formHTML(r){
       <div class="f-right"><div class="f-hr"><div class="f-ref stub-ref">${esc(r.ref)}</div><span class="lbl">${isLamp?t(`${recYear(r)} 點燈收執聯`,`${recYear(r)} Lamp Receipt`):isKuR?(r.eventId==="dimu-huanku"?t("還祿庫收執聯","Treasury Repayment Receipt"):t(`${kuWord(r.eventId)}收執聯`,`${kuWord(r.eventId)} Receipt`)):isDouR?t("禮斗收執聯","Li Dou Receipt"):t("收執聯","Receipt")}${isLamp?`<br>${t("憑此編號領取點燈卡","Show this No. to collect your lamp cards")}`:""}</span></div></div>
     </div>
     <div class="stub-list${isLamp&&new Set((r.lamps||[]).flatMap(p=>p.lampTypes||[])).size>2?" many":""}">${stubList}</div>
-    <div class="f-total"><span class="tot-l">${t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${codeHTML(r)}</div>
+    <div class="f-total"><span class="tot-l">${lampN(r)}${t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${codeHTML(r)}</div>
     <div class="stub-foot"><div class="stub-foot-l">
     <div class="f-temple"><div class="sign"><span>實收 $＿＿＿＿ □現金 □支票#＿＿＿</span><span>經手人簽名＿＿＿＿＿＿</span><span>日期＿＿＿＿＿</span></div></div>
     <p class="f-note">${isLamp&&cardDayText(recYear(r))?`<b class="cardday">${t(`領取點燈卡：${cardDayText(recYear(r))}，憑本聯領取。`,`Collect your lamp cards ${cardDayText(recYear(r))} with this receipt.`)}</b><br>`:""}${isKuR||isDouR?t(`請妥善保存本聯。查詢：${siteHost()}`,`Please keep this receipt. Look up: ${siteHost()}`):t(`請妥善保存本聯。燈號查詢：${siteHost()}`,`Please keep this receipt. Lamp numbers: ${siteHost()}`)} ${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple")}　${CONFIG.phone}</p>
