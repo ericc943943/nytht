@@ -291,7 +291,7 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .f-items{list-style:none;margin:6px 0 0;padding:0;font-variant-numeric:tabular-nums}
 .f-items li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-top:1px dashed #BDB5A8}
 .f-items.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:.35in}   /* 點燈小計：兩欄（四種燈剛好 2×2） */
-.f-items.grid2 li{justify-content:space-between}
+.f-items.grid2{align-items:start}.f-items.grid2 li{justify-content:space-between;align-items:flex-start}
 .f-total{display:flex;justify-content:center;gap:18px;align-items:baseline;border-top:2px solid #23201C;margin-top:6px;padding-top:6px;font-weight:700;font-variant-numeric:tabular-nums}
 .f-total .amt{font-size:1.45rem;color:#356D82}
 /* 金額數字放在正中央：左欄「應繳金額」靠右、右欄放待繳費章 */
@@ -336,6 +336,7 @@ html[lang="en"] .f-head .doc{letter-spacing:.03em;white-space:normal;font-size:1
 .stub-list.many{font-size:.85rem}.stub-list.many .spline{line-height:1.2}
 .stub-list.lampgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:row dense;column-gap:.3in}
 .stub-list.lampgrid .spline.full{grid-column:1/-1}
+.stub-list.lampgrid{align-items:start}.stub-list.lampgrid .spline{align-self:start}
 .stub-qr{width:84px}
 .lookupcard .desc{margin:0}
 .myslips{display:grid;gap:10px;margin-top:24px}
