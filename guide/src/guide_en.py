@@ -26,7 +26,7 @@ SECTIONS = [
 <div class="box warn"><b>Before you start, please have ready:</b><ul>
 <li>The contact person's name, phone number and address</li>
 <li>For each person you are registering: name, gender and date of birth (Western or lunar calendar; the birth hour can be left blank)</li></ul>
-Family members at the same address can share one form. Relatives and friends at other addresses need their own form.<br>
+One form per family. Family members who live elsewhere can enter their own address in the list. Other households need their own form.<br>
 <b>What differs between items</b> (choosing lamps, Dou lamps, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Repayment.</div>
 <p class="note"><small>All screenshots use sample data; names, phone numbers and addresses are made up.</small></p>
 
@@ -41,6 +41,7 @@ Family members at the same address can share one form. Relatives and friends at 
 <li><b>Gender</b>: press "Male" or "Female".</li>
 <li><b>Date of birth</b>: the Western calendar is the default. To use the lunar calendar, press "Lunar calendar", then choose the year, month and day; tick "Leap month" for a leap month. With the Western calendar you can enter the time of birth and the Chinese hour fills in; or just choose the Chinese hour; or leave it blank if you don't know.</li>
 <li>Below the birthday you will see the zodiac sign, the age and the date in the other calendar. Please check them.</li>
+<li><b>Family living elsewhere</b>: tick "Lives at a different address" and enter this person's address. If it is not ticked, the contact person's address is used.</li>
 <li>To add another family member, press "＋ Add another person". Added someone by mistake? Press "Remove".</li></ul>""", "ge_lamp_chips.webp")}
 {step(4, "Review, then press \"Submit\"", f"""<p>The screen lists everything and the total. To change something, press "Edit" next to it. Anything you would like to tell the temple can go in "Notes". When it is all correct, press {B("Submit")}.</p>
 <p>If something is missing, the box turns red and red text below tells you what to fill in.</p>""", "ge_review.webp")}
@@ -73,7 +74,7 @@ Family members at the same address can share one form. Relatives and friends at 
 <h3>If I leave halfway, will I lose what I entered?</h3><p>No. It is saved on your phone or computer. Press the same item again to continue. To start again, press "Start over". (The temple's shared tablet does not save anything, so please finish in one go there.)</p>
 <h3>Registering on the tablet at the temple?</h3><p>The tablet doesn't keep your details. After submitting, press "Print form", or take a photo of the form (including the receipt code) with your own phone, then pay with a volunteer. When you are done, press "Next person".</p>
 <h3>It says there is a network problem when I press "Submit"?</h3><p>Your form hasn't been sent yet, and nothing you entered is lost. Wait a moment and press it again. You won't be registered twice.</p>
-<h3>Can I register another household too?</h3><p>Yes. Family members at the same address can share one form. After finishing one household, press "Fill in another form" for the next.</p>
+<h3>Can I register another household too?</h3><p>Yes. One form per family. After finishing one household, press "Fill in another form" for the next.</p>
 <h3>"We found your earlier details" didn't appear?</h3><p>The name and phone number must match what you entered before. If it doesn't appear, just fill in the form as usual.</p>
 </div></div>
 <p>New York Hua Lian Tsu Hui Temple　Phone: 718-961-1996　Fax: 718-961-1992</p>

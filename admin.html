@@ -335,6 +335,7 @@ details.log{font-size:.85rem;color:var(--muted)}
 details.log summary{cursor:pointer}
 details.log li{margin:2px 0}
 .rt td.addr{min-width:11em}
+.rt td.addr2{min-width:10em;max-width:15em}   /* 點燈、禮斗名冊的住址：太長就換行，不把表撐寬 */
 .evdates.win{background:var(--gold-soft);border-radius:10px;padding:8px 10px;margin-top:6px}
 .evdates{display:flex;flex-wrap:nowrap;align-items:flex-end;gap:6px;min-width:0}
 @media (max-width:440px){.evdates input{font-size:.85rem;padding:4px 4px}}
@@ -2157,12 +2158,14 @@ function sortPeople(list, type){
 // type：點燈名冊的燈種，有的話多一欄燈號
 function personTable(list, type){
   list = sortPeople(list, type);
-  const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("農曆生日","Lunar birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
+  const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("農曆生日","Lunar birthday"),t("住址","Address"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
   return table(head, list.map(({p,r},i)=>{ const st=type?(p.seats||{})[type]:null;
-    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[lunarCell(p.birth),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
+    const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[lunarCell(p.birth),"nw"],[esc(addrOfP(p,r)),"addr2"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
     if(!R.paidOnly) c.push(paidCell(r)); return c; }));
 }
+// 這一位的住址：另外填的，沒有就是聯絡人的住址
+const addrOfP = (p, r) => p.address || (r.contact && r.contact.address) || "";
 // 總表：一人一列，每種燈一欄打勾
 function lampSummaryTable(rs){
   const list = sortPeople(rs.flatMap(r=>(r.lamps||[]).filter(p=>(p.lampTypes||[]).length).map(p=>({p,r}))));
@@ -2262,8 +2265,8 @@ function sheetDou(rs){
   rs.forEach(r=>(r.dou||[]).forEach(p=>(p.dou||[]).forEach(n=>(by[n]=by[n]||[]).push({p,r}))));
   const names = [...order.map(x=>x.name).filter(n=>by[n]), ...Object.keys(by).filter(n=>!order.some(x=>x.name===n))];
   const price = n => { const x=order.find(y=>y.name===n); return x ? x.price : null; };
-  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("農曆生日","Lunar birthday"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
-  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[lunarCell(p.birth),"nw"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
+  const head=["",[t("姓名","Name"),""],t("信士／信女","Gender"),[t("生肖","Zodiac"),"c"],t("農曆生日","Lunar birthday"),t("住址","Address"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]]; if(!R.paidOnly) head.push(t("繳費","Payment"));
+  const secs = names.map(n=>{ const list=by[n]; return `<div class="rsec"><h3>${esc(n)}<small>${list.length} ${t("位",pl(list.length,"person","people"))}${price(n)!=null?`・${money(price(n))}`:""}</small></h3>${table(head, list.map(({p,r},i)=>{ const c=[[i+1,"num"],[esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac||"")),"c"],[lunarCell(p.birth),"nw"],[esc(addrOfP(p,r)),"addr2"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; }))}</div>`; }).join("");
   const nP = rs.reduce((a,r)=>a+(r.dou||[]).length,0), nD = rs.reduce((a,r)=>a+(r.dou||[]).reduce((x,p)=>x+(p.dou||[]).length,0),0);
   return {title:kindTitle("lidou"), sum:t(`<span>共 <b>${nP}</b> 位・${rs.length} 份</span><span>認斗 <b>${nD}</b> 個（${names.length} 種）</span>`,`<span><b>${nP}</b> people · ${rs.length} form${rs.length===1?"":"s"}</span><span><b>${nD}</b> Dou lamps (${names.length} kinds)</span>`), body: secs || `<div class="empty">${t("目前沒有禮斗報名","No Li Dou registrations yet")}</div>`};
 }
