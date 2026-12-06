@@ -259,7 +259,8 @@ tr.howsub td.nm{padding-left:1.6em}
 .ctedit .perow label{flex:1 1 90px;margin:4px 0}
 .ctedit select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:1rem;padding:7px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ctedit .pg{display:flex;gap:14px;margin:6px 0}.ctedit .pg label{display:flex;gap:6px;align-items:center;margin:0}.ctedit .pg input{width:auto;margin:0}
-.person .pedit{margin-left:8px;font-size:.85rem}
+.person:has(.pedit){position:relative;padding-right:3.2em}
+.person .pedit{position:absolute;top:8px;right:0;font-size:.88rem}   /* 修改這一位：放在每一位的右上角 */
 .ctedit .ctbtns{display:flex;gap:8px;margin-top:6px}
 .contact .phone{font-variant-numeric:tabular-nums}
 .sec h3{font-family:var(--sans);font-size:.82rem;color:var(--muted);letter-spacing:.1em;margin-bottom:4px}
