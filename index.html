@@ -329,6 +329,9 @@ html[lang="en"] .f-head .doc{letter-spacing:.03em;white-space:normal;font-size:1
 .stub-list{display:flex;flex-wrap:wrap;gap:2px 16px;font-size:.95rem}
 .stub-list .sp{white-space:nowrap}
 .stub-list .sptotal{font-weight:700}
+.stub-list .spline{flex-basis:100%;white-space:normal;line-height:1.35}
+.stub-list .sptot{margin-left:1.2em;white-space:nowrap}
+.stub-list.many{font-size:.85rem}.stub-list.many .spline{line-height:1.2}
 .stub-qr{width:84px}
 .lookupcard .desc{margin:0}
 .myslips{display:grid;gap:10px;margin-top:24px}
@@ -395,6 +398,7 @@ html.pmeasure.pdfmode .pdfmodal:not([hidden]){display:grid!important}
   .stub .f-note{margin-top:4px}
   .stub .f-temple{margin-top:2px}
   .stub-list{font-size:12.5pt}
+  .stub-list.many{font-size:11pt}
   .stub-qr{width:72px}
   /* 收執聯大小固定、在紙張下方：上半部撐到固定高度（人多時自動延伸，收執聯移到下一頁） */
   .f-note{font-size:9.5pt}
@@ -1484,10 +1488,11 @@ function formHTML(r){
   const extra = !isLamp && (isKuR||isDouR) && extraLinesOf(r).length;   // 禮斗、還祿庫另外報了別的：收據列金額明細
   const stubList = extra ? chargeLinesOf(r).map(([a,b])=>`<span class="sp">${a}　${money(b)}</span>`).join("")
     : isLamp
-    ? (nPeople > 10
-        ? `<span class="sp"><b>${esc(r.lamps[0].name)}</b> ${t(`等 ${nPeople} 位`,`and ${nPeople-1} others`)}</span><span class="sp sptotal">${t(`共 ${totalLamps} 盞`,`${totalLamps} lamps in total`)}</span>`
-        : (r.lamps||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b> ${t(`${nLamps(p)}盞`,`× ${nLamps(p)}`)}</span>`).join("")
-          + `<span class="sp sptotal">${t(`共 ${totalLamps} 盞`,`${totalLamps} lamps in total`)}</span>`)
+    // 點燈：照燈種一種一行「光明燈 6 盞：甲、乙…」；一種燈超過 8 位就寫「等 N 位」，收據大小不變
+    ? sortLamps([...new Set((r.lamps||[]).flatMap(p=>p.lampTypes||[]))]).map(tn=>{ const ns=(r.lamps||[]).filter(p=>(p.lampTypes||[]).includes(tn)).map(p=>esc(p.name));
+        const names = ns.length>8 ? ns.slice(0,8).join(t("、",", "))+t(` 等 ${ns.length} 位`,` and ${ns.length-8} more`) : ns.join(t("、",", "));
+        return `<span class="sp spline"><b>${esc(lampShort(tn))} ${t(`${ns.length} 盞`,`× ${ns.length}`)}</b>${t("：",": ")}${names}</span>`; }).join("")
+        .replace(/<\/span>$/, `<b class="sptot">${t(`共 ${totalLamps} 盞`,`${totalLamps} lamps in total`)}</b></span>`)
     : isDouR ? (r.dou||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b> ${t(`${(p.dou||[]).length}斗`,`× ${(p.dou||[]).length}`)}</span>`).join("") + `<span class="sp sptotal">${t(`共 ${(r.dou||[]).reduce((a,p)=>a+(p.dou||[]).length,0)} 斗`,`${(r.dou||[]).reduce((a,p)=>a+(p.dou||[]).length,0)} in total`)}</span>`
     : isKuR && kuFixed(r.kuPrice) ? (r.ku||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b></span>`).join("") + `<span class="sp sptotal">${t(`共 ${(r.ku||[]).length} 位`,`${(r.ku||[]).length} in total`)}</span>`
     : isKuR ? (r.ku||[]).map(p=>`<span class="sp"><b>${esc(p.name)}</b> ${p.bundles==null?t("待擲杯","not cast"):t(`${p.bundles}捆`,`${p.bundles} bundles`)}</span>`).join("")
@@ -1500,7 +1505,7 @@ function formHTML(r){
       <div class="f-mid stub-who"><span class="lbl">${t("報名聯絡人","Contact")}</span> <b>${esc(r.contact.name)}</b></div>
       <div class="f-right"><div class="f-hr"><div class="f-ref stub-ref">${esc(r.ref)}</div><span class="lbl">${isLamp?t(`${recYear(r)} 點燈收執聯`,`${recYear(r)} Lamp Receipt`):isKuR?(r.eventId==="dimu-huanku"?t("還祿庫收執聯","Treasury Repayment Receipt"):t(`${kuWord(r.eventId)}收執聯`,`${kuWord(r.eventId)} Receipt`)):isDouR?t("禮斗收執聯","Li Dou Receipt"):t("收執聯","Receipt")}${isLamp?`<br>${t("憑此編號領取點燈卡","Show this No. to collect your lamp cards")}`:""}</span></div></div>
     </div>
-    <div class="stub-list">${stubList}</div>
+    <div class="stub-list${isLamp&&new Set((r.lamps||[]).flatMap(p=>p.lampTypes||[])).size>2?" many":""}">${stubList}</div>
     <div class="f-total"><span class="tot-l">${t("應繳金額","Amount due")}</span><span class="amt">${money(NET(r))}</span>${codeHTML(r)}</div>
     <div class="stub-foot"><div class="stub-foot-l">
     <div class="f-temple"><div class="sign"><span>實收 $＿＿＿＿ □現金 □支票#＿＿＿</span><span>經手人簽名＿＿＿＿＿＿</span><span>日期＿＿＿＿＿</span></div></div>
