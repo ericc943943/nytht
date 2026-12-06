@@ -251,6 +251,9 @@ tr.howsub td.nm{padding-left:1.6em}
 .ctedit h3{margin:0 0 6px;font-size:1rem}
 .ctedit label{display:block;font-size:.88rem;margin:6px 0}
 .ctedit input,.ctedit textarea{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:1rem;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
+.verline{margin:28px 0 10px;text-align:center;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.verwarn{margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--gold-soft);font-weight:700;text-align:center}
+@media print{.verline,.verwarn{display:none}}
 .ctedit .hint{font-size:.82rem;color:var(--muted);margin:4px 0}
 .ctedit .perow{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
 .ctedit .perow label{flex:1 1 90px;margin:4px 0}
@@ -508,6 +511,7 @@ button.isbusy{opacity:.6}
       <button type="button" id="settingsBtn" hidden data-en="Settings">設定</button>
     </nav>
   </header>
+  <p class="verwarn" id="verWarn" hidden></p>
 
   <!-- 登入 -->
   <section class="login" id="loginView">
@@ -714,6 +718,7 @@ button.isbusy{opacity:.6}
     </div>
     <div class="list" id="list"></div>
   </main>
+  <p class="verline" id="verLine"></p>
 </div>
 
 <script>
@@ -961,11 +966,20 @@ const hl = (text, q) => { const t=esc(text); const k=q.trim(); if(!k || /^[\d\s(
 let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
+// 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
+const WEB_VERSION = "20261206v3", NEED_BACKEND = "20261206v3";
+// 版本比大小：20261206v3 → 日期、第幾版分開比
+const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
+const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"舊版"}`,`Web ${WEB_VERSION} | Backend ${b||"old"}`); };
+function showVer(){ const l=document.getElementById("verLine"), w=document.getElementById("verWarn"); if(l) l.textContent=verLine();
+  if(w){ w.hidden=!backendOld(); w.textContent=t(`後端需要更新：請部署最新的 Code.gs（需要 ${NEED_BACKEND} 以上）`,`Backend needs updating: please deploy the latest Code.gs (${NEED_BACKEND} or newer)`); } }
+const backendOld = () => !!(SETTINGS && SETTINGS.events && verKey(SETTINGS.backendVersion) < verKey(NEED_BACKEND));
+
 API.getSettings = async function(){
-  try{ const j=await apiGet({action:"settings"}); if(j && j.events){ SETTINGS=j; LAST.settings=Date.now(); } }catch(e){} return SETTINGS;
+  try{ const j=await apiGet({action:"settings"}); if(j && j.events){ SETTINGS=j; LAST.settings=Date.now(); } }catch(e){} showVer(); return SETTINGS;
 };
 API.saveSettings = async function(st){
-  delete st.seatsLeft;
+  delete st.seatsLeft; delete st.backendVersion;
   okOrThrow(await apiPost({action:"saveSettings", ...auth(), settings:st}));
   SETTINGS=st;
 };
@@ -1498,7 +1512,7 @@ async function enter(){
   $("settingsBtn").hidden = false; $("reportBtn").hidden = false; $("listBtn").hidden = false; $("topNav").hidden = false; $("logBtn").hidden = false; $("whoAmI").textContent = sess()?.name||"";
   // 設定和報名名單一起讀（以前是讀完設定才讀名單）；讀到之前分頁上的數字顯示「…」
   // 登入時已經一起拿到設定和名單（新版後端）：直接用，不用再等
-  if(BOOT){ const b=BOOT; BOOT=null; SETTINGS=b.settings; FEAT=b.features||[]; if($("hoBtn")) $("hoBtn").hidden=!FEAT.includes("handover"); buildFormFilter();
+  if(BOOT){ const b=BOOT; BOOT=null; SETTINGS=b.settings; FEAT=b.features||[]; showVer(); if($("hoBtn")) $("hoBtn").hidden=!FEAT.includes("handover"); buildFormFilter();
     const q1=new URLSearchParams(location.search).get("q"); if(q1 && !F.q){ F.q=q1; $("q").value=q1; $("clearQ").hidden=false; }
     ROWS=b.rows||[]; LAST.list=LAST.settings=Date.now(); LOADING=false; render(); $("q").focus(); return; }
   LOADING=true; const listP = API.list();
@@ -2872,7 +2886,7 @@ async function restoreView(){
   else if(s.v==="hoView") await openHO();
   if(s.y) setTimeout(()=>window.scrollTo(0, s.y), 50);
 }
-if(sess()) enter().then(restoreView); else showLogin();
+if(sess()) enter().then(restoreView); else { showLogin(); API.getSettings(); }   // 登入畫面也看得到版本號
 </script>
 <div id="hoPrint"></div>
 </body>

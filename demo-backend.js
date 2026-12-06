@@ -263,7 +263,7 @@ function doGet(e) {
   const p = e.parameter || {};
   try {
     switch (p.action) {
-      case "settings": { const s = getSettings_(); s.lamp.year = lampYear_(s); s.seatsLeft = seatsLeft_(s.lamp.year); return out_(s); }
+      case "settings": { const s = getSettings_(); s.lamp.year = lampYear_(s); s.seatsLeft = seatsLeft_(s.lamp.year); s.backendVersion = BACKEND_VERSION; return out_(s); }
       case "users":    return out_({ users: readUsers_().map(pub_) });
       case "login": {
         if (isLocked_(p.uid)) return out_({ ok: false, error: "locked" });
@@ -272,7 +272,7 @@ function doGet(e) {
         if (!u) return out_({ ok: false, error: "auth" });
         const res = { ok: true, user: Object.assign(pub_(u), { email: u.email, needRecv: hoCanConfirm_(u) && !u.recv }) };
         // boot：登入時順便把設定和報名名單一起帶回去，後台不用再連兩次（省好幾秒）
-        if (p.boot === "1" && !u.mustChange) { const s = getSettings_(); s.lamp.year = lampYear_(s); res.boot = { settings: s, features: FEATURES_, rows: listRows_().map(d => viewFor_(u, d)) }; }
+        if (p.boot === "1" && !u.mustChange) { const s = getSettings_(); s.lamp.year = lampYear_(s); s.backendVersion = BACKEND_VERSION; res.boot = { settings: s, features: FEATURES_, rows: listRows_().map(d => viewFor_(u, d)) }; }
         return out_(res);
       }
       case "accounts": {   // 帳號管理用：含 Email（只給能管帳號的人）
@@ -1207,6 +1207,7 @@ function getSettings_() {
 function infoUrl_(v) { const u = String(v || "").trim(); return /^https:\/\/[^\s"'<>]+$/.test(u) && u.length <= 300 ? u : ""; }
 function saveSettings_(s, me) {
   if (!s || !s.lamp || !Array.isArray(s.events)) return { ok: false, error: "bad-data" };
+  delete s.backendVersion; delete s.seatsLeft;   // 這兩個是讀的時候才加的，不存
   const old = getSettings_();
   const y = Number(s.lamp.year);
   if (!(y >= 2020 && y <= 2100)) return { ok: false, error: "year" };
@@ -1471,6 +1472,8 @@ function sheet_(name) {
 // 速度：每一次呼叫記下開始時間，回應裡帶 _ms（後端花了幾毫秒，後台 ?perf=1 看得到）；
 // 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
 let T0_ = 0, MEMO_ = {};
+// 後端版本號：每次改 Code.gs 就改這裡（日期＋當天第幾版）。後台和報名頁最下面會顯示
+const BACKEND_VERSION = "20261206v3";
 const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson"];
 const CACHE_TTL_ = 300;
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }

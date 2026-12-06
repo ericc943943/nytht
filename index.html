@@ -435,6 +435,7 @@ html.pmeasure.pdfmode .pdfmodal:not([hidden]){display:grid!important}
 }
 footer span{white-space:nowrap}
 .kiosklink{color:var(--muted);font-size:.78rem}
+.verline{color:var(--muted);font-size:.7rem;opacity:.8;font-variant-numeric:tabular-nums}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem;text-align:center}
 footer a{color:inherit}
 @media (prefers-reduced-motion:no-preference){ .panel{animation:fade .25s ease} @keyframes fade{from{opacity:.4;transform:translateY(6px)}to{opacity:1;transform:none}} }
@@ -592,7 +593,7 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
     </div>
   </main>
 
-  <footer><a href="https://www.nytht.org/" data-en="New York Hua Lian Tsu Hui Temple · www.nytht.org">紐約花蓮慈惠堂官網 www.nytht.org</a><br><span data-en="Phone: ">報名與洽詢電話：</span><span id="telNo"></span>｜<span data-en="Fax: ">傳真：</span><span id="faxNo"></span><br><span id="kioskTag" hidden data-en="Shared device: nothing is kept on this tablet">共用裝置：這台平板不保存報名資料</span> <a href="#" id="kioskLink" class="kiosklink"></a></footer>
+  <footer><a href="https://www.nytht.org/" data-en="New York Hua Lian Tsu Hui Temple · www.nytht.org">紐約花蓮慈惠堂官網 www.nytht.org</a><br><span data-en="Phone: ">報名與洽詢電話：</span><span id="telNo"></span>｜<span data-en="Fax: ">傳真：</span><span id="faxNo"></span><br><span id="kioskTag" hidden data-en="Shared device: nothing is kept on this tablet">共用裝置：這台平板不保存報名資料</span> <a href="#" id="kioskLink" class="kiosklink"></a><br><span class="verline" id="verLine"></span></footer>
 </div>
 
 <script>
@@ -723,6 +724,12 @@ const keyToForm = k => { if(k==="lamp") return ["lamp",null]; const f=FORMS_EV.f
 const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.form+"-" : "fahui-")+r.eventId;
 // 報名項目狀態：open 開放報名／paused 顯示但不能報名／hidden 不顯示（法會場次）
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
+// 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
+const WEB_VERSION = "20261206v3", NEED_BACKEND = "20261206v3";
+// 版本比大小：20261206v3 → 日期、第幾版分開比
+const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
+const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"舊版"}`,`Web ${WEB_VERSION} | Backend ${b||"old"}`); };
+const backendOld = () => !!(SETTINGS && SETTINGS.events && verKey(SETTINGS.backendVersion) < verKey(NEED_BACKEND));
 const EVENTS = () => SETTINGS.events;
 /* ---------- 跟後端溝通（沒填 submitUrl 時用示範後端，規則完全一樣） ---------- */
 // 讀資料：Google 偶爾卡住不回應（讀資料重送沒有副作用；送出報名不重送）
@@ -746,7 +753,7 @@ async function apiPost(b){
 }
 let SEATS_LEFT = {};   // 每種燈還剩幾個燈位
 async function loadSettings(){
-  try{ const st=await apiGet({action:"settings"}); if(st && st.events){ SETTINGS=st; SEATS_LEFT=st.seatsLeft||{}; } }catch(e){}
+  try{ const st=await apiGet({action:"settings"}); if(st && st.events){ SETTINGS=st; SEATS_LEFT=st.seatsLeft||{}; } }catch(e){} { const v=document.getElementById("verLine"); if(v) v.textContent=verLine(); }
 }
 const evKind = e => e && FORMS_EV.includes(e.kind) ? e.kind : "fahui";
 // 開放期間（openFrom～openTo）：還沒到＝soon（顯示「幾月幾日起開放」）、已經過了＝ended
