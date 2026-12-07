@@ -249,7 +249,7 @@ function doPost(e) {
       case "saveSettings": if (!canSettings_(me)) return out_({ ok: false, error: "auth" });
                            return out_(saveSettings_(body.settings, me));
       case "userOp":       return out_(userOp_(me, body));
-      case "hoSubmit":     return out_(hoSubmit_(me, body.keys));
+      case "hoSubmit":     return out_(hoSubmit_(me, body.keys, body.toId));
       case "hoCancel":     return out_(hoSetStatus_(me, body.id, "cancel"));
       case "hoConfirm":    return out_(hoSetStatus_(me, body.id, "confirm"));
       case "hoReject":     return out_(hoSetStatus_(me, body.id, "reject", body.note));
@@ -1386,8 +1386,8 @@ function sheet_(name) {
 // 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
 let T0_ = 0, MEMO_ = {};
 // 後端版本號：每次改 Code.gs 就改這裡（日期＋當天第幾版）。後台和報名頁最下面會顯示
-const BACKEND_VERSION = "20261206v3";
-const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson"];
+const BACKEND_VERSION = "20261206v4";
+const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson", "hoTo"];
 const CACHE_TTL_ = 300;
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function cachePut_(k, v) { try { const s = JSON.stringify(v); if (s.length < 90000) CacheService.getScriptCache().put(k, s, CACHE_TTL_); } catch (e) {} }
@@ -1402,7 +1402,7 @@ function out_(obj) {
    錢的流向：經手人收款 →（交款）堂主、副堂主確認收到 →（入帳）存進銀行。
    一筆「款」是：某一張報名表的現金，或一整張支票（支票跟著第一次收它的人走；別人用它的餘額不算多一張）。
    「交款」分頁一列一批：H 開頭是交款（待確認／已確認／已退回／已撤回／已作廢），D 開頭是入帳（已入帳／已作廢）。 */
-const HO_HEAD = ["編號", "類型", "狀態", "交款人id", "交款人", "建立時間", "建立者", "確認時間", "確認者", "現金", "支票金額", "支票張數", "明細", "備註", "確認者id"];
+const HO_HEAD = ["編號", "類型", "狀態", "交款人id", "交款人", "建立時間", "建立者", "確認時間", "確認者", "現金", "支票金額", "支票張數", "明細", "備註", "確認者id", "交給id", "交給"];
 // 交款職責（設定 → 帳號）：副堂主、財務各自能不能點收、入帳、減免，自己收的款要不要交出去
 // 點收和入帳分開：能點收但不能入帳的人，點收到的錢算在自己手上，要再交給能入帳的人
 const HO_DEFAULT = { deputyConfirm: true, deputyHand: true, deputyWaive: true, financeConfirm: false, financeHand: true, financeWaive: false };
@@ -1448,7 +1448,8 @@ function hoBatches_() {
     let items = []; try { items = JSON.parse(r[12] || "[]"); } catch (e) {}
     const iso = v => v instanceof Date ? v.toISOString() : String(v || "");
     return { row: i + 2, id: String(r[0]), type: String(r[1]), status: String(r[2]), fromId: String(r[3]), fromName: String(r[4]), createdAt: iso(r[5]), createdBy: String(r[6]),
-             doneAt: iso(r[7]), doneBy: String(r[8]), cash: Number(r[9]) || 0, check: Number(r[10]) || 0, checks: Number(r[11]) || 0, items: items, note: String(r[13] || ""), doneById: String(r[14] || "") };
+             doneAt: iso(r[7]), doneBy: String(r[8]), cash: Number(r[9]) || 0, check: Number(r[10]) || 0, checks: Number(r[11]) || 0, items: items, note: String(r[13] || ""), doneById: String(r[14] || ""),
+             toId: String(r[15] || ""), toName: String(r[16] || "") };
   });
 }
 // 目前所有的「款」和它在哪裡：held（經手人手上）、pending（交款待確認）、boss（堂主手上，未入帳）、banked（已入帳）
@@ -1476,14 +1477,15 @@ function hoItems_() {
   hoBatches_().forEach(b => b.items.forEach(it => {
     if (b.type === "入帳" && b.status === "已入帳") state[it.key] = { s: "banked", id: b.id, at: b.doneAt };
     else if (b.type === "交款" && (b.status === "已確認" || b.status === "待確認") && !(state[it.key] && state[it.key].s === "banked"))
-      state[it.key] = { s: b.status === "已確認" ? "boss" : "pending", id: b.id, at: b.status === "已確認" ? b.doneAt : b.createdAt, to: b.doneBy, toId: b.doneById };
+      state[it.key] = b.status === "已確認" ? { s: "boss", id: b.id, at: b.doneAt, to: b.doneBy, toId: b.doneById }
+                                            : { s: "pending", id: b.id, at: b.createdAt, pendTo: b.toName, pendToId: b.toId };   // 送出交款：交給誰（還沒點收）
   }));
   const byName = {}; Object.keys(users).forEach(id => { byName[users[id].name] = users[id]; });
   items.forEach(it => {
     const st = state[it.key], u = users[it.by.id];
     it.holder = it.by;   // 錢現在在誰手上
     it.state = st ? st.s : (u && !hoMustHand_(u.role, P) ? "boss" : "held");
-    if (st) { it.batch = st.id; it.stAt = st.at; if (st.to) it.to = st.to; }
+    if (st) { it.batch = st.id; it.stAt = st.at; if (st.to) it.to = st.to; if (st.pendTo) { it.pendTo = st.pendTo; it.pendToId = st.pendToId; } }
     // 點收的人不能入帳：錢算在點收的人手上，要再交出去
     if (st && st.s === "boss") {
       const c = users[st.toId] || byName[st.to];
@@ -1500,6 +1502,7 @@ function hoView_(me) {
   const users = readUsers_();
   const res = { ok: true, policy: P, canConfirm: boss, canDeposit: hoCanDeposit_(me), mustHand: hoMustHand_(me.role, P), canPolicy: me.role === "owner" || me.role === "admin",
     receivers: users.filter(u => u.active && u.id !== me.id && u.recv && hoCanConfirm_(u)).map(u => ({ id: u.id, name: u.name, role: u.role })),   // 可以當面輸入點收碼的人
+    confirmers: users.filter(u => u.active && u.id !== me.id && hoCanConfirm_(u)).map(u => ({ id: u.id, name: u.name, role: u.role })),   // 送出交款可以選的「交給誰」
     myRecv: boss ? !!(users.find(u => u.id === me.id) || {}).recv : undefined,
     // 我的款：我收的（已經被別人點收、還沒入帳的，對我來說就是「已交付」），加上我點收、還要再交出去的
     mine: items.filter(i => i.by.id === me.id || (i.state === "held" && i.holder.id === me.id))
@@ -1519,19 +1522,23 @@ function hoNewId_(prefix) {
 function hoWrite_(b) {
   const sh = hoSheet_(), s = hoSum_(b.items);
   const row = [b.id, b.type, b.status, b.fromId, b.fromName, b.createdAt ? new Date(b.createdAt) : new Date(), b.createdBy, b.doneAt ? new Date(b.doneAt) : "", b.doneBy || "", s.cash, s.check, s.checks,
-    JSON.stringify(b.items.map(i => ({ key: i.key, kind: i.kind, amount: i.amount, no: i.no, name: i.name, refs: i.refs }))), b.note || "", b.doneById || ""];
-  if (sh.getRange(1, 15).getValue() !== HO_HEAD[14]) sh.getRange(1, 15).setValue(HO_HEAD[14]).setFontWeight("bold");   // 舊的分頁補上「確認者id」欄
+    JSON.stringify(b.items.map(i => ({ key: i.key, kind: i.kind, amount: i.amount, no: i.no, name: i.name, refs: i.refs }))), b.note || "", b.doneById || "", b.toId || "", b.toName || ""];
+  [15, 16, 17].forEach(c => { if (sh.getRange(1, c).getValue() !== HO_HEAD[c - 1]) sh.getRange(1, c).setValue(HO_HEAD[c - 1]).setFontWeight("bold"); });   // 舊的分頁補上「確認者id」「交給id」「交給」欄
   if (b.row) sh.getRange(b.row, 1, 1, HO_HEAD.length).setValues([row]); else sh.appendRow(row);
   return s;
 }
 const hoMoney_ = s => "現金 $" + s.cash + "、支票 " + s.checks + " 張 $" + s.check;
 // 經手人送出交款（待確認）
-function hoSubmit_(me, keys) {
+function hoSubmit_(me, keys, toId) {
+  // 交給誰：一定要是能點收的人（舊的網頁沒有送 toId 就不指定）
+  let to = null;
+  if (toId) { to = readUsers_().find(u => u.id === String(toId)); if (!to || !to.active || to.id === me.id || !hoCanConfirm_(to)) return { ok: false, error: "auth" }; }
   const all = hoItems_(), pick = all.filter(i => (keys || []).includes(i.key));
   if (!pick.length || pick.length !== (keys || []).length) return { ok: false, error: "stale" };
   if (pick.some(i => i.holder.id !== me.id || i.state !== "held")) return { ok: false, error: "stale" };   // 只能交自己手上的
-  const b = { id: hoNewId_("H"), type: "交款", status: "待確認", fromId: me.id, fromName: me.name, createdAt: new Date().toISOString(), createdBy: me.name, items: pick };
-  const s = hoWrite_(b); audit_(me, "交款送出", b.id, hoMoney_(s));
+  const b = { id: hoNewId_("H"), type: "交款", status: "待確認", fromId: me.id, fromName: me.name, createdAt: new Date().toISOString(), createdBy: me.name, items: pick,
+              toId: to ? to.id : "", toName: to ? to.name : "" };
+  const s = hoWrite_(b); audit_(me, "交款送出", b.id, (to ? "交給" + to.name + "：" : "") + hoMoney_(s));
   return { ok: true, id: b.id };
 }
 // 堂主（或副堂主）當面收款：直接記成已確認
@@ -1571,6 +1578,7 @@ function hoHandIn_(me, b) {
   const now = new Date().toISOString(), note = "在" + me.name + "的手機上點收";
   if (!batch) batch = { id: hoNewId_("H"), type: "交款", fromId: me.id, fromName: me.name, createdAt: now, createdBy: me.name, items: pick };
   batch.status = "已確認"; batch.doneAt = now; batch.doneBy = to.name; batch.doneById = to.id; batch.note = note;
+  batch.toId = to.id; batch.toName = to.name;   // 當面點收：實際收錢的人就是交給的人
   const s = hoWrite_(batch); audit_(to, "交款點收", batch.id, me.name + "：" + hoMoney_(s) + "（" + note + "）");
   return { ok: true, id: batch.id, by: to.name };
 }
@@ -1597,6 +1605,7 @@ function hoSetStatus_(me, id, op, note) {
   if (op === "confirm" || op === "reject") {
     if (b.type !== "交款" || b.status !== "待確認") return { ok: false, error: "stale" };
     if (b.fromId === me.id) return { ok: false, error: "self" };
+    if (b.toId && b.toId !== me.id && me.role !== "owner") return { ok: false, error: "not-yours" };   // 指定交給別人的：只有那個人（或堂主）能點收、退回
     b.status = op === "confirm" ? "已確認" : "已退回"; b.doneAt = now; b.doneBy = me.name; b.doneById = me.id;
     if (op === "reject") b.note = String(note || "").trim().slice(0, 200);
     const s = hoWrite_(b); audit_(me, op === "confirm" ? "交款點收" : "交款退回", b.id, b.fromName + "：" + hoMoney_(s) + (op === "reject" && b.note ? "（" + b.note + "）" : ""));
