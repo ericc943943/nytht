@@ -182,6 +182,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .seg.tabseg[hidden]{display:none}
 .settabs{margin:6px auto 14px;max-width:520px}
 .rgroups{margin:0 0 4px}
+.acct-tabs{margin:4px 0 14px}
 @media (max-width:640px){ .seg.rgroups{flex-wrap:wrap} .seg.rgroups button{flex:1 0 25%;min-width:0;white-space:nowrap;font-size:.95rem} }   /* 手機：項目多時一列四格、自動換行 */
 .seg.settabs button{font-size:1rem;font-weight:600}
 .itemtabs{margin:4px 0 12px}
@@ -520,9 +521,9 @@ button.isbusy{opacity:.6}
     </div>
     <nav class="topnav" id="topNav" aria-label="後台頁面" hidden>
       <button type="button" id="listBtn" hidden data-en="Registrations">名單</button>
-      <button type="button" id="reportBtn" hidden data-en="Reports">報表</button>
+      <button type="button" id="reportBtn" hidden data-en="Registers">名冊</button>
       <button type="button" id="logBtn" hidden data-en="Records">紀錄</button>
-      <button type="button" id="hoBtn" hidden data-en="Hand over">交款</button>
+      <button type="button" id="hoBtn" hidden data-en="Accounts">帳務</button>
       <button type="button" id="settingsBtn" hidden data-en="Settings">設定</button>
     </nav>
   </header>
@@ -675,7 +676,8 @@ button.isbusy{opacity:.6}
   <!-- 交款與入帳：經手人把款交給堂主（堂主、副堂主點收），堂主存進銀行（入帳） -->
   <section id="hoView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Hand over payments">交款</h2>
+      <h2 data-en="Accounts">帳務</h2>
+      <div id="hoTabs"></div>
       <p class="hint" id="hoHint"></p>
       <div class="row2"><button class="btn ghost" id="hoBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
     </div>
@@ -685,8 +687,9 @@ button.isbusy{opacity:.6}
   <!-- 報表 -->
   <section id="reportView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Reports">報表</h2>
-      <div class="rlabel" data-en="Which item?">哪一個項目？</div>
+      <h2 id="rTitle" data-en="Registers">名冊</h2>
+      <div id="rAcctTabs" hidden></div>
+      <div class="rlabel" id="rGroupsLbl" data-en="Which item?">哪一個項目？</div>
       <div class="seg tabseg rgroups" id="rGroups" role="group" aria-label="項目"></div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
       <div id="rScopeWrap"><div class="rlabel" data-en="Which item's money?">哪一個項目的帳？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
@@ -2219,8 +2222,11 @@ function kindsFor(tab){
   else { const e = SETTINGS.events.find(x=>x.id===tab); ks = !e ? [] : e.kind==="huanku" ? ["huanku"] : e.kind==="lidou" ? ["lidou"] : ["lotus","chaodu","meal"].filter(k=>evHas(e,k)); }
   return ks.filter(k=>shown.includes(k));
 }
+// 帳務的分頁：交款｜收款總表（看不到總帳的人是「我收的款」）｜支票明細（管錢的人）。收款總表、支票明細用名冊頁的版面印
+const acctTabsHTML = cur => `<div class="seg tabseg acct-tabs" role="group" aria-label="${t("帳務","Accounts")}">${[["ho",t("交款","Hand over")],["money",kindsShown().find(([k])=>k==="money")?.[1]||t("收款總表","Payment summary")],...(kindsShown().some(([k])=>k==="checks")?[["checks",kindsShown().find(([k])=>k==="checks")[1]]]:[])].map(([v,nm])=>`<button type="button" data-acct="${v}" aria-pressed="${v===cur}">${esc(nm)}</button>`).join("")}</div>`;
+const acctOn = () => FEAT.includes("handover");   // 舊後端沒有交款：帳目留在名冊頁
 const rTabOf = () => isMon(R.kind) ? "money" : (R.kind==="lamp"||R.kind==="taisui") ? "lamp" : R.scope;
-const rTabs = () => [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id, evShort(e)]), ["money",t("帳目","Accounts")]].filter(([v])=>kindsFor(v).length);
+const rTabs = () => [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id, evShort(e)]), ...(acctOn()?[]:[["money",t("帳目","Accounts")]])].filter(([v])=>kindsFor(v).length);
 const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasMod(k)) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
 const kindTitle = k => k==="money"&&!canMoney() ? MY_MONEY()[1] : EN() ? RKINDS_EN[k][0] : RKINDS.find(x=>x[0]===k)[1];
 const gText = g => EN() ? genderText(g) : g==="男"?"信士":g==="女"?"信女":"";
@@ -2502,8 +2508,12 @@ function sheetTaisui(){
 function renderReport(){
   // 控制項
   if(!kindsShown().some(([k])=>k===R.kind)) R.kind="lamp";
+  R.acct = acctOn() && isMon(R.kind);   // 收款總表、支票明細：屬於帳務
   const tabs = rTabs(); let tab = rTabOf();
-  if(!tabs.some(x=>x[0]===tab)){ tab = "lamp"; R.kind = "lamp"; }
+  if(!R.acct && !tabs.some(x=>x[0]===tab)){ tab = "lamp"; R.kind = "lamp"; }
+  $("rTitle").textContent = R.acct ? t("帳務","Accounts") : t("名冊","Registers");
+  $("rAcctTabs").hidden = !R.acct; if(R.acct) $("rAcctTabs").innerHTML = acctTabsHTML(R.kind);
+  $("rGroupsLbl").hidden = R.acct; $("rGroups").hidden = R.acct;
   const gk = kindsShown().filter(([k])=>kindsFor(tab).includes(k));
   if(gk.length && !gk.some(([k])=>k===R.kind)) R.kind = gk[0][0];
   const TS = R.kind==="taisui";
@@ -2512,7 +2522,7 @@ function renderReport(){
   $("rYearWrap").hidden = !(TS || (lampInScope && yrs.length>1));
   $("rYear").innerHTML = yrs.map(y=>`<button type="button" data-ry="${y}" aria-pressed="${R.year===y}">${yearText(y)}</button>`).join("");
   $("rGroups").innerHTML = tabs.map(([v,nm])=>`<button type="button" data-rtab="${esc(v)}" aria-pressed="${v===tab}">${esc(nm)}</button>`).join("");
-  $("rKinds").hidden = gk.length<2;
+  $("rKinds").hidden = R.acct || gk.length<2;
   $("rKinds").innerHTML = gk.map(([k,nm,d])=>`<button type="button" data-rk="${k}" aria-pressed="${R.kind===k}"><b>${nm}</b><small>${d}</small></button>`).join("");
   const scopes = rScopes();
   if(scopes.length && !scopes.some(s=>s[0]===R.scope)) R.scope = scopes[0][0];
@@ -2564,7 +2574,10 @@ async function openReport(){
   HO_RPT = ho.status==="fulfilled" ? ho.value : HO_RPT;
   if(!$("reportView").hidden){ const y=window.scrollY; renderReport(); window.scrollTo(0,y); }
 }
-$("reportBtn").addEventListener("click", openReport);
+$("reportBtn").addEventListener("click", ()=>{ if(acctOn() && isMon(R.kind)) R.kind = "lamp"; openReport(); });
+// 帳務的分頁（交款頁和收款總表、支票明細上方都有）
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-acct]"); if(!b) return; const v=b.dataset.acct;
+  if(v==="ho"){ openHO(); return; } R.kind=v; R.scope="all"; R.edate=null; openReport(); });
 $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainView").hidden=false; render(); });
 // 名冊上的「看未繳清的報名」：回到名單，選好同一個項目（點燈就是同一年、同一種燈）和「未繳清」
 document.addEventListener("click", e=>{ if(!e.target.closest("[data-gounpaid]")) return;
@@ -2621,7 +2634,8 @@ async function openLog(){
 $("logBtn").addEventListener("click", openLog);
 // 上方頁面按鈕：現在在哪一頁就標起來（看哪個畫面打開著）
 const NAV_VIEW = [["listBtn","mainView"],["reportBtn","reportView"],["logBtn","logView"],["hoBtn","hoView"],["settingsBtn","settingsView"]];
-function markNav(){ NAV_VIEW.forEach(([b,v])=>{ const on=!$(v).hidden; if(on) $(b).setAttribute("aria-current","page"); else $(b).removeAttribute("aria-current"); }); }
+function markNav(){ NAV_VIEW.forEach(([b,v])=>{ const acctRpt = !$("reportView").hidden && acctOn() && isMon(R.kind);
+  const on = b==="reportBtn" ? !$(v).hidden && !acctRpt : b==="hoBtn" ? !$(v).hidden || acctRpt : !$(v).hidden; if(on) $(b).setAttribute("aria-current","page"); else $(b).removeAttribute("aria-current"); }); }
 new MutationObserver(markNav).observe(document.body, {subtree:true, attributes:true, attributeFilter:["hidden"]});
 // 上方「名單」：從哪一頁都能回到報名名單（設定頁有沒存的修改，照「回到報名名單」一樣先提醒）
 $("listBtn").addEventListener("click", ()=>{
@@ -2796,6 +2810,7 @@ function renderHO(){
 async function loadHO(keepSel){ HOERR=""; if(!keepSel) HOSEL={}; try{ HO=await API.handover(); }catch(e){ HO=null; HOERR=t("讀不到交款資料，請重新登入後再試。","Couldn't load. Please log in again."); } renderHO(); }
 async function openHO(){
   ["mainView","settingsView","reportView","logView"].forEach(id=>$(id).hidden=true); $("hoView").hidden=false; window.scrollTo(0,0);
+  $("hoTabs").innerHTML = acctTabsHTML("ho");
   HOWHO=""; HOHAND=null; HOFLASH="";
   if(HO && fresh("ho")){ renderHO(); return; }   // 兩分鐘內讀過：直接顯示
   if(!HO && HO_RPT && fresh("ho")) { HO=HO_RPT; HOSEL={}; renderHO(); return; }
