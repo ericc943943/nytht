@@ -420,7 +420,8 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 .sh-sub{font-size:.85rem;color:var(--muted)}
 .sh-sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.95rem;margin:0 0 12px}
 .sh-sum b{font-variant-numeric:tabular-nums}
-.sh-psum{margin-top:-4px}.sh-sum .sh-n{color:var(--muted)}
+.sh-part .sh-go{float:right;font-size:.85rem;font-weight:400;margin-top:2px}
+@media print{.sh-go{display:none!important}}
 .rsec{margin-top:18px}
 .rsec:first-of-type{margin-top:0}
 .rsec h3{font-size:1.15rem;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -2522,11 +2523,9 @@ function renderReport(){
   // 名冊選「全部」：已繳清的一段、未繳清的一段，分開列（各段照原本的排法）
   if(!isMon(R.kind) && !TS && !R.paidOnly && !R.unpaidOnly && rs.length){
     const part = (k, lbl) => { R[k]=true; const x=rRows(), sh=x.length?sheetOf(x):null; R[k]=false;
-      // 小標下面列這一段有幾盞燈／幾位（跟上面總計一樣的寫法），報名份數放最後、字淡一點
-      let sm = sh ? (sh.sum||"") : "";
-      if(sh && !sm && R.kind==="lamp" && LAMP_TYPES.includes(R.type)) sm = `<span>${lampDisp(R.type)} <b>${itemUnits(x,R.type)}</b> ${t("盞","")}</span>`;
-      const cnt = `<span class="sh-n">${t(`${x.length} 份報名`,`${x.length} ${pl(x.length,"registration","registrations")}`)}</span>`;
-      return `<h3 class="sh-part${k==="unpaidOnly"?" unp":""}">${lbl}</h3>${sh?`<div class="sh-sum sh-psum">${sm}${cnt}</div>${sh.body}`:`<p class="none">${t("沒有","None")}</p>`}`; };
+      // 未繳清那一段：小標旁邊放「看未繳清的報名」，按了回到名單、篩選好未繳清（列印時不出現）
+      const go = k==="unpaidOnly" && x.length ? `<button type="button" class="linkbtn sh-go" data-gounpaid="1">${t("看未繳清的報名 →","See unpaid registrations →")}</button>` : "";
+      return `<h3 class="sh-part${k==="unpaidOnly"?" unp":""}">${lbl}${go}</h3>${sh?sh.body:`<p class="none">${t("沒有","None")}</p>`}`; };
     s.body = part("paidOnly", t("已繳清","Paid in full")) + part("unpaidOnly", t("未繳清","Not paid in full"));
   }
   const now = new Date();
@@ -2553,6 +2552,13 @@ async function openReport(){
 }
 $("reportBtn").addEventListener("click", openReport);
 $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainView").hidden=false; render(); });
+// 名冊上的「看未繳清的報名」：回到名單，選好同一個項目（點燈就是同一年、同一種燈）和「未繳清」
+document.addEventListener("click", e=>{ if(!e.target.closest("[data-gounpaid]")) return;
+  F.form = R.kind==="lamp" ? "lamp" : (R.scope && R.scope!=="all" ? R.scope : "all");
+  F.year = R.kind==="lamp" ? R.year : null; F.item = R.kind==="lamp" && LAMP_TYPES.includes(R.type) ? R.type : "all";
+  F.date = null; F.paid = "unpaid"; F.q = ""; $("q").value = ""; $("clearQ").hidden = true; confirming = null;
+  document.querySelectorAll("#segPaid button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.paid==="unpaid"));
+  $("reportView").hidden=true; $("mainView").hidden=false; render(); window.scrollTo(0,0); });
 
 /* ================= 紀錄 ================= */
 // 報名處理紀錄：從每筆報名的處理紀錄整理出來（堂主、財務看全部；其他人只看自己經手的）。帳號與設定紀錄：後端「紀錄」分頁
