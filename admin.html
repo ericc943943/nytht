@@ -520,10 +520,10 @@ button.isbusy{opacity:.6}
       <div class="tr"><span class="paidby" id="whoAmI"></span><button class="pillbtn" id="logoutBtn" type="button" hidden data-en="Log out">登出</button></div>
     </div>
     <nav class="topnav" id="topNav" aria-label="後台頁面" hidden>
-      <button type="button" id="listBtn" hidden data-en="Registrations">名單</button>
+      <button type="button" id="listBtn" hidden data-en="Registrations">報名</button>
       <button type="button" id="reportBtn" hidden data-en="Registers">名冊</button>
-      <button type="button" id="logBtn" hidden data-en="Records">紀錄</button>
       <button type="button" id="hoBtn" hidden data-en="Accounts">帳務</button>
+      <button type="button" id="logBtn" hidden data-en="Records">紀錄</button>
       <button type="button" id="settingsBtn" hidden data-en="Settings">設定</button>
     </nav>
   </header>
@@ -656,7 +656,7 @@ button.isbusy{opacity:.6}
         <p class="pwmsg" id="rcMsg" role="status"></p>
       </div></div>
      </div>
-      <button class="btn ghost" id="backBtn" type="button" data-en="Back to registrations">回到報名名單</button>
+      <button class="btn ghost" id="backBtn" type="button" data-en="Back to registrations">回到報名</button>
     </div>
   </section>
 
@@ -668,7 +668,7 @@ button.isbusy{opacity:.6}
       <div class="rlabel" data-en="Which records?">要看哪一種？</div>
       <div class="subtabs" id="logTabs" role="group" aria-label="紀錄種類"></div>
       <div id="logKindsWrap"><div class="subtabs" id="logKinds" role="group" aria-label="動作"></div></div>
-      <div class="row2"><button class="btn ghost" id="logBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
+      <div class="row2"><button class="btn ghost" id="logBack" type="button" data-en="Back to registrations">回到報名</button></div>
     </div>
     <div id="logList" class="loglist"></div>
   </section>
@@ -679,7 +679,7 @@ button.isbusy{opacity:.6}
       <h2 data-en="Accounts">帳務</h2>
       <div id="hoTabs"></div>
       <p class="hint" id="hoHint"></p>
-      <div class="row2"><button class="btn ghost" id="hoBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
+      <div class="row2"><button class="btn ghost" id="hoBack" type="button" data-en="Back to registrations">回到報名</button></div>
     </div>
     <div id="hoBody" class="hobody"></div>
   </section>
@@ -702,7 +702,7 @@ button.isbusy{opacity:.6}
         <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (paid and unpaid listed separately)">全部（已繳、未繳分開列）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
       <div id="rDateWrap"><div class="rlabel" data-en="Only payments received on one day? <span class=&quot;hint&quot;>(leave blank for all days)</span>">只看某一天收的款？<span class="hint">（不選就是全部）</span></div>
         <div class="rdate"><input type="date" id="rDate" aria-label="收款日期"><button class="btn ghost small" id="rToday" type="button" data-en="Today">今天</button><button class="btn ghost small" id="rDateClr" type="button" data-en="All dates">全部日期</button></div></div>
-      <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to registrations">回到報名名單</button></div>
+      <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to registrations">回到報名</button></div>
     </div>
     <div class="sheet" id="sheet"></div>
   </section>
@@ -2082,7 +2082,7 @@ async function openSettings(){
 }
 $("settingsBtn").addEventListener("click", openSettings);
 $("backBtn").addEventListener("click", ()=>{
-  if(itemsDirty() && !SETUI.warned){ SETUI.warned=true; SETUI.tab="items"; renderSetTabs(); $("itemsMsg").textContent=t("報名項目改了還沒儲存。要放棄修改，再按一次「回到報名名單」。","Registration settings have unsaved changes. To discard them, press \"Back to registrations\" again."); $("itemsMsg").className="pwmsg bad"; $("itemsSave").scrollIntoView({block:"center"}); return; }
+  if(itemsDirty() && !SETUI.warned){ SETUI.warned=true; SETUI.tab="items"; renderSetTabs(); $("itemsMsg").textContent=t("報名項目改了還沒儲存。要放棄修改，再按一次「回到報名」。","Registration settings have unsaved changes. To discard them, press \"Back to registrations\" again."); $("itemsMsg").className="pwmsg bad"; $("itemsSave").scrollIntoView({block:"center"}); return; }
   $("settingsView").hidden=true; $("mainView").hidden=false; });
 const pinOK = p => /^\d{4,8}$/.test(p);
 const uMsg=(t,ok)=>{ $("usersMsg").textContent=t; $("usersMsg").className="pwmsg "+(ok?"ok":"bad"); };
@@ -2637,7 +2637,7 @@ const NAV_VIEW = [["listBtn","mainView"],["reportBtn","reportView"],["logBtn","l
 function markNav(){ NAV_VIEW.forEach(([b,v])=>{ const acctRpt = !$("reportView").hidden && acctOn() && isMon(R.kind);
   const on = b==="reportBtn" ? !$(v).hidden && !acctRpt : b==="hoBtn" ? !$(v).hidden || acctRpt : !$(v).hidden; if(on) $(b).setAttribute("aria-current","page"); else $(b).removeAttribute("aria-current"); }); }
 new MutationObserver(markNav).observe(document.body, {subtree:true, attributes:true, attributeFilter:["hidden"]});
-// 上方「名單」：從哪一頁都能回到報名名單（設定頁有沒存的修改，照「回到報名名單」一樣先提醒）
+// 上方「報名」：從哪一頁都能回到報名（設定頁有沒存的修改，照「回到報名」一樣先提醒）
 $("listBtn").addEventListener("click", ()=>{
   if(!$("settingsView").hidden){ $("backBtn").click(); if(!$("settingsView").hidden) return; }
   ["reportView","logView","hoView"].forEach(id=>$(id).hidden=true); $("mainView").hidden=false; render(); window.scrollTo(0,0);
