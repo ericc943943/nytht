@@ -1,6 +1,7 @@
 # 手冊截圖用的示範後端：原本的 seed 之外，加禮斗、法會、還祿庫（天赦日每位固定價）的範例
 import re,sys
-root='/home/claude/nytht/'
+import os
+root=os.path.dirname(os.path.abspath(__file__))+'/../../'
 b=open(root+'backend/build-demo.py',encoding='utf-8').read()
 shell=b.split("shell = r'''",1)[1].split("'''\n\nout =",1)[0]
 extra=r'''
@@ -8,6 +9,7 @@ extra=r'''
     const st=getSettings_(); st.events.forEach(e=>{ e.status="open"; e.openFrom="2026-01-01"; e.openTo="2027-12-31"; });
     const ev=id=>st.events.find(e=>e.id===id);
     ev("2027-spring-lidou").start="2027-03-20"; ev("2027-zhongyuan").start="2027-08-20"; ev("tianshe-huanku").start="2027-01-14"; ev("2027-autumn-lidou").status="hidden"; ev("kaitianmen-huanku").status="hidden";
+    st.handover = { deputyConfirm:true, financeConfirm:true };   // 手冊照堂裡的設定：財務可以點收，副堂主、財務都不能入帳
     const sv=saveSettings_(st, adm); if(!sv.ok) throw new Error("settings "+JSON.stringify(sv));
     const dou=submit_({ form:"lidou", eventId:"2027-spring-lidou", formTitle:"", note:"", lang:"zh", contact:{ name:"林美玲", phone:"(718) 555-0611", address:"範例地址" },
       dou:[{ name:"林美玲", gender:"女", birth:B(1968,2,14,"午"), dou:["瑤池金母斗","平安斗"] }, { name:"張志豪", gender:"男", birth:B(1965,9,1), dou:["五路財神斗"] }] });
@@ -25,6 +27,6 @@ extra=r'''
 mark='    // 示範版的核對碼固定'
 assert mark in shell
 shell=shell.replace(mark, extra+mark,1)
-shell=shell.replace('"tsuhui-demo-v10"','"tsuhui-demo-manual-1"')
+shell=shell.replace('"tsuhui-demo-v12"','"tsuhui-demo-manual-1"')
 js=shell.replace("/*__CODE__*/",open(root+'backend/Code.gs',encoding='utf-8').read())
 open('./demo-manual.js','w',encoding='utf-8').write(js)

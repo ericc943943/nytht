@@ -1,0 +1,111 @@
+# 管理手冊截圖（2026/12/7 新介面）。用法同 shots_v.py：python3 shots_a.py → out_a/*.png
+import asyncio, os
+from playwright.async_api import async_playwright
+LUNAR = open('node_modules/lunar-javascript/lunar.js').read()
+OUT = 'out_a'; os.makedirs(OUT, exist_ok=True)
+URL = "file://" + os.path.abspath("admin-demo.html")
+
+async def main():
+  async with async_playwright() as p:
+    b = await p.chromium.launch(); ctx = await b.new_context(viewport={'width': 380, 'height': 2600}, device_scale_factor=2); pg = await ctx.new_page()
+    await pg.route("**/lunar.js", lambda r: r.fulfill(body=LUNAR, content_type="application/javascript"))
+    pg.on("dialog", lambda d: asyncio.ensure_future(d.accept())); pg.on("pageerror", lambda e: print("PAGEERR", e))
+    first = lambda: pg.locator("article.card").first
+    async def login(who, pin):
+        await pg.goto(URL); await pg.wait_for_timeout(900)
+        if await pg.locator("#logoutBtn").is_visible(): await pg.click("#logoutBtn"); await pg.wait_for_timeout(500)
+        await pg.click(f"#whoList button:has-text('{who}')"); await pg.fill("#pw", pin); await pg.click("#loginBtn"); await pg.wait_for_timeout(1000)
+        em = pg.locator("input[placeholder='name@example.com']:visible")
+        if await em.count(): await em.fill("demo@example.com"); await pg.locator("#mailStep button:visible").first.click(); await pg.wait_for_timeout(1000)
+    async def search(q): await pg.fill("#q", q); await pg.wait_for_timeout(350)
+    async def pay(check=None, amt=None):
+        c = first(); await c.locator("[data-ask=pay]").click(); await pg.wait_for_timeout(200)
+        if amt: await pg.fill("#payAmt", str(amt))
+        if check:
+            await c.locator("[data-pm=check]").click(); await pg.wait_for_timeout(200)
+            await pg.fill("#ckName", check[0]); await pg.fill("#ckNo", check[1]); await pg.fill("#ckAmt", str(check[2])); await pg.locator("#ckAmt").press("Tab"); await pg.wait_for_timeout(300)
+        await c.locator("[data-do=pay]").click(); await pg.wait_for_timeout(500)
+    async def shot(sel, name):
+        l = pg.locator(sel).first; await l.scroll_into_view_if_needed(); await l.screenshot(path=f"{OUT}/{name}.png")
+    async def part(sel, name, pad=10):
+        c = first(); await c.scroll_into_view_if_needed(); cb = await c.bounding_box(); e = await c.locator(sel).first.bounding_box()
+        await pg.screenshot(path=f"{OUT}/{name}.png", clip={'x': cb['x'], 'y': e['y'] - pad, 'width': cb['width'], 'height': cb['y'] + cb['height'] - e['y'] + pad})
+    # 義工王師姐：收兩筆，送出交款給堂主
+    await login("王師姐", "1234")
+    await search("黃志明"); await pay(check=("HUANG ZHI MING", "221", 500))
+    await search("黃美華"); await pay()
+    await search("")
+    await pg.click("#hoBtn"); await pg.wait_for_timeout(800)
+    await pg.locator("#hoBody [data-hdo=submit]").click(); await pg.wait_for_timeout(300)
+    await pg.locator(".hohand [data-hrecv]").first.click(); await pg.wait_for_timeout(200)
+    await pg.locator("[data-hdo=sendok]").click(); await pg.wait_for_timeout(900)
+    # 義工李師兄：收一筆現金，不交
+    await login("李師兄", "5678")
+    await search("林美玲"); await pay(amt=1000); await search("")
+    # 堂主
+    await login("堂主", "6666")
+    # 卡片：修改這一位、減免、更多
+    await search("陳惠君"); c = first()
+    await c.scroll_into_view_if_needed(); await c.screenshot(path=f"{OUT}/card_admin.png")
+    mo = first().locator(".more summary")
+    print("more", await mo.count())
+    if await mo.count(): await mo.click(); await pg.wait_for_timeout(200); await part(".foot", "card_more_admin"); await mo.click()
+    await c.locator(".pedit").first.click(); await pg.wait_for_timeout(300)
+    await first().screenshot(path=f"{OUT}/edit_person.png")
+    await search("x"); await search("陳惠君")
+    await first().locator("[data-ask=waive]").click(); await pg.wait_for_timeout(300)
+    await pg.fill("#wvAmt", "8"); await pg.fill("#wvWhy", "堂主同意少收")
+    await first().screenshot(path=f"{OUT}/waive.png")
+    await first().locator("[data-do=waive]").click(); await pg.wait_for_timeout(500)
+    await part(".foot", "waived")
+    await search("")
+    # 帳務
+    await pg.click("#hoBtn"); await pg.wait_for_timeout(900)
+    await shot("#hoView .acct-tabs", "acct_tabs")
+    await shot("#hoBody .hocard.pend", "ho_pend")
+    await pg.click("#hoBody [data-hwho]:has-text('李師兄')"); await pg.wait_for_timeout(300)
+    await shot("#hoBody .hocard:has([data-hwho])", "ho_direct")
+    await pg.click("#hoBody [data-hdo=confirm]"); await pg.wait_for_timeout(900)
+    await shot("#hoBody .hocard:has([data-hdo=deposit])", "ho_bank")
+    await pg.set_viewport_size({'width': 600, 'height': 2600}); await pg.wait_for_timeout(200)
+    await shot("#hoBody .hocard:has(.hotable)", "ho_where")
+    await pg.set_viewport_size({'width': 820, 'height': 2600}); await pg.wait_for_timeout(200)
+    await pg.locator("#hoTabs [data-acct=money]").click(); await pg.wait_for_timeout(800)
+    bb = await pg.locator("#sheet").bounding_box()
+    await pg.screenshot(path=f"{OUT}/rep_money.png", clip={'x': bb['x'], 'y': bb['y'], 'width': bb['width'], 'height': min(bb['height'], 1500)})
+    ck = pg.locator("#reportView [data-acct=checks]")
+    if await ck.count():
+        await ck.click(); await pg.wait_for_timeout(800)
+        bb = await pg.locator("#sheet").bounding_box()
+        await pg.screenshot(path=f"{OUT}/rep_checks.png", clip={'x': bb['x'], 'y': bb['y'], 'width': bb['width'], 'height': min(bb['height'], 1200)})
+    await pg.set_viewport_size({'width': 380, 'height': 2600}); await pg.wait_for_timeout(200)
+    await shot("#reportView .acct-tabs", "acct_tabs_money")
+    # 紀錄
+    await pg.set_viewport_size({'width': 600, 'height': 2600})
+    await pg.click("#logBtn"); await pg.wait_for_timeout(800)
+    tabs = pg.locator("#logTabs [data-lt]")
+    if await tabs.count() > 1: await tabs.nth(1).click(); await pg.wait_for_timeout(600)
+    await pg.locator("#logView").screenshot(path=f"{OUT}/log_audit.png")
+    # 設定
+    await pg.set_viewport_size({'width': 820, 'height': 2600})
+    await pg.click("#settingsBtn"); await pg.wait_for_timeout(900)
+    await shot("#setTabs", "set_tabs")
+    await shot("#setItemsBox .pwcard", "set_lamp")
+    print("evRows html", await pg.evaluate("document.getElementById('evRows').innerHTML.length"), await pg.evaluate("getComputedStyle(document.getElementById('setItemsBox')).display"))
+    rows = pg.locator("#evRows .evrow"); n = await rows.count(); print("evrows", n)
+    for i in range(n):
+        r = rows.nth(i); await r.scroll_into_view_if_needed(); bb = await r.bounding_box()
+        await pg.screenshot(path=f"{OUT}/set_ev{i}.png", clip={'x': bb['x'], 'y': bb['y'], 'width': bb['width'], 'height': min(bb['height'], 1150)})
+    await shot("#itemsSave", "set_save")
+    await pg.click("#setTabs [data-stab=users]"); await pg.wait_for_timeout(500)
+    await shot("#userRows", "users")
+    await pg.click("#userRows [data-act=edit] >> nth=1"); await pg.wait_for_timeout(300)
+    await shot("#userRows .urow:has(.uedit)", "user_edit")
+    await pg.click("#userRows [data-act=close]"); await pg.wait_for_timeout(300)
+    await shot("#setUsersBox .pwcard:has(#nuName), #setUsersBox .pwcard", "user_new")
+    await pg.set_viewport_size({'width': 380, 'height': 2600}); await pg.wait_for_timeout(200)
+    await shot(".hopol", "ho_policy")
+    await pg.click("#setTabs [data-stab=mine]"); await pg.wait_for_timeout(500)
+    await shot("#recvBox", "recv")
+    await b.close()
+asyncio.run(main())

@@ -54,6 +54,8 @@ button,input,select{font:inherit;color:inherit}
 .topnav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:12px}
 .topnav[hidden]{display:none}
 .topnav button{border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 4px;font:inherit;font-weight:700;cursor:pointer;color:inherit}
+html[lang="en"] .topnav{gap:5px}
+html[lang="en"] .topnav button{font-size:.8em;padding:10px 2px;letter-spacing:-.01em;white-space:nowrap}   /* 英文字長，手機上五顆才放得下 */
 .topnav button[aria-current="page"]{background:#356D82;border-color:#356D82;color:#fff}
 .toprow .brand h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}   /* 「後台」字只給螢幕閱讀器，畫面上 LOGO 置中 */
 @media (max-width:600px){ .toprow{grid-template-columns:1fr 1fr;grid-template-areas:"logo logo" "tl tr";row-gap:8px} .toprow .brand{grid-area:logo} .toprow .tl{grid-area:tl} .toprow .tr{grid-area:tr} }
@@ -520,9 +522,9 @@ button.isbusy{opacity:.6}
       <div class="tr"><span class="paidby" id="whoAmI"></span><button class="pillbtn" id="logoutBtn" type="button" hidden data-en="Log out">登出</button></div>
     </div>
     <nav class="topnav" id="topNav" aria-label="後台頁面" hidden>
-      <button type="button" id="listBtn" hidden data-en="Registrations">報名</button>
-      <button type="button" id="reportBtn" hidden data-en="Registers">名冊</button>
-      <button type="button" id="hoBtn" hidden data-en="Accounts">帳務</button>
+      <button type="button" id="listBtn" hidden data-en="Signups">報名</button>
+      <button type="button" id="reportBtn" hidden data-en="Lists">名冊</button>
+      <button type="button" id="hoBtn" hidden data-en="Money">帳務</button>
       <button type="button" id="logBtn" hidden data-en="Records">紀錄</button>
       <button type="button" id="settingsBtn" hidden data-en="Settings">設定</button>
     </nav>
@@ -656,7 +658,7 @@ button.isbusy{opacity:.6}
         <p class="pwmsg" id="rcMsg" role="status"></p>
       </div></div>
      </div>
-      <button class="btn ghost" id="backBtn" type="button" data-en="Back to registrations">回到報名</button>
+      <button class="btn ghost" id="backBtn" type="button" data-en="Back to signups">回到報名</button>
     </div>
   </section>
 
@@ -668,7 +670,7 @@ button.isbusy{opacity:.6}
       <div class="rlabel" data-en="Which records?">要看哪一種？</div>
       <div class="subtabs" id="logTabs" role="group" aria-label="紀錄種類"></div>
       <div id="logKindsWrap"><div class="subtabs" id="logKinds" role="group" aria-label="動作"></div></div>
-      <div class="row2"><button class="btn ghost" id="logBack" type="button" data-en="Back to registrations">回到報名</button></div>
+      <div class="row2"><button class="btn ghost" id="logBack" type="button" data-en="Back to signups">回到報名</button></div>
     </div>
     <div id="logList" class="loglist"></div>
   </section>
@@ -676,10 +678,10 @@ button.isbusy{opacity:.6}
   <!-- 交款與入帳：經手人把款交給堂主（堂主、副堂主點收），堂主存進銀行（入帳） -->
   <section id="hoView" hidden>
     <div class="rpt-ctl">
-      <h2 data-en="Accounts">帳務</h2>
+      <h2 data-en="Money">帳務</h2>
       <div id="hoTabs"></div>
       <p class="hint" id="hoHint"></p>
-      <div class="row2"><button class="btn ghost" id="hoBack" type="button" data-en="Back to registrations">回到報名</button></div>
+      <div class="row2"><button class="btn ghost" id="hoBack" type="button" data-en="Back to signups">回到報名</button></div>
     </div>
     <div id="hoBody" class="hobody"></div>
   </section>
@@ -687,7 +689,7 @@ button.isbusy{opacity:.6}
   <!-- 報表 -->
   <section id="reportView" hidden>
     <div class="rpt-ctl">
-      <h2 id="rTitle" data-en="Registers">名冊</h2>
+      <h2 id="rTitle" data-en="Lists">名冊</h2>
       <div id="rAcctTabs" hidden></div>
       <div class="rlabel" id="rGroupsLbl" data-en="Which item?">哪一個項目？</div>
       <div class="seg tabseg rgroups" id="rGroups" role="group" aria-label="項目"></div>
@@ -702,7 +704,7 @@ button.isbusy{opacity:.6}
         <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (paid and unpaid listed separately)">全部（已繳、未繳分開列）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
       <div id="rDateWrap"><div class="rlabel" data-en="Only payments received on one day? <span class=&quot;hint&quot;>(leave blank for all days)</span>">只看某一天收的款？<span class="hint">（不選就是全部）</span></div>
         <div class="rdate"><input type="date" id="rDate" aria-label="收款日期"><button class="btn ghost small" id="rToday" type="button" data-en="Today">今天</button><button class="btn ghost small" id="rDateClr" type="button" data-en="All dates">全部日期</button></div></div>
-      <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to registrations">回到報名</button></div>
+      <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to signups">回到報名</button></div>
     </div>
     <div class="sheet" id="sheet"></div>
   </section>
@@ -986,7 +988,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261206v6", NEED_BACKEND = "20261206v4";
+const WEB_VERSION = "20261207v1", NEED_BACKEND = "20261206v4";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -1481,7 +1483,7 @@ function ckPlanHTML(r){
   const left = m ? m.left : num(confirming.checkAmount);
   const same = c => `<button class="btn ghost small" type="button" data-cksame="${esc(c.name)}">${t("是同一張","Same check")}</button>`;
   let html = "";
-  if(m) html += `<div>${m.byCode?`<b>${t("核對碼正確。","Code accepted.")}</b>`:""}${t(`#${no} 已登記：${money(m.amount)}，已用 ${money(m.amount-m.left)}，餘額 <b>${money(m.left)}</b>`,`#${no} on file: ${money(m.amount)}, ${money(m.amount-m.left)} used, balance <b>${money(m.left)}</b>`)}${m.note?`<b class="unp">${t(`（多的已記為「${esc(m.note)}」）`,` (extra recorded as "${esc(m.note)}")`)}</b>`:""}</div>`;
+  if(m) html += `<div>${m.byCode?`<b>${t("核對碼正確。","Code accepted. ")}</b>`:""}${t(`#${no} 已登記：${money(m.amount)}，已用 ${money(m.amount-m.left)}，餘額 <b>${money(m.left)}</b>`,`#${no} on file: ${money(m.amount)}, ${money(m.amount-m.left)} used, balance <b>${money(m.left)}</b>`)}${m.note?`<b class="unp">${t(`（多的已記為「${esc(m.note)}」）`,` (extra recorded as "${esc(m.note)}")`)}</b>`:""}</div>`;
   else if(ckOther()){ const o=ckOther();
     html += `<div><b class="unp">${ o.code==="nocode" ? t("這張支票已登記過，餘額請財務或堂主處理。","This check is already on file. Please ask finance or the temple head to use its balance.")
       : o.code==="locked" ? t("核對碼錯太多次，請財務或堂主處理。","Too many wrong codes. Please ask finance or the temple head.")
@@ -1754,7 +1756,7 @@ function renderItems(){
   $("evEmpty").hidden = lampTab || shown.length>0; $("evEmpty").textContent = t("目前沒有這一類的項目。","No items of this type yet.");
   $("evRows").innerHTML = shown.map(([e,i])=>{ const ku=e.kind==="huanku", used=ROWS.some(r=>r.eventId===e.id), P=Object.assign({bundle:8,lotus:80},e.price||{}); return `<div class="evrow">
       <label for="evn${i}"><b>${t("名稱","Name")}</b>${e.builtin?` <span class="hint">${e.id==="tianshe-huanku"?t("（每年固定的項目，名稱不能改；每次天赦日改日期和開放期間）","(held every year; name fixed. Change the date for each Tian She Ri)"):t("（每年固定的項目，名稱不能改）","(held every year; name fixed)")}</span>`:EN()?' <span class="hint">(in Chinese; shown on the signup page)</span>':""}</label><input id="evn${i}" data-ev="${i}" data-f="name" value="${esc(e.name)}"${e.builtin?" readonly":""}>
-      <label for="evh${i}"><b>${t("簡稱","Short name")}</b> <span class="hint">${e.builtin?t("（後台分頁、報表用，最多 8 個字；不填就用預設）","(for tabs and reports; up to 8 characters; leave blank for the default)"):t("（必填，後台分頁、報表用，最多 8 個字）","(required; for tabs and reports; up to 8 characters)")}</span></label><input id="evh${i}" data-ev="${i}" data-f="short" maxlength="8" placeholder="${esc((EV_SHORT[e.id]&&EV_SHORT[e.id][0])||t("例：天公法會","e.g. 天公法會"))}" value="${esc(e.short||"")}">
+      <label for="evh${i}"><b>${t("簡稱","Short name")}</b> <span class="hint">${e.builtin?t("（後台分頁、名冊用，最多 8 個字；不填就用預設）","(for tabs and lists; up to 8 characters; leave blank for the default)"):t("（必填，後台分頁、報表用，最多 8 個字）","(required; for tabs and reports; up to 8 characters)")}</span></label><input id="evh${i}" data-ev="${i}" data-f="short" maxlength="8" placeholder="${esc((EV_SHORT[e.id]&&EV_SHORT[e.id][0])||t("例：天公法會","e.g. 天公法會"))}" value="${esc(e.short||"")}">
       ${e.builtin?`<p class="hint" style="margin:0">${t(`報名編號開頭：<b>${evLetter(e)}</b>（例：${evLetter(e)}261203-001）`,`Reference numbers start with <b>${evLetter(e)}</b>`)}</p>`:`<label for="evl${i}"><b>${t("編號字母","Reference letter")}</b> <span class="hint">${t("（必填，一個英文字母，這一項的報名編號用它開頭，例：天公生填 Y。L、D、F、H、S、K、M，燈號的 G、W、C、T，還有 I、O 不能用）","(required, one letter used at the start of reference numbers, e.g. Y; L D F H S K M G W C T I O can't be used)")}</span></label><input id="evl${i}" data-ev="${i}" data-f="letter" maxlength="1" style="width:5em;text-transform:uppercase" value="${esc(e.letter||"")}" placeholder="Y">`}
       ${evDateHTML(e,i)}
       ${evTimeHTML(e,i)}
@@ -1878,7 +1880,7 @@ async function saveItemsAll(){
       if(why){ SETUI.kind=evKindOf(e); SETUI.ev=e.id; renderItems(); m.textContent=`「${evShort(e)}」：${why}`; m.className="pwmsg bad"; const f=document.getElementById("evl"+DRAFT.events.indexOf(e)); if(f){ f.scrollIntoView({block:"center"}); f.focus(); } return; }
       used[L]=e; } }
   { const ns=DRAFT.events.find(e=>!e.builtin && !(e.short||"").trim());   // 自己新增的項目一定要有簡稱（內建的有預設）
-    if(ns){ SETUI.kind=evKindOf(ns); SETUI.ev=ns.id; renderItems(); m.textContent=t("自己新增的項目請填簡稱（最多 8 個字），後台分頁和報表會用。","Please enter a short name (up to 8 characters) for items you added."); m.className="pwmsg bad"; document.getElementById("evh"+DRAFT.events.indexOf(ns))?.focus(); return; } }
+    if(ns){ SETUI.kind=evKindOf(ns); SETUI.ev=ns.id; renderItems(); m.textContent=t("自己新增的項目請填簡稱（最多 8 個字），後台分頁和名冊會用。","Please enter a short name (up to 8 characters) for items you added."); m.className="pwmsg bad"; document.getElementById("evh"+DRAFT.events.indexOf(ns))?.focus(); return; } }
   // 報名內容：檢查，再換算成原本的 kind／price（報名頁、後端照舊用）
   { const num = v => String(v??"").trim()!=="" && Number(v)>=0;
     for(const e of DRAFT.events.filter(x=>x.mods)){ const M=e.mods, ix=DRAFT.events.indexOf(e);
@@ -2223,10 +2225,10 @@ function kindsFor(tab){
   return ks.filter(k=>shown.includes(k));
 }
 // 帳務的分頁：交款｜收款總表（看不到總帳的人是「我收的款」）｜支票明細（管錢的人）。收款總表、支票明細用名冊頁的版面印
-const acctTabsHTML = cur => `<div class="seg tabseg acct-tabs" role="group" aria-label="${t("帳務","Accounts")}">${[["ho",t("交款","Hand over")],["money",kindsShown().find(([k])=>k==="money")?.[1]||t("收款總表","Payment summary")],...(kindsShown().some(([k])=>k==="checks")?[["checks",kindsShown().find(([k])=>k==="checks")[1]]]:[])].map(([v,nm])=>`<button type="button" data-acct="${v}" aria-pressed="${v===cur}">${esc(nm)}</button>`).join("")}</div>`;
+const acctTabsHTML = cur => `<div class="seg tabseg acct-tabs" role="group" aria-label="${t("帳務","Money")}">${[["ho",t("交款","Hand over")],["money",kindsShown().find(([k])=>k==="money")?.[1]||t("收款總表","Payment summary")],...(kindsShown().some(([k])=>k==="checks")?[["checks",kindsShown().find(([k])=>k==="checks")[1]]]:[])].map(([v,nm])=>`<button type="button" data-acct="${v}" aria-pressed="${v===cur}">${esc(nm)}</button>`).join("")}</div>`;
 const acctOn = () => FEAT.includes("handover");   // 舊後端沒有交款：帳目留在名冊頁
 const rTabOf = () => isMon(R.kind) ? "money" : (R.kind==="lamp"||R.kind==="taisui") ? "lamp" : R.scope;
-const rTabs = () => [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id, evShort(e)]), ...(acctOn()?[]:[["money",t("帳目","Accounts")]])].filter(([v])=>kindsFor(v).length);
+const rTabs = () => [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id, evShort(e)]), ...(acctOn()?[]:[["money",t("帳目","Money")]])].filter(([v])=>kindsFor(v).length);
 const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasMod(k)) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
 const kindTitle = k => k==="money"&&!canMoney() ? MY_MONEY()[1] : EN() ? RKINDS_EN[k][0] : RKINDS.find(x=>x[0]===k)[1];
 const gText = g => EN() ? genderText(g) : g==="男"?"信士":g==="女"?"信女":"";
@@ -2511,7 +2513,7 @@ function renderReport(){
   R.acct = acctOn() && isMon(R.kind);   // 收款總表、支票明細：屬於帳務
   const tabs = rTabs(); let tab = rTabOf();
   if(!R.acct && !tabs.some(x=>x[0]===tab)){ tab = "lamp"; R.kind = "lamp"; }
-  $("rTitle").textContent = R.acct ? t("帳務","Accounts") : t("名冊","Registers");
+  $("rTitle").textContent = R.acct ? t("帳務","Money") : t("名冊","Lists");
   $("rAcctTabs").hidden = !R.acct; if(R.acct) $("rAcctTabs").innerHTML = acctTabsHTML(R.kind);
   $("rGroupsLbl").hidden = R.acct; $("rGroups").hidden = R.acct;
   const gk = kindsShown().filter(([k])=>kindsFor(tab).includes(k));
