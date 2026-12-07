@@ -1405,12 +1405,12 @@ function out_(obj) {
 const HO_HEAD = ["編號", "類型", "狀態", "交款人id", "交款人", "建立時間", "建立者", "確認時間", "確認者", "現金", "支票金額", "支票張數", "明細", "備註", "確認者id", "交給id", "交給"];
 // 交款職責（設定 → 帳號）：副堂主、財務各自能不能點收、入帳、減免，自己收的款要不要交出去
 // 點收和入帳分開：能點收但不能入帳的人，點收到的錢算在自己手上，要再交給能入帳的人
-const HO_DEFAULT = { deputyConfirm: true, deputyHand: true, deputyWaive: true, financeConfirm: false, financeHand: true, financeWaive: false };
+const HO_DEFAULT = { deputyConfirm: true, deputyDeposit: false, deputyHand: true, deputyWaive: true, financeConfirm: false, financeDeposit: false, financeHand: true, financeWaive: false };
 const HO_KEYS = ["deputyConfirm", "deputyDeposit", "deputyHand", "deputyWaive", "financeConfirm", "financeDeposit", "financeHand", "financeWaive"];
 const hoPolicyOf_ = s => {
   const P = Object.assign({}, HO_DEFAULT, (s && s.handover) || {});
   ["deputy", "finance"].forEach(r => {
-    if (P[r + "Deposit"] == null) P[r + "Deposit"] = !!P[r + "Confirm"];   // 舊設定沒有「入帳」：照以前（能點收就能入帳）
+    if (P[r + "Deposit"] == null) P[r + "Deposit"] = false;   // 沒設定過「入帳」：預設不能入帳（點收的錢要再交給堂主）
     if (P[r + "Deposit"]) P[r + "Confirm"] = true;                          // 能入帳一定能點收
     if (!P[r + "Deposit"]) P[r + "Hand"] = true;                            // 不能入帳：自己收的錢一定要交出去
   });
