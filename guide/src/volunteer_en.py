@@ -225,7 +225,7 @@ SECTIONS = [
 "id": "huanku", "file": "volunteer-en-huanku", "name": "Treasury Repayment & Blessing", "short": "Treasury repayment",
 "desc": "Di Mu's Birthday, Tian She Ri and Kai Tian Men: entering bundles after casting, not yet cast, fixed price per person, treasury repayment list",
 "body": f"""
-<div class="box">Treasury repayment registration numbers start with <b>K</b>. There are two ways of pricing:
+<div class="box">Treasury repayment (Di Mu ceremony) registration numbers start with <b>H</b>. There are two ways of pricing:
 <ul><li><b>Casting</b> (e.g. Di Mu's Birthday 地母聖誕): each person lights one Lotus Lamp, plus treasury money at a price per bundle; the number of bundles is decided by casting divination blocks at the temple.</li>
 <li><b>Fixed price per person</b> (e.g. Tian She Ri 天赦日, Kai Tian Men 開天門): one price per person, no bundles.</li></ul>
 Devotees fill in the registration themselves. A household shares one form and one contact person, but each person casts separately and has their own bundles (family or friends can cast on their behalf). Payments, hand-over and cancelling are the same as in Getting Started.</div>

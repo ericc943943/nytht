@@ -26,7 +26,7 @@ SECTIONS = [
 <div class="box warn"><b>Before you start, please have ready:</b><ul>
 <li>The contact person's name, phone number and address</li>
 <li>For each person you are registering: name, gender and date of birth (Western or lunar calendar; the birth hour can be left blank)</li></ul>
-One form per family. Family members who live elsewhere can enter their own address in the list. Other households need their own form.<br>
+Please have one contact person fill in the form for the whole family; family members who live elsewhere can enter their own address (tick the box under that person in the list). Other households need their own form.<br>
 <b>What differs between items</b> (choosing lamps, Dou lamps, memorial tablets, bundles) is in the other sections: Lamp Lighting, Li Dou, Universal Deliverance Ceremony and Treasury Repayment.</div>
 <p class="note"><small>All screenshots use sample data; names, phone numbers and addresses are made up.</small></p>
 
@@ -74,7 +74,7 @@ One form per family. Family members who live elsewhere can enter their own addre
 <h3>If I leave halfway, will I lose what I entered?</h3><p>No. It is saved on your phone or computer. Press the same item again to continue. To start again, press "Start over". (The temple's shared tablet does not save anything, so please finish in one go there.)</p>
 <h3>Registering on the tablet at the temple?</h3><p>The tablet doesn't keep your details. After submitting, press "Print form", or take a photo of the form (including the receipt code) with your own phone, then pay with a volunteer. When you are done, press "Next person".</p>
 <h3>It says there is a network problem when I press "Submit"?</h3><p>Your form hasn't been sent yet, and nothing you entered is lost. Wait a moment and press it again. You won't be registered twice.</p>
-<h3>Can I register another household too?</h3><p>Yes. One form per family. After finishing one household, press "Fill in another form" for the next.</p>
+<h3>Can I register another household too?</h3><p>Yes. One contact person fills in one form for the whole family. After finishing one household, press "Fill in another form" for the next.</p>
 <h3>"We found your earlier details" didn't appear?</h3><p>The name and phone number must match what you entered before. If it doesn't appear, just fill in the form as usual.</p>
 </div></div>
 <p>New York Hua Lian Tsu Hui Temple　Phone: 718-961-1996　Fax: 718-961-1992</p>
@@ -131,7 +131,7 @@ One form per family. Family members who live elsewhere can enter their own addre
 "desc": "Di Mu's Birthday (the Earth Mother's Birthday; bundles decided by casting), Tian She Ri (the Day of Heavenly Pardon) and Kai Tian Men (the Day of Heaven's Gate Opening; fixed price per person)",
 "body": f"""
 <div class="box"><b>What is it?</b> Everyone borrows from the heavenly treasury at birth (受生錢). Some come to repay it (還祿庫, Treasury Repayment), often hoping for things to go more smoothly, as the deities advise. Others come simply to plant more blessings (植福, Blessing), whether or not they owe anything. Together this is often called "replenishing your treasury" (補財庫).</div>
-<div class="box">Registration numbers start with <b>K</b>. A household shares one form and one contact person, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
+<div class="box">Registration numbers start with <b>H</b>. One contact person fills in one form for the whole household, but each person casts the divination blocks separately and has their own number of bundles (family or friends can cast on their behalf). The registration steps are in Getting Started.</div>
 <h2>1. Rites where bundles are cast (e.g. Di Mu's Birthday 地母聖誕, the Earth Mother's Birthday)</h2>
 {step(0, "Not cast yet: choose \"Not yet cast\"", """<ul>
 <li>Each person lights one Lotus Lamp, plus treasury money (the price per bundle is on the registration page).</li>
