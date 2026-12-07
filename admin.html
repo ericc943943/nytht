@@ -182,6 +182,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .seg.tabseg[hidden]{display:none}
 .settabs{margin:6px auto 14px;max-width:520px}
 .rgroups{margin:0 0 4px}
+@media (max-width:640px){ .seg.rgroups{flex-wrap:wrap} .seg.rgroups button{flex:1 0 25%;min-width:0;white-space:nowrap;font-size:.95rem} }   /* 手機：項目多時一列四格、自動換行 */
 .seg.settabs button{font-size:1rem;font-weight:600}
 .itemtabs{margin:4px 0 12px}
 .tabseg .n{opacity:.7;margin-left:3px;font-weight:400}
@@ -685,10 +686,10 @@ button.isbusy{opacity:.6}
   <section id="reportView" hidden>
     <div class="rpt-ctl">
       <h2 data-en="Reports">報表</h2>
-      <div class="rlabel" data-en="Which report?">要哪一種報表？</div>
-      <div class="seg tabseg rgroups" id="rGroups" role="group" aria-label="報表大類"></div>
+      <div class="rlabel" data-en="Which item?">哪一個項目？</div>
+      <div class="seg tabseg rgroups" id="rGroups" role="group" aria-label="項目"></div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
-      <div id="rScopeWrap"><div class="rlabel" data-en="Which item?">哪一個項目？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
+      <div id="rScopeWrap"><div class="rlabel" data-en="Which item's money?">哪一個項目的帳？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
       <div id="rEvDateWrap" hidden><div class="rlabel" data-en="Which date?">哪一場？</div><div class="subtabs" id="rEvDate" role="group" aria-label="場次"></div></div>
       <div id="rYearWrap"><div class="rlabel" data-en="Year">點燈年度</div><div class="subtabs" id="rYear" role="group" aria-label="點燈年度"></div></div>
       <div id="rTypeWrap"><div class="rlabel" data-en="Lamp type">燈種</div><div class="subtabs" id="rType" role="group" aria-label="燈種"></div></div>
@@ -2209,9 +2210,17 @@ const hasKu = () => evList().some(e=>e.kind==="huanku");
 // 看不到總帳的人（網站管理員、義工），「收款總表」換成「我收的款」
 const MY_MONEY = () => ["money", t("我收的款","My collections"), t("自己收的款，交接時對帳","Payments you received, for handover")];
 const isMon = k => k==="money" || k==="checks";
-// 報表分大類：點燈／法會／禮斗／還祿庫／帳目，選了大類再選那一類的報表（只有一張就不用選）
-const RGROUPS = [["lamp","點燈","Lamps",["lamp","taisui"]],["fahui","法會","Ceremonies",["lotus","chaodu","meal"]],["lidou","禮斗","Li Dou",["lidou"]],["huanku","地母・天赦日・開天門","Di Mu · Tian She Ri · Kai Tian Men",["huanku"]],["money","帳目","Accounts",["money","checks"]]];
-const groupOf = k => RGROUPS.find(g=>g[3].includes(k));   // 收款總表、支票明細共用：選項目、選日期
+// 報表第一排跟名單一樣：一個項目一格（點燈、每一場活動），最後是帳目；第二排是那個項目有的報表（只有一種就不顯示）
+function kindsFor(tab){
+  const shown = kindsShown().map(x=>x[0]);
+  let ks;
+  if(tab==="lamp") ks = ["lamp","taisui"];
+  else if(tab==="money") ks = ["money","checks"];
+  else { const e = SETTINGS.events.find(x=>x.id===tab); ks = !e ? [] : e.kind==="huanku" ? ["huanku"] : e.kind==="lidou" ? ["lidou"] : ["lotus","chaodu","meal"].filter(k=>evHas(e,k)); }
+  return ks.filter(k=>shown.includes(k));
+}
+const rTabOf = () => isMon(R.kind) ? "money" : (R.kind==="lamp"||R.kind==="taisui") ? "lamp" : R.scope;
+const rTabs = () => [["lamp",t("點燈","Lamps")], ...evList().map(e=>[e.id, evShort(e)]), ["money",t("帳目","Accounts")]].filter(([v])=>kindsFor(v).length);
 const kindsShown = () => RKINDS.filter(([k])=>(k!=="checks" || canMoney()) && (!["lotus","chaodu","meal"].includes(k) || hasMod(k)) && (k!=="huanku" || hasKu()) && (k!=="lidou" || hasDou())).map(([k,a,b])=>k==="money"&&!canMoney()?MY_MONEY():EN()?[k,...RKINDS_EN[k]]:[k,a,b]);
 const kindTitle = k => k==="money"&&!canMoney() ? MY_MONEY()[1] : EN() ? RKINDS_EN[k][0] : RKINDS.find(x=>x[0]===k)[1];
 const gText = g => EN() ? genderText(g) : g==="男"?"信士":g==="女"?"信女":"";
@@ -2220,7 +2229,7 @@ const mdText = s => { const [y,m,d]=s.split("-"); return `${+m}/${+d}`; };
 const evList = () => SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
 const scopeName = s => s==="all" ? t("全部報名","All registrations") : s==="lamp" ? yearTitle(R.year||curYear()) : evName(SETTINGS.events.find(e=>e.id===s)||{name:t("法會","Ceremony")});
 function rScopes(){
-  if(R.kind==="lamp") return [];
+  if(!isMon(R.kind)) return [];   // 其他報表的項目就是第一排選的那一格
   const want = R.kind==="huanku"||R.kind==="lidou" ? R.kind : "fahui";
   const evs = evList().filter(e=>isMon(R.kind) || (MODK[R.kind] ? evHas(e,R.kind) : (e.kind||"fahui")===want)).map(e=>[e.id,evShort(e)]);
   return isMon(R.kind) ? (evs.length ? [["all",t("全部","All")],["lamp",t("點燈","Lamps")],...evs] : []) : evs;
@@ -2493,13 +2502,16 @@ function sheetTaisui(){
 function renderReport(){
   // 控制項
   if(!kindsShown().some(([k])=>k===R.kind)) R.kind="lamp";
+  const tabs = rTabs(); let tab = rTabOf();
+  if(!tabs.some(x=>x[0]===tab)){ tab = "lamp"; R.kind = "lamp"; }
+  const gk = kindsShown().filter(([k])=>kindsFor(tab).includes(k));
+  if(gk.length && !gk.some(([k])=>k===R.kind)) R.kind = gk[0][0];
   const TS = R.kind==="taisui";
   const yrs = TS ? [curYear(), curYear()+1, curYear()+2] : lampYears(); if(!yrs.includes(R.year)) R.year = curYear();
   const lampInScope = R.kind==="lamp" || (isMon(R.kind) && (R.scope==="lamp"||R.scope==="all"));
   $("rYearWrap").hidden = !(TS || (lampInScope && yrs.length>1));
   $("rYear").innerHTML = yrs.map(y=>`<button type="button" data-ry="${y}" aria-pressed="${R.year===y}">${yearText(y)}</button>`).join("");
-  const shown = kindsShown(), G = groupOf(R.kind), gk = shown.filter(([k])=>G[3].includes(k));
-  $("rGroups").innerHTML = RGROUPS.filter(g=>shown.some(([k])=>g[3].includes(k))).map(g=>`<button type="button" data-rg="${g[0]}" aria-pressed="${g===G}">${t(g[1],g[2])}</button>`).join("");
+  $("rGroups").innerHTML = tabs.map(([v,nm])=>`<button type="button" data-rtab="${esc(v)}" aria-pressed="${v===tab}">${esc(nm)}</button>`).join("");
   $("rKinds").hidden = gk.length<2;
   $("rKinds").innerHTML = gk.map(([k,nm,d])=>`<button type="button" data-rk="${k}" aria-pressed="${R.kind===k}"><b>${nm}</b><small>${d}</small></button>`).join("");
   const scopes = rScopes();
@@ -2507,7 +2519,7 @@ function renderReport(){
   if(!scopes.length && isMon(R.kind)) R.scope = "lamp";
   $("rScopeWrap").hidden = !scopes.length;
   $("rScope").innerHTML = scopes.map(([v,nm])=>`<button type="button" data-rs="${esc(v)}" aria-pressed="${R.scope===v}">${esc(nm)}</button>`).join("");
-  R.edate = scopes.length && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
+  R.edate = R.kind!=="lamp" && !TS && R.scope && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
   const rds = R.edate==null ? [] : evDates(R.scope);
   $("rEvDateWrap").hidden = !rds.length;
   $("rEvDate").innerHTML = [...rds.map(d=>[d,dateLbl(d)]),...(rds.length?[["*",t("全部場次","All dates")]]:[])].map(([v,nm])=>`<button type="button" data-red="${esc(v)}" aria-pressed="${R.edate===v}">${esc(nm)}</button>`).join("");
@@ -2863,7 +2875,8 @@ $("sheet").addEventListener("click", async e=>{
   catch(err){ alert(t("儲存失敗，請重新登入後再試。","Couldn't save. Please log in again and try again.")); }
 });
 $("sheet").addEventListener("keydown", e=>{ if(e.key!=="Enter" || !e.target.classList.contains("cknin")) return; e.preventDefault(); e.target.closest(".cknedit").querySelector("[data-cksave]").click(); });
-$("rGroups").addEventListener("click", e=>{ const b=e.target.closest("[data-rg]"); if(!b) return; const g=RGROUPS.find(x=>x[0]===b.dataset.rg), k=kindsShown().find(([k])=>g[3].includes(k)); if(!k) return; R.kind=k[0]; if(isMon(R.kind)) R.scope="all"; renderReport(); });
+$("rGroups").addEventListener("click", e=>{ const b=e.target.closest("[data-rtab]"); if(!b) return; const v=b.dataset.rtab, ks=kindsFor(v); if(!ks.length) return;
+  R.kind = ks[0]; if(v==="money") R.scope="all"; else if(v!=="lamp"){ R.scope=v; R.edate=null; } renderReport(); });
 $("rKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-rk]"); if(!b) return; R.kind=b.dataset.rk; if(isMon(R.kind)) R.scope="all"; renderReport(); });
 $("rScope").addEventListener("click", e=>{ const b=e.target.closest("[data-rs]"); if(!b) return; R.scope=b.dataset.rs; R.edate=null; renderReport(); });
 $("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-red]"); if(!b) return; R.edate=b.dataset.red; renderReport(); });
