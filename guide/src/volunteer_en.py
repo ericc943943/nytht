@@ -178,7 +178,7 @@ SECTIONS = [
 <h2>4. Reports</h2>
 {step(0, "Lamp register", """<p>"Reports" → "Lamp register": everyone lighting lamps and their lamp numbers, by lamp type, for making lamp cards and placing lamps.</p>
 <ul><li>Choose "Separate by lamp type", "Summary (one row per person)" or a single lamp type.</li>
-<li>Sort by lamp number, signup order (families together) or zodiac sign.</li>
+<li>Sort by lamp number, registration number (families together) or zodiac sign.</li>
 <li>You can choose whether to include unpaid ones.</li></ul>""", "ve_rep_lamp.webp")}
 {step(0, "Annual Tai Sui table", """<p>Which zodiac signs are affected by Tai Sui this year and what to do, ready to print and post. Below is a list of people who registered and are advised to light the Taisui lamp but haven't, so you can call to remind them.</p>""", "ve_rep_taisui.webp")}
 """},
