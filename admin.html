@@ -91,7 +91,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .searchbox{position:relative;flex:1}
 .cknedit{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.cknin{font-size:.95rem;padding:4px 8px;border:1.5px solid var(--line);border-radius:6px;width:10em}
 @media print{.cknote,.cknedit button{display:none!important}}
-.hobody{max-width:860px;margin:0 auto;padding:0 0 40px;display:grid;gap:16px}
+.hobody{max-width:820px;margin:0 auto;padding:0 0 40px;display:grid;gap:16px}
 .hocard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:10px}
 .hocard h3{font-size:1.15rem;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .hocard h3 small{font-size:.85rem;color:var(--muted);font-weight:500}
@@ -164,12 +164,19 @@ tr.howsub td.nm{padding-left:1.6em}
 .searchbox .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:none;background:var(--line);border-radius:50%;width:2rem;height:2rem;cursor:pointer;font-size:1rem;line-height:1}
 .filters{display:grid;grid-template-columns:1fr;gap:10px}
 /* 報名名單的項目分頁：一格一個項目，下面一行寫幾筆、幾筆未繳清；選到的那格填滿 */
-.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 6px}   /* 項目卡片：放不下就換行（報名、名冊一樣） */
+@media (max-width:600px){   /* 手機：一列三格，字小一點 */
+  .tabs.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tabs.tabs button{padding:6px 8px;min-width:0;border-radius:9px}
+  .tabs.tabs button b{font-size:.88rem;white-space:nowrap}
+  .tabs.tabs button small{font-size:.66rem;white-space:nowrap;letter-spacing:-.01em}
+  .tabs.tabs .olddot{margin-left:3px}
+}
 .tabs button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);padding:7px 14px;cursor:pointer;color:var(--ink);white-space:nowrap;text-align:left}
 .tabs button b{font-size:1rem}
 .tabs button small{font-size:.78rem;color:var(--muted)}
 .tabs button small .red{color:var(--red);font-weight:700}
-.tabs button[aria-selected="true"]{background:#356D82;border-color:#356D82;color:#fff}
+.tabs button[aria-selected="true"],.tabs button[aria-pressed="true"]{background:#356D82;border-color:#356D82;color:#fff}
 .tabs button.tmore{border-style:dashed;color:var(--muted)}
 .tag.tagday{background:#fff3e0;color:#9a5b00;border-color:#e8c48a}
 .owe{border:1.5px solid #e0b4ac;background:#fff3f1;border-radius:10px;padding:8px 12px;margin:6px 0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:.92rem}
@@ -177,15 +184,19 @@ tr.howsub td.nm{padding-left:1.6em}
 .tabs button[aria-selected="true"] small{color:#dfeef3}
 .tabs button[aria-selected="true"] small .red{color:#ffd9d4}
 .subtabs{display:flex;flex-wrap:wrap;gap:8px}
-.subtabs button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 14px;cursor:pointer;font-size:.9rem}
+.subtabs button{border:1.5px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 16px;cursor:pointer;font-size:.95rem;min-height:2.4rem}
+.subtabs button[hidden]{display:none}
 .subtabs button[aria-pressed="true"]{background:#356D82;border-color:#356D82;color:#fff;font-weight:700}
 .seg.tabseg button[aria-pressed="true"]{background:#356D82;color:#fff}
 .seg.tabseg button{white-space:normal;line-height:1.25;padding:8px 4px}
 .seg.tabseg[hidden]{display:none}
-.settabs{margin:6px auto 14px;max-width:520px}
+.settabs{margin:4px 0 14px}
 .rgroups{margin:0 0 4px}
 .acct-tabs{margin:4px 0 14px}
-@media (max-width:640px){ .seg.rgroups{flex-wrap:wrap} .seg.rgroups button{flex:1 0 25%;min-width:0;white-space:nowrap;font-size:.95rem} }   /* 手機：項目多時一列四格、自動換行 */
+.manualrow.setman{text-align:left;margin:0}
+#backBtn,#logBack,#hoBack,#rBack{display:none!important}   /* 導覽列就有「報名」 */
+#rTitle,#rGroupsLbl,#hoView .rpt-ctl > h2,#logView .rpt-ctl > h2,#logView .rpt-ctl > .rlabel:first-of-type,.setctl > h2{display:none!important}   /* 頁面標題、「哪一個項目？」都不用：導覽列已經亮著是哪一頁（跟報名頁一樣） */
+
 .seg.settabs button{font-size:1rem;font-weight:600}
 .itemtabs{margin:4px 0 12px}
 .tabseg .n{opacity:.7;margin-left:3px;font-weight:400}
@@ -232,7 +243,6 @@ tr.howsub td.nm{padding-left:1.6em}
 .seg button + button{border-left:1.5px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper);font-weight:700}
 /* 英文字比較長：手機上繳費篩選改成兩排 */
-@media (max-width:560px){ html[lang=en] #segPaid{flex-wrap:wrap} html[lang=en] #segPaid button{flex:1 1 30%;border-bottom:1.5px solid var(--line)} }
 .count{font-size:.9rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 14px}
 .count b{color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:560px){ .filters{grid-template-columns:1fr} }
@@ -295,10 +305,12 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .cknote{font-size:.85rem}
 .ckrow label{flex:1 1 9em;display:flex;flex-direction:column;font-size:.85rem;font-weight:700;gap:3px}
 .ckrow input{font-size:1rem;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);width:100%}
+.olddot{display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--red);margin-left:5px;vertical-align:.25em}
+.tabs button[aria-selected="true"] .olddot,.subtabs button[aria-pressed="true"] .olddot{background:#ffd9d4}
 .dtabs{align-items:center}.dtabs .dlbl{font-weight:700;color:var(--muted);margin-right:4px}.dtabs .n{color:var(--muted);font-size:.85em;margin-left:2px}.dtabs button[aria-pressed="true"] .n{color:#fff}
 .manualrow{text-align:center;margin:14px 0 4px}.manuallink,.amlink{color:#356D82;font-weight:700;text-decoration:underline}.manualrow .amlink{margin-left:22px}
 .linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;cursor:pointer;padding:4px;font-size:.85rem}
-.settings{max-width:520px;margin:24px auto;display:grid;gap:16px}
+.settings{max-width:820px;margin:8px auto 24px;display:grid;gap:16px}
 .settings>*,#setItemsBox,#setUsersBox,#setMineBox,.pwcard,.evrow{min-width:0}
 #setItemsBox,#setUsersBox,#setMineBox{display:grid;gap:16px}
 .evkind button{white-space:normal;line-height:1.25}
@@ -335,14 +347,16 @@ mark{background:var(--hl);color:inherit;border-radius:3px;padding:0 2px}
 .status.cardout{background:var(--gold-soft);color:var(--gold);border:1px solid var(--gold)}
 .roleseg{flex-wrap:wrap}.roleseg button{flex:1 1 30%}
 .rtag.fin{background:var(--gold-soft);color:var(--gold)}
-.loglist{max-width:760px;margin:0 auto;padding:0 12px 40px}
+.loglist{max-width:820px;margin:0 auto;padding:0 0 40px}
 .logday{font-weight:700;color:var(--muted);margin:16px 0 6px;font-size:.9rem}
 .logrow{display:flex;gap:10px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;flex-wrap:wrap}
 .logrow .tm{font-variant-numeric:tabular-nums;color:var(--muted);min-width:3.2em}
 .logrow .who{font-weight:700}
-.logrow .act{flex:1 1 14em}
-.logrow .ref{font-family:ui-monospace,Menlo,monospace;font-size:.9rem}
-.logrow .ref button{font:inherit;background:none;border:none;color:var(--accent,#356D82);text-decoration:underline;cursor:pointer;padding:0}
+.logrow .act{flex:1 1 8em;min-width:8em}
+.logrow .lref{margin-left:auto;white-space:nowrap;text-align:right}   /* 編號＋姓名一起靠右，名字長換行時也不會跑到左邊 */
+.logrow .lref button{font-family:ui-monospace,Menlo,monospace;font-size:.9rem}
+.logrow .lref .cn{font-weight:700;font-family:inherit;font-size:1rem}
+.logrow .lref button{background:none;border:none;color:var(--accent,#356D82);text-decoration:underline;cursor:pointer;padding:0}
 .status.cardwait{background:var(--line);color:var(--muted)}
 .status.cardin{background:var(--ok-soft);color:var(--ok)}
 details.log{font-size:.85rem;color:var(--muted)}
@@ -455,6 +469,10 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 .compact .rt th,.compact .rt td{padding:5px 5px}
 .compact .rt td.nm{font-size:.98rem}
 .rt tr.grp td{background:var(--paper);font-weight:700}
+.rt tr.grp.zgrp td{font-weight:400;background:#EEF5F8}
+.rt tr.zgrp .ztodo{color:#356D82}
+.rt tr.zgrp .zlamps{float:right;color:var(--muted);font-size:.92em}
+.zsum{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 14px}
 .rt tr.grp.pmt td{background:var(--gold-soft);border-top:2px solid var(--ink)}
 .rt tr.grp.pmt .pm{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline}
 .rt tr.grp.pmt .pm small{font-weight:400;color:var(--muted)}
@@ -469,9 +487,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 .sh-foot{margin-top:16px;font-size:.8rem;color:var(--muted);text-align:right}
 /* 電腦、平板：報表像試算表一樣攤開，字小一點，整張表盡量一次看完 */
 @media (min-width:700px){
-  .wrap:has(#reportView:not([hidden])){max-width:1320px}
-  .rpt-ctl{max-width:1280px}
-  .sheet{max-width:1280px;padding:18px 20px}
+  #reportView .sheet{width:min(1280px,calc(100vw - 32px));max-width:none;position:relative;left:50%;transform:translateX(-50%);padding:18px 20px}   /* 只有名冊表格放寬，上面的選項、導覽列跟其他頁一樣寬 */
   .sh-head h2{font-size:1.3rem}
   .sh-sum{font-size:.9rem}
   .rsec h3{font-size:1rem}
@@ -489,6 +505,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
   body::before{display:none}
   .top,.rpt-ctl,#mainView,#settingsView,#loginView{display:none!important}
   .sheet{max-width:none;margin:0;border:none;border-radius:0;padding:0;background:#fff;color:#000}
+  #reportView .sheet{width:auto;left:auto;transform:none}
   .sh-head{border-bottom-color:#000}
   .sh-org,.sh-sub,.sh-foot,.rsec h3 small{color:#333}
   .rt th,.rt td{border-color:#888}
@@ -578,8 +595,9 @@ button.isbusy{opacity:.6}
 
   <!-- 密碼設定（只有管理員看得到） -->
   <section id="settingsView" hidden>
-    <p class="manualrow"><a class="manuallink" target="_blank" rel="noopener" href="/guide/volunteer" data-en="📖 Volunteer manual">📖 義工操作手冊</a><a class="amlink" id="amLink" target="_blank" rel="noopener" href="/guide/admin-manual" hidden data-en="📘 Admin manual (Chinese)">📘 管理手冊</a></p>
-    <div class="seg tabseg settabs" id="setTabs" role="group" aria-label="設定"></div>
+    <div class="rpt-ctl setctl"><h2 data-en="Settings">設定</h2>
+    <p class="manualrow setman"><a class="manuallink" target="_blank" rel="noopener" href="/guide/volunteer" data-en="📖 Volunteer manual">📖 義工操作手冊</a><a class="amlink" id="amLink" target="_blank" rel="noopener" href="/guide/admin-manual" hidden data-en="📘 Admin manual (Chinese)">📘 管理手冊</a></p>
+    <div class="seg tabseg settabs" id="setTabs" role="group" aria-label="設定"></div></div>
     <p class="pwmsg bad" id="setDirty" role="status" hidden></p>
     <div class="settings" id="adminOnly">
      <div id="setItemsBox">
@@ -668,7 +686,7 @@ button.isbusy{opacity:.6}
       <h2 data-en="Records">紀錄</h2>
       <p class="hint" id="logHint"></p>
       <div class="rlabel" data-en="Which records?">要看哪一種？</div>
-      <div class="subtabs" id="logTabs" role="group" aria-label="紀錄種類"></div>
+      <div class="seg tabseg" id="logTabs" role="group" aria-label="紀錄種類"></div>
       <div id="logKindsWrap"><div class="subtabs" id="logKinds" role="group" aria-label="動作"></div></div>
       <div class="row2"><button class="btn ghost" id="logBack" type="button" data-en="Back to signups">回到報名</button></div>
     </div>
@@ -692,16 +710,17 @@ button.isbusy{opacity:.6}
       <h2 id="rTitle" data-en="Lists">名冊</h2>
       <div id="rAcctTabs" hidden></div>
       <div class="rlabel" id="rGroupsLbl" data-en="Which item?">哪一個項目？</div>
-      <div class="seg tabseg rgroups" id="rGroups" role="group" aria-label="項目"></div>
+      <div class="tabs rgroups" id="rGroups" role="group" aria-label="項目"></div>
+      <div class="subtabs dtabs" id="rYtabs" role="group" aria-label="年份" hidden></div>
       <div class="rkinds" id="rKinds" role="group" aria-label="報表種類"></div>
       <div id="rScopeWrap"><div class="rlabel" data-en="Which item's money?">哪一個項目的帳？</div><div class="subtabs" id="rScope" role="group" aria-label="項目"></div></div>
-      <div id="rEvDateWrap" hidden><div class="rlabel" data-en="Which date?">哪一場？</div><div class="subtabs" id="rEvDate" role="group" aria-label="場次"></div></div>
-      <div id="rYearWrap"><div class="rlabel" data-en="Year">點燈年度</div><div class="subtabs" id="rYear" role="group" aria-label="點燈年度"></div></div>
+      <div class="subtabs dtabs" id="rEvDate" role="group" aria-label="場次" hidden></div>
+      <div id="rYearWrap"><div class="rlabel" data-en="Which year's Tai Sui?">哪一年的太歲？</div><div class="subtabs" id="rYear" role="group" aria-label="點燈年度"></div></div>
       <div id="rTypeWrap"><div class="rlabel" data-en="Lamp type">燈種</div><div class="subtabs" id="rType" role="group" aria-label="燈種"></div></div>
       <div id="rSortWrap"><div class="rlabel" data-en="Sort by">排列順序</div>
-        <div class="seg" id="rSort" role="group" aria-label="排列順序"><button type="button" data-rsort="seat" data-en="Lamp number">依燈號</button><button type="button" data-rsort="ref" data-en="Registration no. (families together)">依報名編號（一家人排一起）</button><button type="button" data-rsort="zodiac" data-en="Zodiac sign">依生肖</button></div></div>
+        <div class="subtabs" id="rSort" role="group" aria-label="排列順序"><button type="button" data-rsort="seat" data-en="Lamp number">依燈號</button><button type="button" data-rsort="ref" data-en="Registration no. (families together)">依報名編號（一家人排一起）</button><button type="button" data-rsort="zodiac" data-en="Zodiac sign">依生肖</button></div></div>
       <div id="rPaidWrap"><div class="rlabel" data-en="Who to list?">要列出哪些人？</div>
-        <div class="seg" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (paid and unpaid listed separately)">全部（已繳、未繳分開列）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
+        <div class="subtabs" id="rPaid" role="group" aria-label="繳費狀態"><button type="button" data-rp="all" data-en="Everyone (paid and unpaid listed separately)">全部（已繳、未繳分開列）</button><button type="button" data-rp="paid" data-en="Paid only">只列已繳清</button><button type="button" data-rp="unpaid" data-en="Not paid in full">只列未繳清</button></div></div>
       <div id="rDateWrap"><div class="rlabel" data-en="Only payments received on one day? <span class=&quot;hint&quot;>(leave blank for all days)</span>">只看某一天收的款？<span class="hint">（不選就是全部）</span></div>
         <div class="rdate"><input type="date" id="rDate" aria-label="收款日期"><button class="btn ghost small" id="rToday" type="button" data-en="Today">今天</button><button class="btn ghost small" id="rDateClr" type="button" data-en="All dates">全部日期</button></div></div>
       <div class="ractions"><button class="btn primary" id="rPrint" type="button" data-en="Print">列印</button><button class="btn ghost" id="rBack" type="button" data-en="Back to signups">回到報名</button></div>
@@ -714,6 +733,8 @@ button.isbusy{opacity:.6}
     <div class="demo" id="demoBar" hidden data-en="Demo: showing sample data plus test registrations sent from the signup page on this computer. Payment marks are saved on this computer only.">示範版：目前顯示的是範例資料，加上這台電腦上用報名頁送出的測試報名。標記繳費只會存在這台電腦。</div>
     <div class="bar">
       <div class="tabs" id="tabs" role="tablist" aria-label="報名項目"></div>
+      <div class="subtabs dtabs" id="ytabs" role="group" aria-label="年份" hidden></div>
+      <div class="subtabs dtabs" id="dtabs" role="group" aria-label="場次" hidden></div>
       <div class="searchrow"><div class="searchbox">
         <input type="search" id="q" placeholder="電話、報名編號或姓名" data-en-ph="Phone, reg. no. or name" aria-label="搜尋電話、報名編號或姓名" autocomplete="off" enterkeyhint="search">
         <button class="clear" id="clearQ" type="button" aria-label="清除搜尋" hidden>✕</button>
@@ -723,7 +744,7 @@ button.isbusy{opacity:.6}
           <p id="scanMsg"></p><button class="btn ghost" id="scanClose" type="button" data-en="Close">關閉</button></div>
       </div>
       <div class="filters">
-        <div class="seg" role="group" aria-label="繳費狀態" id="segPaid">
+        <div class="subtabs" role="group" aria-label="繳費狀態" id="segPaid">
           <button type="button" data-paid="all" aria-pressed="true" data-en="All">全部</button>
           <button type="button" data-paid="unpaid" aria-pressed="false" data-en="Not paid in full">未繳清</button>
           <button type="button" data-paid="paid" aria-pressed="false" data-en="Paid">已繳清</button>
@@ -732,7 +753,6 @@ button.isbusy{opacity:.6}
           <button type="button" data-paid="kupend" aria-pressed="false" data-en="Not cast" id="kuPendBtn" hidden>待擲杯</button>
         </div>
       </div>
-      <div class="subtabs dtabs" id="dtabs" role="group" aria-label="場次" hidden></div>
       <div class="subtabs" id="subtabs" role="group" aria-label="項目篩選" hidden></div>
       <div class="count" id="count"></div>
     </div>
@@ -932,12 +952,34 @@ const occOf = r => r.eventDate || "";
 const dateLbl = d => d ? d.split("-").map(Number).join("/") : t("未記日期","No date");
 // 法會、還祿庫、禮斗的分頁照年份分（例：地母法會 2026）：年份看場次的國曆日期，沒記日期就看報名日期
 const evYear = r => Number((occOf(r)||r.submittedAt||"").slice(0,4)) || new Date().getFullYear();
-const yearOk = r => F.year==null || r.form==="lamp" || evYear(r)===F.year;
-function evDates(id){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id && (id!==F.form || yearOk(r))).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
-function defDate(id){ const ds=evDates(id), st=(SETTINGS.events.find(e=>e.id===id)||{}).start||""; return ds.includes(st)?st:ds[0]; }
+function evDates(id, y){ const ds=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id && (y==null || evYear(r)===y)).map(occOf))]; return ds.sort((a,b)=>a===""?1:b===""?-1:b.localeCompare(a)); }
+function defDate(id, y){ const ds=evDates(id, y), st=(SETTINGS.events.find(e=>e.id===id)||{}).start||""; return ds.includes(st)?st:ds[0]; }
 // 選定的場次（日期）：項目只有一個場次時是 null（不分）；"*"＝全部場次
-function pickDate(id, cur){ const ds=evDates(id); if(ds.length<2) return null; return cur==="*"||ds.includes(cur) ? cur : defDate(id); }
+function pickDate(id, cur, y){ const ds=evDates(id, y); if(ds.length<2) return null; return cur==="*"||ds.includes(cur) ? cur : defDate(id, y); }
 const dateOk = (r,id,d) => d==null || d==="*" || r.form==="lamp" || r.eventId!==id || occOf(r)===d;
+/* 報名頁和名冊共用的選法：第一層項目（點燈、地母法會…）→ 第二層年份 → 有好幾場的再選場次。兩頁記得同一個選擇（F.form、F.year、F.date） */
+const inItem = (r,id) => id==="all" || (id==="lamp" ? r.form==="lamp" : r.form!=="lamp" && r.eventId===id);
+const yearOf = r => r.form==="lamp" ? recYear(r) : evYear(r);
+const itemList = () => [["lamp",t("點燈","Lamps")], ...SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id)).map(e=>[e.id, evShort(e)])];
+function yearsOf(id){ if(id==="lamp") return lampYears();
+  const e=SETTINGS.events.find(x=>x.id===id)||{}, ys=new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===id).map(evYear)), sy=Number((e.start||"").slice(0,4));
+  if(sy) ys.add(sy); if(!ys.size) ys.add(new Date().getFullYear()); return [...ys].sort((a,b)=>b-a); }
+function defYear(id){ if(id==="lamp") return curYear(); const sy=Number(((SETTINGS.events.find(x=>x.id===id)||{}).start||"").slice(0,4)); return sy || yearsOf(id)[0]; }   // 預設：後台設定的這一場（點燈年度、場次日期）
+const fixYear = (id, y) => id==="all" ? null : yearsOf(id).includes(y) ? y : defYear(id);
+const rowsOf = (id, y) => ROWS.filter(r=>!r.cancelled && inItem(r,id) && (y==null || yearOf(r)===y));
+// 項目卡片：寫這個項目（選到的年份，或預設年份）的筆數；別的年份還有沒繳清的，名字旁邊加紅點
+function itemCards(list, cur, curY, withAll){
+  const cnt = rs => { if(LOADING) return t("載入中…","Loading…"); const u=rs.filter(r=>!r.paid).length; return t(`${rs.length} 筆`,`${rs.length}`)+(u?`・<span class="red">${t(`${u} 未繳清`,`${u} unpaid`)}</span>`:""); };
+  const card = (id, nm) => { const y = id==="all" ? null : (id===cur ? curY : defYear(id));
+    const old = id!=="all" && !LOADING && rowsOf(id).some(r=>!r.paid && yearOf(r)!==y);
+    return `<button type="button" role="tab" data-tab="${esc(id)}" aria-selected="${id===cur}"><b>${esc(nm)}${old?`<i class="olddot" title="${t("別的年份還有未繳清","Unpaid in another year")}"></i>`:""}</b><small>${cnt(rowsOf(id,y))}</small></button>`; };
+  return (withAll ? card("all", t("全部","All")) : "") + list.map(([id,nm])=>card(id,nm)).join(""); }
+function yearPills(id, y){ const ys = id==="all" ? [] : yearsOf(id); if(ys.length<2) return "";
+  return `<span class="dlbl">${t("年份","Year")}</span>` + ys.map(v=>`<button type="button" data-year="${v}" aria-pressed="${v===y}">${v} <span class="n">${rowsOf(id,v).length}</span>${rowsOf(id,v).some(r=>!r.paid)&&v!==y?`<i class="olddot"></i>`:""}</button>`).join(""); }
+function datePills(id, y, d){ const ds = d==null ? [] : evDates(id, y); if(!ds.length) return "";
+  return `<span class="dlbl">${t("場次","Date")}</span>` + [...ds.map(v=>[v,dateLbl(v)]),["*",t("全部場次","All dates")]].map(([v,nm])=>{
+    const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===id && evYear(r)===y && (v==="*"||occOf(r)===v)).length;
+    return `<button type="button" data-date="${esc(v)}" aria-pressed="${d===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join(""); }
 const inTab = (r,tab) => tab==="all" || (tab==="lamp" ? r.form==="lamp" && recYear(r)===curYear() : r.form!=="lamp" && r.eventId===tab);
 function hasItem(r,item){
   if(item==="all") return true;
@@ -989,7 +1031,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261207v5", NEED_BACKEND = "20261206v4";
+const WEB_VERSION = "20261207v7", NEED_BACKEND = "20261206v4";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -1175,13 +1217,15 @@ const cardTime = r => { const d=cardDay(recYear(r)); return !d || new Date() >= 
 let ADDONS={};   // 原報名編號 → 追加的報名編號
 function render(){
   buildOwe(); ADDONS={}; ROWS.forEach(r=>{ if(r.addTo && !r.cancelled) (ADDONS[r.addTo]=ADDONS[r.addTo]||[]).push(r.ref); });
-  F.date = F.form==="all"||F.form==="lamp" ? null : pickDate(F.form, F.date);   // 項目有好幾個場次時，預設看這次（後台設定的日期）
+  if(F.form!=="all" && !itemList().some(([id])=>id===F.form)) F.form="all";
+  F.year = fixYear(F.form, F.year);   // 預設：這次（後台設定的點燈年度、場次日期）
+  F.date = F.form==="all"||F.form==="lamp" ? null : pickDate(F.form, F.date, F.year);   // 項目有好幾個場次時，預設看這次（後台設定的日期）
   { const ev=SETTINGS.events.find(e=>e.id===F.form), kuCast=ev && ev.kind==="huanku" && !(ev.price && ev.price.mode==="fixed");   // 換分頁後用不到的狀態就回到「全部」
     if((F.paid==="nocard" && F.form!=="lamp") || (F.paid==="kupend" && !kuCast)){ F.paid="all"; document.querySelectorAll("#segPaid button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.paid==="all")); } }
   const res = ROWS.map(r=>[r,match(r,F.q)]).filter(([r,m])=>m
       && (F.paid==="void" ? r.cancelled : F.paid==="nocard" ? !r.cancelled && r.paid && r.form==="lamp" && !r.cardAt : F.paid==="kupend" ? !r.cancelled && kuPending(r)
           : !r.cancelled && (F.paid==="all" || (F.paid==="paid")===!!r.paid))
-      && inTab(r,F.form) && yearOk(r) && dateOk(r,F.form,F.date) && hasItem(r,F.item))
+      && inItem(r,F.form) && (F.form==="all" || yearOf(r)===F.year) && dateOk(r,F.form,F.date) && hasItem(r,F.item))
     .sort((a,b)=>b[0].submittedAt.localeCompare(a[0].submittedAt));
   const unpaid = res.filter(([r])=>!r.paid);
   const unpaidAmt = money(unpaid.reduce((a,[r])=>a+Math.max(0,balOf(r)),0));
@@ -1194,25 +1238,9 @@ function render(){
 }
 function buildFormFilter(){ renderTabs(); }
 function renderTabs(){
-  const ds = F.date==null ? [] : evDates(F.form);
-  $("dtabs").hidden = !ds.length;
-  $("dtabs").innerHTML = ds.length ? `<span class="dlbl">${t("場次","Date")}</span>` + [...ds.map(d=>[d,dateLbl(d)]),["*",t("全部場次","All dates")]].map(([v,nm])=>{
-    const n=ROWS.filter(r=>!r.cancelled && r.form!=="lamp" && r.eventId===F.form && yearOk(r) && (v==="*"||occOf(r)===v)).length;
-    return `<button type="button" data-date="${esc(v)}" aria-pressed="${F.date===v}">${esc(nm)} <span class="n">${n}</span></button>`; }).join("") : "";
-  const evs=SETTINGS.events.filter(e=>e.status!=="hidden" || ROWS.some(r=>r.eventId===e.id));
-  // 每個項目一年一格；一定顯示今年以後的、還有人未繳清的、正在看的，其他舊年份收進「更早」
-  const thisY=new Date().getFullYear(), tabs=[["all",null,t("全部","All")],["lamp",null,`${t("點燈","Lamps")} ${curYear()}`]], older=[];
-  const rsOf=(id,y)=>ROWS.filter(r=>!r.cancelled && (id==="all" || inTab(r,id)) && (y==null || evYear(r)===y));
-  evs.forEach(e=>{ const ys=[...new Set(ROWS.filter(r=>r.form!=="lamp" && r.eventId===e.id).map(evYear))];
-    const sy=Number((e.start||"").slice(0,4)); if(sy && !ys.includes(sy)) ys.push(sy);   // 新的一場開放報名了，還沒人報也先有一格
-    if(!ys.length) ys.push(thisY);
-    ys.sort((a,b)=>b-a).forEach(y=>{ const tb=[e.id,y,`${evShort(e)} ${y}`];
-      (y>=thisY || rsOf(e.id,y).some(r=>!r.paid) || (F.form===e.id && F.year===y) ? tabs : older).push(tb); }); });
-  const cnt=(id,y)=>{ if(LOADING) return t("載入中…","Loading…"); const rs=rsOf(id,y); const u=rs.filter(r=>!r.paid).length;
-    return t(`${rs.length} 筆`,`${rs.length}`)+(u?`・<span class="red">${t(`${u} 未繳清`,`${u} unpaid`)}</span>`:""); };
-  const btn=([v,y,nm])=>`<button type="button" role="tab" data-tab="${esc(v)}"${y!=null?` data-year="${y}"`:""} aria-selected="${F.form===v && (y==null || F.year===y)}"><b>${esc(nm)}</b><small>${cnt(v,y)}</small></button>`;
-  $("tabs").innerHTML=tabs.map(btn).join("") + (older.length ? (F.older ? older.map(btn).join("") : "")
-    + `<button type="button" class="tmore" data-older="1"><b>${F.older?t("收起 ◂","Hide ◂"):t("更早 ▸","Older ▸")}</b><small>${F.older?"":t(`${older.length} 個`,`${older.length}`)}</small></button>` : "");
+  $("tabs").innerHTML = itemCards(itemList(), F.form, F.year, true);
+  const yp = yearPills(F.form, F.year); $("ytabs").hidden = !yp; $("ytabs").innerHTML = yp;
+  const dp = datePills(F.form, F.year, F.date); $("dtabs").hidden = !dp; $("dtabs").innerHTML = dp;
   const evK = SETTINGS.events.find(e=>e.id===F.form);
   const items = F.form==="all" ? [] : F.form==="lamp" ? LAMP_TYPES : subItems(F.form);
   // 狀態按鈕跟著分頁：「未領卡」只在點燈、「待擲杯」只在擲杯計價的還祿庫（例：地母法會）
@@ -1263,8 +1291,8 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && SCAN) stopScan(
 $("clearQ").addEventListener("click", ()=>{ $("q").value=""; F.q=""; $("clearQ").hidden=true; render(); $("q").focus(); });
 $("segPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-paid]"); if(!b) return; F.paid=b.dataset.paid;
   $("segPaid").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed", x===b)); render(); });
-$("tabs").addEventListener("click", e=>{ if(e.target.closest("[data-older]")){ F.older=!F.older; renderTabs(); return; }
-  const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.year=b.dataset.year?Number(b.dataset.year):null; F.item="all"; F.date=null; confirming=null; render(); });
+$("tabs").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; F.form=b.dataset.tab; F.year=null; F.item="all"; F.date=null; confirming=null; render(); });
+$("ytabs").addEventListener("click", e=>{ const b=e.target.closest("[data-year]"); if(!b) return; F.year=Number(b.dataset.year); F.date=null; confirming=null; render(); });
 $("dtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-date]"); if(!b) return; F.date=b.dataset.date; confirming=null; render(); });
 $("subtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-item]"); if(!b) return; F.item=b.dataset.item; confirming=null; render(); });
 $("list").addEventListener("click", async e=>{
@@ -2192,7 +2220,7 @@ $("mySave").addEventListener("click", async ()=>{
 // 給義工看、給師父用的清單：從報名資料重新排版，可直接列印
 const PRICE = {lamp:120, chaodu:160, lotus:60};
 const SOUL_TYPES = ["往生者","歷代祖先","冤親債主","地基主","水子靈"];
-const RKINDS_EN = {checks:["Checks received","Which registrations each check paid"], lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Item list","Offerings and donations: who, how many, how much"], money:["Payment summary","Due, received, who handled it"], taisui:["Annual Tai Sui table","Each sign's Tai Sui relation and remedies"]};
+const RKINDS_EN = {checks:["Checks received","Which registrations each check paid"], lidou:["Li Dou list","People under each Dou lamp"], huanku:["Treasury repayment list","Bundles, due, paid and outstanding"], lamp:["Lamp register","People lighting lamps, by lamp type"], lotus:["Lotus Lamp register","Ceremony blessing lamps"], chaodu:["Memorial tablet list","By type of tablet"], meal:["Item list","Offerings and donations: who, how many, how much"], money:["Payment summary","Due, received, who handled it"]};
 const RKINDS = [
   ["lamp","點燈名冊","依燈種列出點燈的人"],
   ["lotus","蓮花福慧燈名冊","法會的祈福消災點燈"],
@@ -2202,7 +2230,6 @@ const RKINDS = [
   ["huanku","參加名冊","地母法會（捆數）、天赦日、開天門：應繳、已收、未收"],
   ["money","收款總表","應收、已收、誰經手"],
   ["checks","支票明細","每張支票付了哪些報名"],
-  ["taisui","流年太歲表","各生肖犯太歲、制改"],
 ];
 const R = {kind:"lamp", scope:"", type:"all", paidOnly:false, unpaidOnly:false, date:"", sort:"seat", year:0};
 const lampYears = () => [...new Set([curYear(), ...ROWS.filter(r=>r.form==="lamp").map(recYear)])].sort((a,b)=>b-a);
@@ -2222,7 +2249,7 @@ const isMon = k => k==="money" || k==="checks";
 function kindsFor(tab){
   const shown = kindsShown().map(x=>x[0]);
   let ks;
-  if(tab==="lamp") ks = ["lamp","taisui"];
+  if(tab==="lamp") ks = ["lamp"];
   else if(tab==="money") ks = ["money","checks"];
   else { const e = SETTINGS.events.find(x=>x.id===tab); ks = !e ? [] : e.kind==="huanku" ? ["huanku"] : e.kind==="lidou" ? ["lidou"] : ["lotus","chaodu","meal"].filter(k=>evHas(e,k)); }
   return ks.filter(k=>shown.includes(k));
@@ -2254,8 +2281,9 @@ function table(head, rows, foot){
                 : `<tr><td colspan="${head.length}" class="none">${t("目前沒有","None yet")}</td></tr>`}</tbody>${foot||""}</table></div>`;
 }
 function rRows(){
-  const sc = R.kind==="lamp" ? "lamp" : R.scope || "lamp";
-  let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && dateOk(r, sc, R.edate) && (r.form!=="lamp" || recYear(r)===R.year)));   // 取消的不列
+  const sc = R.kind==="lamp"||R.kind==="taisui" ? "lamp" : R.scope || "lamp";
+  let rs = ROWS.filter(r=>!r.cancelled && (sc==="lamp" ? r.form==="lamp" && recYear(r)===R.year : inTab(r, sc) && dateOk(r, sc, R.edate) && (r.form!=="lamp" || recYear(r)===R.year)
+    && (isMon(R.kind) || r.form==="lamp" || R.yr==null || evYear(r)===R.yr)));   // 取消的不列；名冊只列選的那一年
   if(R.paidOnly && !isMon(R.kind)) rs = rs.filter(r=>r.paid);
   if(R.unpaidOnly && !isMon(R.kind)) rs = rs.filter(r=>balOf(r)>0);   // 未繳清：沒付或只付一部分
   return rs.slice().sort((a,b)=>a.submittedAt.localeCompare(b.submittedAt));
@@ -2274,13 +2302,26 @@ function sortPeople(list, type){
     return (za<0?99:za)-(zb<0?99:zb) || (b[0].p.age_xu||0)-(a[0].p.age_xu||0) || a[1]-b[1]; }).map(x=>x[0]);
 }
 // type：點燈名冊的燈種，有的話多一欄燈號
+// 依生肖排序時，每個生肖前面加一列「羊　3 位」
+// 依生肖排序時，每個生肖前面加一列小標：「羊　3 位　安太歲｜光明燈 2・文昌燈 1」（準備籃子：制改籤、各種燈的符）
+// 制改照一般規則算（流年太歲與神煞查法），太歲燈的生肖照設定；以堂裡年度公告為準
+function zodiacTodo(z){ const zi=ZODIACS.indexOf(z), Y=R.year||curYear(); if(zi<0) return [];
+  const fix=tsStar(Y,zi)[1]; return [...new Set([tsChosen(Y).includes(z)?t("安太歲","Pay respects to Tai Sui"):"", fix].filter(Boolean))]; }
+function zodiacGroups(list, rows){
+  if(R.kind!=="lamp" || R.sort!=="zodiac") return rows;
+  const out=[]; let cur=null;
+  list.forEach((x,i)=>{ const z=x.p.zodiac||""; if(z!==cur){ cur=z; const g=list.filter(y=>(y.p.zodiac||"")===z), todo=zodiacTodo(z);
+    const lamps=LAMP_TYPES.map(tp=>[tp,g.filter(y=>(y.p.lampTypes||[]).includes(tp)).length]).filter(x=>x[1]).map(([tp,n])=>`${esc(lampShort(tp))} ${n}`).join(t("・",", "));
+    out.push({grp:`<b>${z?esc(zText(z)):t("沒有生肖","No zodiac sign")}</b>　${t(`${g.length} 位`,`${g.length} ${pl(g.length,"person","people")}`)}${todo.length?`　<b class="ztodo">${todo.map(esc).join(t("、",", "))}</b>`:""}<span class="zlamps">${lamps}</span>`, cls:"zgrp"}); }
+    out.push(rows[i]); });
+  return out; }
 function personTable(list, type){
   list = sortPeople(list, type);
   const head=["", ...(type?[[t("燈號","Lamp no."),""]]:[]), [t("姓名","Name"),""],t("信士／信女","Gender"),t("生肖","Zodiac"),[t("歲數","Age"),"num"],t("農曆生日","Lunar birthday"),t("住址","Address"),t("聯絡電話","Phone"),[t("報名編號","Reg. no."),""]];
   if(!R.paidOnly) head.push(t("繳費","Payment"));
-  return table(head, list.map(({p,r},i)=>{ const st=type?(p.seats||{})[type]:null;
+  return table(head, zodiacGroups(list, list.map(({p,r},i)=>{ const st=type?(p.seats||{})[type]:null;
     const c=[[i+1,"num"], ...(type?[[st?esc(seatLabel(st)):`<span class="unp">${t("候補","Waitlist")}</span>`,"mono"]]:[]), [esc(p.name),"nm"],[gText(p.gender),"c"],[esc(zText(p.zodiac)),"c"],[p.age_xu!=null?p.age_xu+t(" 歲",""):"","num"],[lunarCell(p.birth),"nw"],[esc(addrOfP(p,r)),"addr2"],[esc(r.contact.phone),"nw"],[esc(r.ref),"mono"]];
-    if(!R.paidOnly) c.push(paidCell(r)); return c; }));
+    if(!R.paidOnly) c.push(paidCell(r)); return c; })));
 }
 // 這一位的住址：另外填的，沒有就是聯絡人的住址
 const addrOfP = (p, r) => p.address || (r.contact && r.contact.address) || "";
@@ -2294,12 +2335,16 @@ function lampSummaryTable(rs){
     ...LAMP_TYPES.map(tp=>[(p.lampTypes||[]).includes(tp)?((p.seats||{})[tp]?esc(seatLabel(p.seats[tp])):`<span class="unp">${t("候補","Waitlist")}</span>`):"","c nw"]),[(p.lampTypes||[]).length,"num"],[esc(r.ref),"mono"]]; if(!R.paidOnly) c.push(paidCell(r)); return c; });
   const n = list.reduce((a,x)=>a+(x.p.lampTypes||[]).length,0);
   const foot = list.length ? `<tfoot><tr><td></td><td colspan="5">${t(`合計 ${list.length} 位`,`Total: ${list.length} ${pl(list.length,"person","people")}`)}</td>${LAMP_TYPES.map(tp=>`<td class="c">${itemUnits(rs,tp)}</td>`).join("")}<td class="num">${n}</td><td colspan="${R.paidOnly?1:2}"></td></tr></tfoot>` : "";
-  return table(head, rows, foot);
+  return table(head, zodiacGroups(list, rows), foot);
 }
+// 依生肖排序：名冊上方多一行每個生肖幾位（一人算一位，點兩種燈也只算一次）
+const zodiacCounts = rs => { if(R.sort!=="zodiac") return "";
+  const note = `<div class="zsum" style="color:var(--muted)">${t("生肖旁的制改項目照一般規則算，以堂裡年度公告為準。","Rituals beside each sign follow the usual rules; the temple's yearly notice comes first.")}</div>`; const ps=rs.flatMap(r=>(r.lamps||[]).filter(p=>(p.lampTypes||[]).length));
+  return `<div class="zsum">${t(R.paidOnly?"各生肖人數（已繳清）：":R.unpaidOnly?"各生肖人數（未繳清）：":"各生肖人數（已繳＋未繳）：","People by zodiac: ")}${[...ZODIACS].map(z=>[z,ps.filter(p=>p.zodiac===z).length]).filter(x=>x[1]).map(([z,n])=>`<span>${esc(zText(z))} <b>${n}</b></span>`).join("")}</div>`+note; };
 function sheetLamp(rs){
   if(R.type==="sum"){
     const people = rs.reduce((a,r)=>a+(r.lamps||[]).length,0);
-    return {title:t("點燈總表","Lamp summary"), sum:`<span>${t("共","Total")} <b>${people}</b> ${t("位",pl(people,"person","people"))}</span>`+LAMP_TYPES.map(tp=>`<span>${lampDisp(tp)} <b>${itemUnits(rs,tp)}</b> ${t("盞","")}</span>`).join(""), body:`<div class="rsec compact">${lampSummaryTable(rs)}</div>`};
+    return {title:t("點燈總表","Lamp summary"), sum:`<span>${t("共","Total")} <b>${people}</b> ${t("位",pl(people,"person","people"))}</span>`+LAMP_TYPES.map(tp=>`<span>${lampDisp(tp)} <b>${itemUnits(rs,tp)}</b> ${t("盞","")}</span>`).join("")+zodiacCounts(rs), body:`<div class="rsec compact">${lampSummaryTable(rs)}</div>`};
   }
   const types = R.type==="all" ? LAMP_TYPES : [R.type];
   const sum = LAMP_TYPES.map(tp=>`<span>${lampDisp(tp)} <b>${itemUnits(rs,tp)}</b> ${t("盞","")}</span>`).join("");
@@ -2308,7 +2353,7 @@ function sheetLamp(rs){
     const wl = list.filter(x=>!(x.p.seats||{})[tp]).length;
     return `<div class="rsec${i?" pb":""}"><h3>${lampDisp(tp)}<small>${t(`共 ${list.length} 盞`,`${list.length} ${pl(list.length,"lamp")}`)}${wl?t(`（候補 ${wl}）`,` (${wl} waitlisted)`):""}</small></h3>${personTable(list, tp)}</div>`;
   }).join("");
-  return {title: R.type==="all"?kindTitle("lamp"):`${kindTitle("lamp")}・${lampDisp(R.type)}`, sum: R.type==="all"?sum:"", body: secs};
+  return {title: R.type==="all"?kindTitle("lamp"):`${kindTitle("lamp")}・${lampDisp(R.type)}`, sum: (R.type==="all"?sum:"")+zodiacCounts(rs), body: secs};
 }
 function sheetLotus(rs){
   const list = rs.flatMap(r=>(r.lamps||[]).map(p=>({p,r})));
@@ -2489,44 +2534,29 @@ function sheetMoney(rs){
   return {title:kindTitle("money"), sum: sum + recvTxt, body: iSec + wSec + bySec + dSec};
 }
 // 流年太歲表：十二生肖一覽＋已報名但犯太歲、還沒點太歲燈的人
-function sheetTaisui(){
-  const Y=R.year, bornYears = zi => { const a=[]; for(let y=Y; y>Y-96; y--) if(((y-4)%12+12)%12===zi) a.unshift(y); return a; };
-  const C=tsChosen(Y);
-  const rows=[...ZODIACS].map((z,zi)=>{ const rel=tsRel(Y,zi), [star,fix]=tsStar(Y,zi), need=C.includes(z);
-    const advice = EN() ? (need ? "Light the Taisui lamp" + (fix && !/^Pay respects/.test(fix) ? "; "+fix : "") : fix || "—")
-      : need ? "安太歲（點太歲燈）" + (fix && fix!=="安太歲" ? "、"+fix : "") : fix || "—";
-    return [[`<b>${z}</b>${EN()?`<br><small>${ZODIAC_EN[z]}</small>`:""}`,"c"+(need?" hot":"")], [bornYears(zi).join(t("、",", ")),"yrs"], [star,"c nw"], [rel.length?(need?`<b>${tsRelText(rel)}</b>`:tsRelText(rel)):"—", need?"hot":""], [need?`<b>${advice}</b>`:advice, need?"hot":""]]; });
-  const need=[...ZODIACS].map((z,zi)=>[z,tsRel(Y,zi)]).filter(x=>C.includes(x[0]));
-  const custom=!!((SETTINGS.lamp||{}).taisui||{})[Y];
-  const sum = EN() ? `<span>Advised to light the Taisui lamp: ${need.map(([z,r])=>`<b>${ZODIAC_EN[z]}</b>${r.length?` (${r.map(x=>REL_EN[x]).join(", ")})`:""}`).join(", ")||"(none)"}</span><span>${custom?"As set in Settings":"Default rule"}</span>`
-    : `<span>建議點太歲燈：${need.map(([z,r])=>`<b>${z}</b>${r.length?`（${r.includes("值")?"值":r.join("、")}）`:""}`).join("　")||"（無）"}</span><span>${custom?"依後台設定":"依預設規則"}</span>`;
-  // 已報名的人：今年度點燈、犯太歲、但沒有點太歲燈
-  let miss=[];
-  if(Y===curYear()) ROWS.filter(r=>!r.cancelled && r.form==="lamp" && recYear(r)===Y).forEach(r=>(r.lamps||[]).forEach(p=>{
-    const zi=ZODIACS.indexOf(p.zodiac); if(zi<0 || !C.includes(p.zodiac) || (p.lampTypes||[]).includes("太歲燈")) return;
-    miss.push([esc(p.name), [esc(zText(p.zodiac)),"c"], tsRelText(tsRel(Y,zi))||t("建議點","Advised"), [esc(r.ref),"mono"], esc(r.contact.name)+" "+esc(r.contact.phone)]); }));
-  const missSec = Y===curYear() ? `<div class="rsec"><h3>${t("已報名、建議點太歲燈但還沒點","Registered, advised to light the Taisui lamp, but haven't")}<small>${t(`共 ${miss.length} 位，可以打電話提醒`,`${miss.length} ${pl(miss.length,"person","people")} — you can call to remind them`)}</small></h3>${table([t("姓名","Name"),[t("生肖","Zodiac"),"c"],t("與太歲","Relation to Tai Sui"),t("報名編號","Reg. no."),t("聯絡人","Contact")], miss)}</div>` : "";
-  return {title:`${kindTitle("taisui")}・${yearText(Y)}`, sum,
-    body:`<div class="rsec">${table([[t("生肖","Zodiac"),"c"],t("出生年（農曆）","Birth years (lunar)"),[t("流年神煞","Annual star"),"c"],t("與太歲","Relation to Tai Sui"),t("建議","Advice")], rows)}
-      <p class="sh-note">${EN()?"Based on the traditional cycle of twelve annual stars, counted forward from Tai Sui: Tai Sui, Sun, Mourning Door, Moon, Official Charm, Death Charm, Year Breaker, Dragon Virtue, White Tiger, Fortune Virtue, Mourning Guest, Sickness Charm. Temples differ slightly; follow the temple master's guidance. Birth years change at Lunar New Year, so people born in January or February should first convert to the lunar year.":`依傳統「流年十二神煞」順排：一太歲、二太陽、三喪門、四太陰、五官符、六死符、七歲破、八龍德、九白虎、十福德、十一吊客、十二病符。各宮廟做法略有不同，以堂裡師父的指示為準。出生年以農曆新年為界，國曆 1、2 月出生的要先換成農曆年。`}</p></div>${missSec}`};
-}
 function renderReport(){
   // 控制項
   if(!kindsShown().some(([k])=>k===R.kind)) R.kind="lamp";
   R.acct = acctOn() && isMon(R.kind);   // 收款總表、支票明細：屬於帳務
   const tabs = rTabs(); let tab = rTabOf();
+  // 名冊跟報名頁選同一個項目、同一年（報名頁選「全部」時，停在名冊上次看的項目）
+  if(!R.acct && F.form!=="all" && tabs.some(x=>x[0]===F.form)) tab = F.form;
   if(!R.acct && !tabs.some(x=>x[0]===tab)){ tab = "lamp"; R.kind = "lamp"; }
+  if(!R.acct && tab!=="lamp") R.scope = tab;
   $("rTitle").textContent = R.acct ? t("帳務","Money") : t("名冊","Lists");
   $("rAcctTabs").hidden = !R.acct; if(R.acct) $("rAcctTabs").innerHTML = acctTabsHTML(R.kind);
   $("rGroupsLbl").hidden = R.acct; $("rGroups").hidden = R.acct;
   const gk = kindsShown().filter(([k])=>kindsFor(tab).includes(k));
   if(gk.length && !gk.some(([k])=>k===R.kind)) R.kind = gk[0][0];
   const TS = R.kind==="taisui";
-  const yrs = TS ? [curYear(), curYear()+1, curYear()+2] : lampYears(); if(!yrs.includes(R.year)) R.year = curYear();
-  const lampInScope = R.kind==="lamp" || (isMon(R.kind) && (R.scope==="lamp"||R.scope==="all"));
-  $("rYearWrap").hidden = !(TS || (lampInScope && yrs.length>1));
+  R.yr = R.acct ? null : fixYear(tab, F.form===tab ? F.year : R.yrOf && R.yrOf[tab]);   // 這個項目選的年份
+  if(!R.acct){ (R.yrOf=R.yrOf||{})[tab]=R.yr; if(tab==="lamp") R.year = R.yr; }
+  const yrs = lampYears(); if(!yrs.includes(R.year)) R.year = curYear();
+  const lampInScope = isMon(R.kind) && (R.scope==="lamp"||R.scope==="all");
+  $("rYearWrap").hidden = !(lampInScope && yrs.length>1);
+  const yp = R.acct ? "" : yearPills(tab, R.yr); $("rYtabs").hidden = !yp; $("rYtabs").innerHTML = yp;
   $("rYear").innerHTML = yrs.map(y=>`<button type="button" data-ry="${y}" aria-pressed="${R.year===y}">${yearText(y)}</button>`).join("");
-  $("rGroups").innerHTML = tabs.map(([v,nm])=>`<button type="button" data-rtab="${esc(v)}" aria-pressed="${v===tab}">${esc(nm)}</button>`).join("");
+  $("rGroups").innerHTML = itemCards(tabs.filter(([v])=>v!=="money"), tab, R.yr, false);
   $("rKinds").hidden = R.acct || gk.length<2;
   $("rKinds").innerHTML = gk.map(([k,nm,d])=>`<button type="button" data-rk="${k}" aria-pressed="${R.kind===k}"><b>${nm}</b><small>${d}</small></button>`).join("");
   const scopes = rScopes();
@@ -2534,10 +2564,8 @@ function renderReport(){
   if(!scopes.length && isMon(R.kind)) R.scope = "lamp";
   $("rScopeWrap").hidden = !scopes.length;
   $("rScope").innerHTML = scopes.map(([v,nm])=>`<button type="button" data-rs="${esc(v)}" aria-pressed="${R.scope===v}">${esc(nm)}</button>`).join("");
-  R.edate = R.kind!=="lamp" && !TS && R.scope && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, R.edate) : null;
-  const rds = R.edate==null ? [] : evDates(R.scope);
-  $("rEvDateWrap").hidden = !rds.length;
-  $("rEvDate").innerHTML = [...rds.map(d=>[d,dateLbl(d)]),...(rds.length?[["*",t("全部場次","All dates")]]:[])].map(([v,nm])=>`<button type="button" data-red="${esc(v)}" aria-pressed="${R.edate===v}">${esc(nm)}</button>`).join("");
+  R.edate = !R.acct && R.kind!=="lamp" && !TS && R.scope && R.scope!=="all" && R.scope!=="lamp" ? pickDate(R.scope, F.form===tab ? F.date : R.edate, R.yr) : null;
+  const dp = R.edate==null ? "" : datePills(R.scope, R.yr, R.edate); $("rEvDate").hidden = !dp; $("rEvDate").innerHTML = dp;
   $("rTypeWrap").hidden = R.kind!=="lamp";
   $("rSortWrap").hidden = R.kind!=="lamp";
   $("rSort").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.rsort===R.sort));
@@ -2547,7 +2575,7 @@ function renderReport(){
   $("rDateWrap").hidden = !isMon(R.kind); $("rDate").value = R.date;
   // 清單
   const rs = rRows();
-  const sheetOf = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, checks:sheetMoney, taisui:sheetTaisui})[R.kind];
+  const sheetOf = ({lamp:sheetLamp, lotus:sheetLotus, chaodu:sheetChaodu, meal:sheetMeal, huanku:sheetHuanku, lidou:sheetDou, money:sheetMoney, checks:sheetMoney})[R.kind];
   const s = sheetOf(rs);
   // 名冊選「全部」：已繳清的一段、未繳清的一段，分開列（各段照原本的排法）
   if(!isMon(R.kind) && !TS && !R.paidOnly && !R.unpaidOnly && rs.length){
@@ -2559,7 +2587,7 @@ function renderReport(){
   }
   const now = new Date();
   const demoTxt = DEMO?t("示範資料","Demo data"):"";
-  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):""), isMon(R.kind)?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("已繳、未繳分開列","Paid and unpaid listed separately")), demoTxt]).filter(Boolean).map(esc).join("｜");
+  const sub = (TS ? [`${t("值年太歲","Tai Sui of the year:")} ${tsGeneral(R.year)}`, demoTxt] : [R.kind==="lamp"?yearTitle(R.year):scopeName(R.scope)+(R.edate&&R.edate!=="*"?" "+dateLbl(R.edate):R.yr&&!isMon(R.kind)?" "+R.yr:""), isMon(R.kind)?"":(R.paidOnly?t("只列已繳清","Paid only"):R.unpaidOnly?t("只列未繳清","Not paid in full"):t("已繳、未繳分開列","Paid and unpaid listed separately")), demoTxt]).filter(Boolean).map(esc).join("｜");
   $("sheet").innerHTML = `<div class="sh-head"><div class="sh-org">${t("紐約花蓮慈惠堂","New York Hua Lian Tsu Hui Temple 紐約花蓮慈惠堂")}</div><h2>${esc(s.title)}</h2><div class="sh-sub">${sub}</div></div>
     ${s.sum?`<div class="sh-sum">${s.sum}</div>`:""}${s.body}
     <div class="sh-foot">${t("列印時間","Printed")} ${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}・${esc(sess()?.name||"")}</div>`;
@@ -2569,7 +2597,7 @@ async function openReport(){
   $("mainView").hidden=true; $("settingsView").hidden=true; $("logView").hidden=true; $("hoView").hidden=true; $("reportView").hidden=false;
   window.scrollTo(0,0);
   const wait=`<div class="empty">${t("載入中…","Loading…")}</div>`;
-  ["rScopeWrap","rEvDateWrap","rYearWrap","rTypeWrap","rSortWrap","rPaidWrap","rDateWrap"].forEach(id=>$(id).hidden=true);
+  ["rScopeWrap","rEvDate","rYtabs","rYearWrap","rTypeWrap","rSortWrap","rPaidWrap","rDateWrap"].forEach(id=>$(id).hidden=true);
   const needHo = FEAT.includes("handover"), have = ROWS.length || LAST.list;
   // 兩分鐘內讀過：直接顯示，不連 Google；比較舊的：先顯示手上的，背景更新完再換上去
   if(have && fresh("list") && fresh("settings") && (!needHo || fresh("ho"))){ renderReport(); return; }
@@ -2587,8 +2615,8 @@ $("rBack").addEventListener("click", ()=>{ $("reportView").hidden=true; $("mainV
 // 名冊上的「看未繳清的報名」：回到名單，選好同一個項目（點燈就是同一年、同一種燈）和「未繳清」
 document.addEventListener("click", e=>{ if(!e.target.closest("[data-gounpaid]")) return;
   F.form = R.kind==="lamp" ? "lamp" : (R.scope && R.scope!=="all" ? R.scope : "all");
-  F.year = R.kind==="lamp" ? R.year : null; F.item = R.kind==="lamp" && LAMP_TYPES.includes(R.type) ? R.type : "all";
-  F.date = null; F.paid = "unpaid"; F.q = ""; $("q").value = ""; $("clearQ").hidden = true; confirming = null;
+  F.year = R.kind==="lamp" ? R.year : R.yr; F.item = R.kind==="lamp" && LAMP_TYPES.includes(R.type) ? R.type : "all";
+  F.date = R.kind==="lamp" ? null : R.edate; F.paid = "unpaid"; F.q = ""; $("q").value = ""; $("clearQ").hidden = true; confirming = null;
   document.querySelectorAll("#segPaid button").forEach(x=>x.setAttribute("aria-pressed", x.dataset.paid==="unpaid"));
   $("reportView").hidden=true; $("mainView").hidden=false; render(); window.scrollTo(0,0); });
 
@@ -2624,7 +2652,7 @@ function renderLog(){
     : t("您經手的紀錄。按報名編號可以打開那一筆。","Records you handled. Tap a registration number to open it.");
   if(LG.tab==="reg" && LG.loading){ $("logList").innerHTML = `<div class="empty">${t("載入中…","Loading…")}</div>`; }
   else if(LG.tab==="reg"){
-    $("logList").innerHTML = logRows(regLog(), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by||(l.action==="edit"?t("信眾","Devotee"):"—"))}</span><span class="act">${esc(LOG_TEXT(l))}</span><span class="ref"><button type="button" data-open="${esc(l.ref)}">${esc(l.ref)}</button> ${esc(l.contact)}</span></div>`);
+    $("logList").innerHTML = logRows(regLog(), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by||(l.action==="edit"?t("信眾","Devotee"):"—"))}</span><span class="act">${esc(LOG_TEXT(l))}</span><span class="lref"><button type="button" data-open="${esc(l.ref)}">${esc(l.ref)}</button> <span class="cn">${esc(l.contact)}</span></span></div>`);
   } else if(LG.err){ $("logList").innerHTML = `<div class="empty"><b>${t("讀不到紀錄","Couldn't load records")}</b>${t("請確認網路，或重新登入。","Please check the network, or log in again.")}</div>`; }
   else if(!LG.audit){ $("logList").innerHTML = `<div class="empty">${t("載入中…","Loading…")}</div>`; }
   else $("logList").innerHTML = logRows(auditOf(LG.tab), l=>`<div class="logrow"><span class="tm">${hm(l.at)}</span><span class="who">${esc(l.by)}</span><span class="act"><b>${esc(l.action)}</b>${l.target?`「${esc(l.target)}」`:""}${l.detail?`<br><small>${esc(l.detail)}</small>`:""}</span></div>`);
@@ -2918,14 +2946,17 @@ $("sheet").addEventListener("click", async e=>{
   catch(err){ alert(t("儲存失敗，請重新登入後再試。","Couldn't save. Please log in again and try again.")); }
 });
 $("sheet").addEventListener("keydown", e=>{ if(e.key!=="Enter" || !e.target.classList.contains("cknin")) return; e.preventDefault(); e.target.closest(".cknedit").querySelector("[data-cksave]").click(); });
-$("rGroups").addEventListener("click", e=>{ const b=e.target.closest("[data-rtab]"); if(!b) return; const v=b.dataset.rtab, ks=kindsFor(v); if(!ks.length) return;
-  R.kind = ks[0]; if(v==="money") R.scope="all"; else if(v!=="lamp"){ R.scope=v; R.edate=null; } renderReport(); });
+$("rGroups").addEventListener("click", e=>{ const b=e.target.closest("[data-tab]"); if(!b) return; const v=b.dataset.tab, ks=kindsFor(v); if(!ks.length) return;
+  R.kind = ks[0]; if(v!=="lamp"){ R.scope=v; R.edate=null; } F.form=v; F.year=null; F.date=null; F.item="all"; renderReport(); });
+$("rYtabs").addEventListener("click", e=>{ const b=e.target.closest("[data-year]"); if(!b) return; const tab=rTabOf(); F.form=tab; F.year=Number(b.dataset.year); F.date=null; R.edate=null; renderReport(); });
 $("rKinds").addEventListener("click", e=>{ const b=e.target.closest("[data-rk]"); if(!b) return; R.kind=b.dataset.rk; if(isMon(R.kind)) R.scope="all"; renderReport(); });
 $("rScope").addEventListener("click", e=>{ const b=e.target.closest("[data-rs]"); if(!b) return; R.scope=b.dataset.rs; R.edate=null; renderReport(); });
-$("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-red]"); if(!b) return; R.edate=b.dataset.red; renderReport(); });
+$("rEvDate").addEventListener("click", e=>{ const b=e.target.closest("[data-date]"); if(!b) return; R.edate=b.dataset.date; F.form=R.scope; F.year=R.yr; F.date=R.edate; renderReport(); });
 $("rType").addEventListener("click", e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; R.type=b.dataset.rt; renderReport(); });
 $("rYear").addEventListener("click", e=>{ const b=e.target.closest("[data-ry]"); if(!b) return; R.year=Number(b.dataset.ry); renderReport(); });
-$("rSort").addEventListener("click", e=>{ const b=e.target.closest("[data-rsort]"); if(!b) return; R.sort=b.dataset.rsort; renderReport(); });
+$("rSort").addEventListener("click", e=>{ const b=e.target.closest("[data-rsort]"); if(!b) return; R.sort=b.dataset.rsort;
+  if(R.sort==="zodiac") R.type="sum";   // 依生肖：準備每位信眾的籃子，一人一列看得到點了哪些燈
+  renderReport(); });
 $("rPaid").addEventListener("click", e=>{ const b=e.target.closest("[data-rp]"); if(!b) return; R.paidOnly=b.dataset.rp==="paid"; R.unpaidOnly=b.dataset.rp==="unpaid"; renderReport(); });
 $("rDate").addEventListener("change", e=>{ R.date=e.target.value; renderReport(); });
 $("rToday").addEventListener("click", ()=>{ R.date=ymd(new Date()); renderReport(); });
