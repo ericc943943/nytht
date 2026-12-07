@@ -260,6 +260,7 @@ tr.howsub td.nm{padding-left:1.6em}
 .ctedit select{display:block;width:100%;box-sizing:border-box;margin-top:3px;font:inherit;font-size:1rem;padding:7px 6px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink)}
 .ctedit .pg{display:flex;gap:14px;margin:6px 0}.ctedit .pg label{display:flex;gap:6px;align-items:center;margin:0}.ctedit .pg input{width:auto;margin:0}
 .person:has(.pedit){position:relative;padding-right:3.2em}
+.nw1{white-space:nowrap}
 .person .pedit{position:absolute;top:8px;right:0;font-size:.88rem}   /* 修改這一位：放在每一位的右上角 */
 .ctedit .ctbtns{display:flex;gap:8px;margin-top:6px}
 .contact .phone{font-variant-numeric:tabular-nums}
@@ -761,7 +762,8 @@ const timeText = tm => { if(!tm) return ""; const [h,m]=tm.split(":").map(Number
 const solarText = S => !S ? "" : (EN() ? new Date(S.y, S.m-1, S.d).toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"}) : `${S.y}年${String(S.m).padStart(2,"0")}月${String(S.d).padStart(2,"0")}日`) + (S.tm?" "+timeText(S.tm):"");
 // 日期一律上下兩行：農曆、國曆（birth：出生日期沒有時辰寫「吉時」）
 const dateLines = (b, birth) => !b||!b.lunar ? [] : [t("農曆 ","Lunar ")+lunarText(b,birth), ...(solarOf(b)?[t("國曆 ","Western ")+solarText(solarOf(b))]:[])];
-const dateCell = (b, birth) => dateLines(b,birth).map(esc).join("<br>");
+// 報名卡的生日：農曆、國曆排在同一行（各自不斷行，太窄時整段換行）
+const dateCell = (b, birth) => dateLines(b,birth).map(x=>`<span class="nw1">${esc(x)}</span>`).join("　");
 // 報表名冊：日期只列農曆（做點燈卡、疏文、牌位用）
 const lunarCell = (b, birth=true) => !b||!b.lunar ? "" : esc(lunarText(b,birth));
 const fmtDate = iso => { const d=new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
@@ -978,7 +980,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261206v5", NEED_BACKEND = "20261206v3";
+const WEB_VERSION = "20261206v6", NEED_BACKEND = "20261206v3";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
