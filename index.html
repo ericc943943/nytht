@@ -243,6 +243,7 @@ input[type=time]{width:100%;min-height:3rem;padding:10px 14px;border:1.5px solid
 .note{font-size:.88rem;color:var(--muted);margin-top:12px}
 .addnote{background:var(--red-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px;font-weight:500}
 .profbox{background:var(--red-soft);border-radius:12px;padding:14px 16px;margin:4px 0 8px}
+.profbox .ch{margin:6px 0 0;font-size:.95em;color:#6b6158} .profbox.claimok{background:#eef5f0}
 .owenote{border:1.5px solid #d9b98a;background:#fff8ec;border-radius:12px;padding:12px 16px;margin:8px 0}
 .evnote.daynote{background:#fff8ec;border:1.5px solid #d9b98a}
 .profbox b{display:block;font-size:1.05rem;margin-bottom:4px}
@@ -726,7 +727,7 @@ const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.f
 // 報名項目狀態：open 開放報名／paused 顯示但不能報名／hidden 不顯示（法會場次）
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261207v3", NEED_BACKEND = "20261206v3";
+const WEB_VERSION = "20261207v4", NEED_BACKEND = "20261206v3";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -941,6 +942,31 @@ async function checkProfile(){
   const k2=steps()[S.step].k, typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if(k2==="contact" || (["lamp","ku","dou"].includes(k2) && !typing)) render();
 }
+/* ---------- 認領舊報名：手抄補登的報名沒有電話。姓名＋門牌街名對上時，問是不是同一家；按「是」，送出時一起補上電話、生日等 ---------- */
+const claimKey = () => S.contact.name.replace(/\s+/g,"").toLowerCase()+"|"+(S.contact.address||"").toLowerCase().replace(/\s+/g," ").split(",")[0];
+async function checkClaim(){
+  if(S.editRef || !S.contact.name.trim() || !/\d/.test(S.contact.address||"")) return;
+  const k=claimKey(); if(S.claimKey===k) return;
+  S.claimKey=k; let j=null;
+  try{ j=await apiGet({action:"claim", name:S.contact.name.trim(), address:S.contact.address}); }catch(e){ return; }
+  if(S.claimKey!==k || !j || !j.ok) return;
+  const was=(S.claimFound||[]).map(x=>x.ref).join(), now=(j.found||[]).map(x=>x.ref).join();
+  S.claimFound=j.found||[]; if(was!==now){ S.claimAns = S.claimFound.length ? "ask" : ""; }
+  save();
+  const k2=steps()[S.step].k, typing=document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if(k2==="contact" ? !typing || was!==now : ["lamp","ku","dou"].includes(k2) && !typing) render();
+}
+const claimRefs = () => S.claimAns==="yes" ? (S.claimFound||[]).map(x=>x.ref) : [];
+const claimPeople = () => S.claimAns==="yes" ? (S.claimFound||[]).flatMap(x=>x.people||[]) : [];
+function claimBox(){
+  const L=S.claimFound||[]; if(!L.length || S.editRef || !S.claimAns || S.claimAns==="no") return "";
+  const list=L.map(x=>`<div class="pl">${esc(x.title)}：${(x.people||[]).map(p=>esc(p.name)).join("、")}</div>`).join("");
+  if(S.claimAns==="yes") return `<div class="profbox claimok" role="status"><b>${t("送出時，會一起更新您之前的登記：","When you submit, your earlier registration will be updated too:")}</b>${list}
+    <p class="ch">${t("補上這次填的電話，和家人的性別、生日。之後用電話和姓名就查得到這一份。","We'll add this phone number and your family's gender and birthday, so you can look it up later with your phone and name.")}</p>
+    <div class="btns"><button class="btn small" type="button" data-claim="no">${t("不是我家，不要更新","Not my family, don't update")}</button></div></div>`;
+  return `<div class="profbox" role="status"><b>${t("我們找到您之前的登記（那時沒有留電話）：","We found an earlier registration of yours (with no phone number):")}</b>${list}
+    <p class="ch">${t("這是您家的嗎？是的話，送出時會一起補上電話和家人的生日，以後就查得到。","Is this your family's? If so, we'll add your phone number and birthdays when you submit, so you can look it up later.")}</p>
+    <div class="btns"><button class="btn primary" type="button" data-claim="yes">${t("是，一起更新","Yes, update it")}</button><button class="btn" type="button" data-claim="no">${t("不是我家","Not ours")}</button></div></div>`; }
 // 之前的報名還沒繳清：提醒來堂裡時一併辦理（報名照樣可以送出）
 const oweNote = () => !S.unpaidN || S.editRef ? "" : `<div class="owenote" role="status">${t(`提醒您：您之前的報名還有 ${S.unpaidN} 份尚未繳清，來堂裡時請一併辦理，謝謝。`,`Reminder: ${S.unpaidN} of your earlier ${S.unpaidN>1?"registrations are":"registration is"} not yet paid in full. Please take care of ${S.unpaidN>1?"them":"it"} when you visit the temple. Thank you.`)}
   ${(S.unpaidList||[]).length ? `<ul class="owelist">${S.unpaidList.map(x=>`<li><span><b>${esc(x.ref)}</b> ${esc(x.title)}${x.due>0?`・${t("還差","due")} $${Number(x.due).toLocaleString()}`:""}</span><button class="btn ghost small" type="button" data-oweopen="${esc(x.ref)}">${x.canEdit?t("打開／修改","Open / edit"):t("打開","Open")}</button></li>`).join("")}</ul>
@@ -953,22 +979,26 @@ function profBox(){
     ${names?`<div class="pl">${t("人員：","People: ")}${names}</div>`:""}
     <div class="btns"><button class="btn primary" type="button" data-prof="apply">${t("套用","Use these")}</button><button class="btn" type="button" data-prof="no">${t("不用","No thanks")}</button></div></div>`; }
 // 名單上方：之前的人，點一下加入（已經在名單上的不再顯示）
+const chipPeople = () => { const norm=x=>String(x||"").replace(/\s+/g,"").toLowerCase(), out=[], seen={};
+  [...(S.prof&&S.profAsk==="applied"?S.prof.people:[]), ...claimPeople()].forEach(p=>{ const k=norm(p.name); if(k&&!seen[k]){ seen[k]=1; out.push(p); } }); return out; };
 function profChips(coll){
   const P=S.prof; if(P && S.profAsk==="ask") return profBox();   // 還沒回答就到了名單這一步：在這裡問
-  if(!P || S.profAsk!=="applied") return "";
+  if(S.claimAns==="ask" && !S.editRef) return claimBox();
+  const PP=chipPeople(); if(!PP.length) return "";
   const norm=x=>String(x||"").replace(/\s+/g,"").toLowerCase(), have=S[coll].map(p=>norm(p.name));
-  const left=P.people.map((p,i)=>[p,i]).filter(([p])=>!have.includes(norm(p.name)));
+  const left=PP.map((p,i)=>[p,i]).filter(([p])=>!have.includes(norm(p.name)));
   if(!left.length) return "";
   return `<div class="pchips"><span class="lbl">${t("點名字加入：","Tap to add:")}</span>${left.map(([p,i])=>`<button class="fillme" type="button" data-pchip="${coll}:${i}">＋ ${esc(p.name)}</button>`).join("")}</div>`; }
 function addProfPerson(coll, i){
-  const p=S.prof&&S.prof.people[i]; if(!p) return;
+  const p=chipPeople()[i]; if(!p) return;
   let e=S[coll].find(x=>!x.name.trim());
   if(!e){ e=coll==="lamps"?newLamp():coll==="ku"?newKu():newDou(); S[coll].push(e); }
   e.name=p.name; e.gender=p.gender||""; e.birth=birthToState(p.birth);
   const own=String(p.address||"").trim(); if(own && own!==S.contact.address.trim()){ e.ownAddr=true; e.address=own; }
   if(coll==="ku" && !p.birth && p.zodiac) e.zodiac=p.zodiac;
 }
-document.addEventListener("change", e=>{ const p=e.target.dataset.path; if(p==="contact.name"||p==="contact.phone") checkProfile(); });
+document.addEventListener("change", e=>{ const p=e.target.dataset.path; if(p==="contact.name"||p==="contact.phone") checkProfile();
+  if(p==="contact.name"||p==="contact.address"||p==="contact.a.street"||p==="contact.a.zip"||p==="contact.a.city") checkClaim(); });
 
 /* ---------- 各步驟畫面 ---------- */
 // 點燈、還祿庫共用的每一位：姓名、性別、出生日期（同一套寫法）
@@ -1036,7 +1066,7 @@ const VIEWS = {
     ${text("contact.name",t("聯絡人姓名","Full name"),c.name,{attrs:'autocomplete="name"'})}
     ${text("contact.phone",t("聯絡電話","Phone number"),c.phone,{type:"tel",attrs:'autocomplete="tel" inputmode="tel"'})}
     ${addrFields(c)}
-    ${profBox()}${oweNote()}`; },
+    ${profBox()}${claimBox()}${oweNote()}`; },
 
   pick(){ const w=S.want, O=optKeys(), withP=!!MO().person; const card=(k,ti,sm)=>`<label class="pickcard"><input type="checkbox" data-path="want.${k}"${w[k]?" checked":""}><span><b>${ti}</b><small>${sm}</small></span></label>`;
     const itemsSm = itemCfg().map(x=>`${esc(x.name)}${x.mode==="free"?t("（隨喜）"," (any amount)"):` $${x.price}`}`).join(t("、",", "));
@@ -1134,7 +1164,7 @@ const VIEWS = {
           : amtField(L[0],x)}
       </div>`; }).join("")}`; },
 
-  review(){ return `<h2>${t("請核對資料","Please review")}</h2>${isLampForm() ? "" : isEvDay(curEvent()) ? `<div class="owenote daynote" role="status">${dayNote(curEvent())}</div>` : curEvent().start && curEvent().start>ymdNow() ? `<div class="owenote daynote" role="status">${payNote(curEvent())}</div>` : ""}<p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}
+  review(){ return `<h2>${t("請核對資料","Please review")}</h2>${isLampForm() ? "" : isEvDay(curEvent()) ? `<div class="owenote daynote" role="status">${dayNote(curEvent())}</div>` : curEvent().start && curEvent().start>ymdNow() ? `<div class="owenote daynote" role="status">${payNote(curEvent())}</div>` : ""}<p class="lead">${t("確認無誤後按「確認送出」。要修改可按各項目旁的「修改」。","If everything is correct, press \"Submit\". To change something, press \"Edit\" next to it.")}</p>${oweNote()}${S.claimAns==="yes"?claimBox():""}
     ${summaryHTML(true)}
     <div class="field" style="margin-top:18px"><label for="f-note">${t("備註","Notes")}<span class="hint">${t("（選填）"," (optional)")}</span></label>
       <textarea id="f-note" data-path="note">${esc(S.note)}</textarea></div>
@@ -1273,6 +1303,7 @@ document.addEventListener("click", e=>{
   if(t.dataset.itpre){ const [id,v]=t.dataset.itpre.split("|"); find("items",id).amount=v; save(); render(); }
   if(t.dataset.fillmeal){ find("meals",t.dataset.fillmeal).name=S.contact.name; save(); render(); }
   if(t.dataset.goto){ S.step=+t.dataset.goto; save(); render(); window.scrollTo({top:0}); }
+  if(t.dataset.claim){ S.claimAns=t.dataset.claim; save(); render(); return; }
   if(t.dataset.prof){ if(t.dataset.prof==="apply"){ if(S.prof.address){ S.contact.address=S.prof.address; delete S.contact.a; S.contact.abroad=false; } S.profAsk="applied"; } else S.profAsk="no"; save(); render(); }
   if(t.dataset.pchip){ const [c,i]=t.dataset.pchip.split(":"); addProfPerson(c,+i); save(); render(); }
 });
@@ -1329,6 +1360,7 @@ function payload(){
     form:S.form, eventId:S.eventId, formTitle:formTitleZh(), lang:LANG,
     contact:{name:S.contact.name.trim(), phone:S.contact.phone.trim(), address:S.contact.address.trim()}, note:S.note,
     ...(S.addTo ? {addTo:S.addTo} : {}),   // 追加報名：原本的報名編號
+    ...(claimRefs().length && !S.editRef ? {claim:claimRefs()} : {}),   // 認領之前沒留電話的登記
     // pid：每個人固定的代號，修改時靠它保留原本的燈位
     lamps: isLampForm()||wants("lamp") ? S.lamps.map(p=>{const L=toLunar(p.birth); return {pid:p.id, name:p.name.trim(), gender:p.gender, birth:dateOut(p.birth), zodiac:L?zodiacOf(L.y):"", age_xu:L?ageFor(L):null, lampTypes: isLampForm()?lampTypeNames(p):["蓮花福慧燈"], ...(pAddr(p)?{address:pAddr(p)}:{})};}) : [],
     chaodu: wants("chaodu") ? S.souls.map(p=>({type:p.type, name:p.name.trim(), title:p.title.trim(), birth:dateOut(p.birth), death:dateOut(p.death), age:p.age?+p.age:null, sponsor:p.sponsor.trim()})) : [],

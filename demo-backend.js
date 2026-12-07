@@ -302,7 +302,8 @@ function doGet(e) {
         return out_(hoView_(me));
       }
       case "lookup": return out_(lookup_(p.ref, p.phone));    // 信眾用編號＋電話查自己的報名
-      case "findRefs": return out_(findRefs_(p.phone, p.name)); // 忘記報名編號：電話＋聯絡人姓名找回編號
+      case "findRefs": return out_(findRefs_(p.phone, p.name));
+      case "claim":    return out_(claimFind_(p.name, p.address));   // 報名時：姓名＋門牌街名對上沒電話的舊報名（手抄名單），問是不是同一家 // 忘記報名編號：電話＋聯絡人姓名找回編號
       case "profile":  return out_(profile_(p.phone, p.name));  // 報名時：電話＋姓名都對，帶出之前填過的住址和家人
       default: return out_({ ok: true, service: "tsuhui-signup" });
     }
@@ -386,6 +387,7 @@ function submit_(d) {
   });
   const ref = prefix + ("00" + (maxNo + 1)).slice(-Math.max(3, String(maxNo + 1).length));
 
+  const claimRefs = Array.isArray(d.claim) ? d.claim.slice(0, 5).map(String) : []; delete d.claim;
   cleanData_(d);
   d.totals = calcTotals_(d);                     // 金額一律在這裡重新計算
   if (d.form === "lamp") {
@@ -407,6 +409,7 @@ function submit_(d) {
   sh.getRange(row, C.code).setNumberFormat("@");
   sh.getRange(row, C.code).setValue(code);
   payHead_(sh); sh.getRange(row, C.pays, 1, 2).setValues([["[]", 0]]);
+  if (claimRefs.length) try { claimApply_(d, claimRefs); } catch (e) { Logger.log("claim " + e); }   // 認領失敗不影響這次報名
   return { ok: true, ref: ref, record: Object.assign(publicRecord_(d), { code: code }) };
 }
 
@@ -753,9 +756,11 @@ function listRows_() {
 
 /* ================= 信眾查詢、修改 ================= */
 const digits_ = s => String(s || "").replace(/\D/g, "");
+// 真的電話：至少 7 碼，而且不是同一個數字一直重複（手抄名單沒電話時，有人會填 0000000000 先應付）
+const realPhone_ = p => { const d = digits_(p); return d.length >= 7 && !/^(\d)\1+$/.test(d); };
 function phoneMatch_(stored, given) {
   const a = digits_(stored), b = digits_(given);
-  return b.length >= 7 && (a === b || a.slice(-10) === b.slice(-10));
+  return realPhone_(given) && (a === b || a.slice(-10) === b.slice(-10));
 }
 // 用報名編號＋電話找自己的報名。同一個編號、或同一支電話連續打錯，都會暫時鎖住
 // （編號是連號，所以也要擋「拿一支電話一個一個試編號」）
@@ -789,6 +794,63 @@ function findRefs_(phone, name) {
   if (!hits.length) { cache.put(key, String(fails + 1), LOCK_MINUTES * 60); return { ok: false, error: "not-found" }; }
   if (fails) cache.remove(key);
   return { ok: true, refs: hits };
+}
+/* ===== 認領舊報名：手抄補登的報名沒有電話。信眾自己報名時，姓名＋門牌街名對上，問是不是同一家；
+   按「是」並送出後，舊報名補上這次的電話、Email、完整住址，和同名的人的性別、生日（生肖要一樣）。已經有的不蓋掉 ===== */
+// 門牌＋街名第一個字，例：「136-20 38th Ave」→「13620 38th」；「Apt 3B, 88 Main St」→「88 main」
+function streetKey_(a) {
+  const segs = String(a || "").toLowerCase().split(/[,，]/).map(x => x.trim()).filter(Boolean);
+  const seg = segs.find(x => !/^(apt|unit|fl|floor|#|suite|ste|rm|room)\b/.test(x) && /\d/.test(x)) || "";
+  const w = seg.replace(/(\d+)\s*-\s*(\d+)/, "$1$2").replace(/[^a-z0-9 ]/g, " ").split(" ").filter(Boolean);
+  const i = w.findIndex(x => /^\d+[a-z]?$/.test(x));
+  return i >= 0 && w[i + 1] && w[i + 1].length > 1 ? w[i] + " " + w[i + 1] : "";
+}
+const recAddrs_ = d => [d.contact && d.contact.address, ...["lamps", "ku", "dou"].reduce((a, c) => a.concat((d[c] || []).map(p => p.address)), [])].filter(Boolean);
+const nmKey_ = x => String(x || "").replace(/\s+/g, "").toLowerCase();
+const recNames_ = d => [d.contact && d.contact.name, ...["lamps", "ku", "dou"].reduce((a, c) => a.concat((d[c] || []).map(p => p.name)), [])].map(nmKey_).filter(Boolean);
+function claimable_(old, names, keys) {
+  if (!old || old.cancelled || realPhone_(old.contact && old.contact.phone)) return false;
+  if (!recNames_(old).some(n => names.indexOf(n) >= 0)) return false;
+  return recAddrs_(old).map(streetKey_).some(k => k && keys.indexOf(k) >= 0);
+}
+function claimFind_(name, address) {
+  const nm = nmKey_(name), key = streetKey_(address);
+  if (!nm || !key) return { ok: true, found: [] };
+  const ck = "clm-" + key.replace(/\s/g, ""), cache = CacheService.getScriptCache(), fails = Number(cache.get(ck) || 0);
+  if (fails >= MAX_FAILS * 2) return { ok: false, error: "locked" };   // 同一個門牌一直換名字試：先鎖一下
+  const st = getSettings_();
+  const SH = { "2027-spring-lidou": "春季禮斗", "2027-autumn-lidou": "秋季禮斗", "2027-zhongyuan": "母娘法會", "dimu-huanku": "地母法會", "tianshe-huanku": "天赦日", "kaitianmen-huanku": "開天門" };
+  const title = d => { if (d.form === "lamp") return recYear_(d) + " 點燈"; const e = (st.events || []).find(x => x.id === d.eventId) || {};
+    return (d.eventDate ? String(d.eventDate).slice(0, 4) + " " : "") + (String(e.short || "").trim() || SH[d.eventId] || e.name || d.formTitle || "法會"); };
+  const hits = listRows_().filter(d => claimable_(d, [nm], [key])).slice(0, 5);
+  if (!hits.length) { cache.put(ck, String(fails + 1), LOCK_MINUTES * 60); return { ok: true, found: [] }; }
+  // 只給項目、年份、家人姓名、性別、生肖；不給生日、住址、金額、編號
+  return { ok: true, found: hits.map(d => ({ ref: d.ref, title: title(d),
+    people: ["lamps", "ku", "dou"].reduce((a, c) => a.concat((d[c] || []).map(p => ({ name: p.name, gender: p.gender || "", zodiac: p.zodiac || "" }))), []).slice(0, 20) })) };
+}
+function claimApply_(d, refs) {
+  const names = recNames_(d), keys = recAddrs_(d).map(streetKey_).filter(Boolean);
+  const mine = ["lamps", "ku", "dou"].reduce((a, c) => a.concat(d[c] || []), []);
+  const hasZip = a => /\b\d{5}(-\d{4})?\b/.test(String(a || ""));
+  refs.forEach(ref => {
+    const f = findRow_(ref); if (!f || !claimable_(f.rec, names, keys)) return;
+    const o = f.rec, did = [];
+    o.contact = Object.assign({}, o.contact, { phone: d.contact.phone }); did.push("電話");
+    if (!o.contact.email && d.contact.email) { o.contact.email = d.contact.email; did.push("Email"); }
+    if (!hasZip(o.contact.address) && hasZip(d.contact.address) && streetKey_(o.contact.address) === streetKey_(d.contact.address)) { o.contact.address = d.contact.address; did.push("住址"); }
+    ["lamps", "ku", "dou"].forEach(c => (o[c] || []).forEach(p => {
+      const q = mine.find(x => nmKey_(x.name) === nmKey_(p.name)); if (!q) return;
+      const y = q.birth && q.birth.lunar && Number(q.birth.lunar.year), z = y ? ZODIAC_[((y - 4) % 12 + 12) % 12] : q.zodiac;
+      if (p.zodiac && z && p.zodiac !== z) return;   // 生肖不一樣，可能是同名的另一個人
+      const got = [];
+      if (!p.gender && q.gender) { p.gender = q.gender; got.push("性別"); }
+      if (!(p.birth && p.birth.lunar) && q.birth && q.birth.lunar) { p.birth = q.birth; p.zodiac = z; got.push("生日"); }
+      if (got.length) did.push(p.name + " " + got.join("、"));
+    }));
+    if (o.form === "lamp") applyAges_(o, recYear_(o));
+    writeData_(f, o);
+    addLog_(f, { action: "claim", by: "信眾", at: new Date().toISOString(), src: d.ref, items: did });
+  });
 }
 // 報名時帶出之前的資料（像網路商店記住地址）：電話＋姓名都對才給。
 // 給住址和之前報過的人（姓名、性別、生日、生肖），不給報名編號、金額、繳費。跨所有項目（點燈、還祿庫、禮斗、法會的蓮花燈）
@@ -863,6 +925,7 @@ function update_(b) {
   if (old.paid || (old.payments || []).length) return { ok: false, error: "paid" };
   const d = b.data || {};
   if (!d.contact) return { ok: false, error: "bad-data" };
+  delete d.claim;
   d.form = old.form; d.mods = old.mods || (old.form === "fahui" ? fahuiMods_(old.fahuiPrice) : undefined); d.kuPrice = old.kuPrice; d.lampPrice = old.lampPrice; d.fahuiPrice = old.fahuiPrice; d.douPrice = old.douPrice;
   cleanData_(d);
   // 不能改的欄位沿用原本的
@@ -1100,11 +1163,14 @@ function setCheckNote_(me, no, name, note, quiet) {
 // 發點燈卡：只有已繳清的點燈報名可以標記；紀錄在處理紀錄裡
 // 修改聯絡人（姓名、電話、住址）：已繳費的也可以改；金額、燈位都不動。改了什麼、原本是什麼都記在紀錄裡
 // 後台：管錢的人（管理員、堂主、副堂主、財務）；信眾：用報名編號＋電話（updateContact_）
-function setContact_(f, c, by, byId) {
+function setContact_(f, c, by, byId, noPhoneOK) {
   c = c || {};
   const cut = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
   const nc = { name: cut(c.name, 60), phone: cut(c.phone, 30), address: cut(c.address, 200) };
-  if (!nc.name || nc.phone.replace(/\D/g, "").length < 7 || !nc.address) return { ok: false, error: "bad-data" };
+  // 後台：原本就沒有電話的（手抄補登，或填了 0000000000），電話可以空著；原本有電話的不能清掉
+  const blankOK = noPhoneOK && !realPhone_(f.rec.contact && f.rec.contact.phone);
+  if (blankOK && !realPhone_(nc.phone)) nc.phone = "";
+  if (!nc.name || (!blankOK && !realPhone_(nc.phone)) || !nc.address) return { ok: false, error: nc.name && nc.address ? "phone" : "bad-data" };
   const d = f.rec, old = d.contact || {}, from = {};
   Object.keys(nc).forEach(k => { if ((old[k] || "") !== nc[k]) from[k] = old[k] || ""; });
   if (!Object.keys(from).length) return { ok: true, record: d };
@@ -1120,7 +1186,7 @@ function editContact_(me, ref, c) {
   if (!canMoney_(me)) return { ok: false, error: "auth" };
   const f = findRow_(ref);
   if (!f) return { ok: false, error: "not-found" };
-  return setContact_(f, c, me.name, me.id);
+  return setContact_(f, c, me.name, me.id, true);
 }
 // 後台修改名單裡的一位：姓名、性別、生日、住址（管理員、堂主；收過錢也可以改）
 // 這幾樣不影響金額，燈種、燈數、人數不能在這裡改。燈號不變。改了什麼記在紀錄裡
@@ -1509,8 +1575,8 @@ function sheet_(name) {
 // 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
 let T0_ = 0, MEMO_ = {};
 // 後端版本號：每次改 Code.gs 就改這裡（日期＋當天第幾版）。後台和報名頁最下面會顯示
-const BACKEND_VERSION = "20261207v1";
-const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson", "hoTo"];
+const BACKEND_VERSION = "20261207v2";
+const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson", "hoTo", "claim"];
 const CACHE_TTL_ = 300;
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 function cachePut_(k, v) { try { const s = JSON.stringify(v); if (s.length < 90000) CacheService.getScriptCache().put(k, s, CACHE_TTL_); } catch (e) {} }
