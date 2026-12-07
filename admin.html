@@ -989,7 +989,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261207v4", NEED_BACKEND = "20261206v4";
+const WEB_VERSION = "20261207v5", NEED_BACKEND = "20261206v4";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -1324,7 +1324,7 @@ $("list").addEventListener("click", async e=>{
     if(!c.name||!c.address){ msg.innerHTML=`<b class="unp">${t("姓名、住址都要填。","Name and address are required.")}</b>`; return; }
     const r0=ROWS.find(x=>x.ref===ref), hadPhone=!!phKey(r0&&r0.contact&&r0.contact.phone);   // 原本沒有電話的（手抄補登）才可以空著
     if((c.phone||hadPhone) && !phKey(c.phone)){ msg.innerHTML=`<b class="unp">${hadPhone?t("請填完整的電話。","Please enter a complete phone number."):t("電話不完整。不知道電話就空著。","The phone number is incomplete. Leave it blank if you don't know it.")}</b>`; return; }
-    if(!/\b\d{5}(-\d{4})?\s*$/.test(c.address) && !confirming.zipOK){ confirming.zipOK=true; msg.innerHTML=`<b class="unp">${t("住址最後好像沒有郵遞區號（5 位數）。確定沒錯的話再按一次「儲存」。","The address doesn't seem to end with a 5-digit ZIP code. Press Save again if it's correct.")}</b>`; return; }
+    if(!/(\b|[A-Za-z])\d{5}(-\d{4})?\s*$/.test(c.address) && !confirming.zipOK){ confirming.zipOK=true; msg.innerHTML=`<b class="unp">${t("住址最後好像沒有郵遞區號（5 位數）。確定沒錯的話再按一次「儲存」。","The address doesn't seem to end with a 5-digit ZIP code. Press Save again if it's correct.")}</b>`; return; }
     d.disabled=true; d.textContent=t("儲存中…","Saving…");
     try{ const rec=await API.editContact(ref, c); Object.assign(ROWS.find(x=>x.ref===ref), rec); confirming=null; render(); }
     catch(err){ d.disabled=false; d.textContent=t("儲存","Save"); msg.textContent=err.message==="phone"?t("請填完整的電話。","Please enter a complete phone number."):t("沒有存好，請再按一次。","Not saved. Please try again."); }
