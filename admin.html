@@ -760,8 +760,9 @@ const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">"
 const digits = s => String(s||"").replace(/\D/g,"");
 const LMONTH = ["正月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"];
 const LDAY = (()=>{const a=[],n="一二三四五六七八九十";for(let d=1;d<=30;d++){a.push(d<=10?"初"+n[d-1]:d<20?"十"+n[d-11]:d===20?"二十":d<30?"廿"+n[d-21]:"三十")}return a})();
-const lunarText = (b, birth) => { const L=b&&b.lunar; if(!L) return ""; if(EN()) return `${L.year}/${L.leap?"leap ":""}${L.month}/${L.day}${L.hour&&HOURS_EN[L.hour]?" ("+HOURS_EN[L.hour]+")":""}`; return `${L.year}年${L.leap?"閏":""}${LMONTH[L.month-1]}${LDAY[L.day-1]}${L.hour?" "+L.hour+"時":birth?" 吉時":""}（${roc(L.year)}）`; };
+const lunarText = (b, birth) => { const L=b&&b.lunar; if(!L) return ""; if(EN()) return `${L.year}/${L.leap?"leap ":""}${L.month}/${L.day}${L.hour&&HOURS_EN[L.hour]?" ("+HOURS_EN[L.hour]+")":""}`; return `${ganzhi(L.year)}年（${rocN(L.year)}）${L.leap?"閏":""}${LMONTH[L.month-1]}${LDAY[L.day-1]}${L.hour?" "+L.hour+"時":birth?" 吉時":""}`; };   // 農曆 壬子年（民國61）三月初八 吉時
 const roc = y => y>1911 ? "民國"+(y-1911)+"年" : "民國前"+(1912-y)+"年";
+const rocN = y => y>1911 ? "民國"+(y-1911) : "民國前"+(1912-y);
 // 國曆：新報名有存；舊的（用農曆填的）用 lunar.js 換算
 const solarOf = b => { if(!b) return null; if(b.solar) return {y:b.solar.year, m:b.solar.month, d:b.solar.day, tm:b.solar.time||""};
   const L=b.lunar; if(!L||typeof Lunar==="undefined") return null;
@@ -988,7 +989,7 @@ let LOADING = false;   // 登入後第一次讀報名名單時
 let BOOT = null;      // 登入時一起帶回來的設定和名單
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({...e})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261207v2", NEED_BACKEND = "20261206v4";
+const WEB_VERSION = "20261207v3", NEED_BACKEND = "20261206v4";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -1088,12 +1089,12 @@ function cardHTML(r, m){
       const ed = KUED && KUED.ref===r.ref && KUED.pid===p.pid;
       const L=p.birth&&p.birth.lunar;
       if(peEditing(r,"ku",p)) return personForm(r,"ku",p);
-      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"ku",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
+      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"ku",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t("",`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
         ${kuFixed(r)?"":`<div class="chips kub">${ed ? `<input class="kuin" id="kuIn" value="${esc(p.bundles??"")}" inputmode="numeric" aria-label="${t("捆數","Bundles")}"><span>${t("捆","bundles")}</span><button class="btn okb small" type="button" data-kusave="${esc(r.ref)}|${esc(p.pid)}">${t("儲存","Save")}</button>${p.bundles!=null?`<button class="btn ghost small" type="button" data-kupend="${esc(r.ref)}|${esc(p.pid)}">${t("改回待擲杯","Not cast yet")}</button>`:""}<button class="btn ghost small" type="button" data-kucancel="1">${t("取消","Cancel")}</button><span class="kumsg" id="kuMsg"></span>`
           : `${p.bundles==null?`<span class="chip wl">${t("待擲杯","Not yet cast")}</span>`:`<span class="chip">${t("庫錢","Bundles")} <b>${p.bundles}</b> ${t("捆","")}</span>`}${void_?"":`<button class="linkbtn" type="button" data-kued="${esc(r.ref)}|${esc(p.pid)}">${p.bundles==null?t("填捆數","Enter bundles"):t("改捆數","Change")}</button>`}`}</div>`}</div>`; }).join("")}</div>` : "";
   const douSec = (r.dou||[]).length ? `<div class="sec"><h3>${t("禮斗","Li Dou")}</h3>${r.dou.map(p=>{ const L=p.birth&&p.birth.lunar;
       if(peEditing(r,"dou",p)) return personForm(r,"dou",p);
-      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"dou",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t(`${ganzhi(L.year)}年生`,`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
+      return `<div class="person"><span class="nm">${hl(p.name,q)}</span>${peBtn(r,"dou",p)}<span class="info">${[p.gender?esc(genderText(p.gender)):"", p.zodiac?esc(zText(p.zodiac)):"", L?t("",`${ganzhi(L.year)} year`):""].filter(Boolean).join("・")}</span>${p.birth?`<span class="info dates">${dateCell(p.birth,true)}</span>`:""}${p.address?`<span class="info dates">${t("住址：","Address: ")}${hl(p.address,q)}</span>`:""}
         <div class="chips">${(p.dou||[]).map(n=>`<span class="chip">${esc(n)}</span>`).join("")}</div></div>`; }).join("")}</div>` : "";
   const IT = recItems(r);
   const mealSec = IT.length ? `<div class="sec${isExtraItem(F.item)||F.item==="all"||LAMP_TYPES.includes(F.item)?"":" dim"}"><h3>${esc(itemsTitleOf(r))}</h3>${IT.map(x=>`

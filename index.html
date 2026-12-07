@@ -695,6 +695,7 @@ function taisuiHint(p, L){
     has ? `<b class="tsok">${t("✓ 已勾選","✓ Selected")}</b>` : `<button class="fillme" type="button" data-taisui="${p.id}">${t("幫我勾選太歲燈","Add Lamp of Annual Taisui")}</button>`}</span>`;
 }
 const roc = y => y>1911 ? "民國"+(y-1911)+"年" : "民國前"+(1912-y)+"年";
+const rocN = y => y>1911 ? "民國"+(y-1911) : "民國前"+(1912-y);
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const uid = () => Math.random().toString(36).slice(2,9);
 
@@ -725,7 +726,7 @@ const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.f
 // 報名項目狀態：open 開放報名／paused 顯示但不能報名／hidden 不顯示（法會場次）
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261207v1", NEED_BACKEND = "20261206v3";
+const WEB_VERSION = "20261207v3", NEED_BACKEND = "20261206v3";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
@@ -835,7 +836,7 @@ function toLunar(b){
 }
 function lunarText(L, birth){ if(!L) return "";
   if(EN()) return `${L.y}, ${L.leap?"leap ":""}${ord(L.m)} lunar month, day ${L.d}${L.h&&HOURS_EN[L.h]?`, ${HOURS_EN[L.h][1]}`:""}`;
-  return `${L.y}年${L.leap?"閏":""}${LMONTH[L.m-1]}${LDAY[L.d-1]}${L.h?" "+L.h+"時":birth?" 吉時":""}（${roc(L.y)}）`; }
+  return `${ganzhi(L.y)}年（${rocN(L.y)}）${L.leap?"閏":""}${LMONTH[L.m-1]}${LDAY[L.d-1]}${L.h?" "+L.h+"時":birth?" 吉時":""}`; }   // 農曆 壬子年（民國61）三月初八 吉時
 function lunarValid(b){
   if(b.cal!=="lunar"||!hasLunar) return true;
   try{ const L=Lunar.fromYmd(+b.y, b.leap?-b.m:+b.m, +b.d); return L.getDay()===+b.d; }catch(e){ return false; }
@@ -1176,12 +1177,12 @@ function summaryHTML(editable){
   const lines=[];   // 金額明細：[說明, 金額]
   if(isDou()){
     h+=`<div class="sum"><h3>${t(`禮斗名單（${S.dou.length} 位）`,`People (${S.dou.length})`)}${go("dou")}</h3><ul>${S.dou.map(p=>{ const L=toLunar(p.birth);
-      return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${L?t(`・生肖${zodiacOf(L.y)}・${ganzhi(L.y)}年生`,` · ${zText(zodiacOf(L.y))}`):""}
+      return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${L?t(`・生肖${zodiacOf(L.y)}`,` · ${zText(zodiacOf(L.y))}`):""}
         <span class="sub"><b>${douSel(p).map(esc).join(t("、",", "))}</b></span>${birthLine(p)}</li>`; }).join("")}</ul></div>`;
     Object.values(T.byDou).forEach(x=>lines.push([`${esc(x.name)}${x.count>1?` × ${x.count}`:""}`, x.amount])); }
   if(isKu()){ const P=kuPrice(), F=kuFixed(P);
     h+=`<div class="sum"><h3>${kuPeople((curEvent()||{}).id)}${t(`（${S.ku.length} 位）`,` (${S.ku.length})`)}${go("ku")}</h3><ul>${S.ku.map(p=>{ const L=toLunar(p.birth), z=kuZodiac(p);
-      return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${z?t(`・生肖${z}`,` · ${zText(z)}`):""}${L?t(`・${ganzhi(L.y)}年生`,` · born ${ganzhi(L.y)} year`):""}
+      return `<li>${esc(p.name)}${p.gender?t(`（${p.gender}）`,` (${genderText(p.gender)})`):""}${z?t(`・生肖${z}`,` · ${zText(z)}`):""}${L?t("",` · born ${ganzhi(L.y)} year`):""}
         ${F?"":`<span class="sub"><b>${p.thrown==="yes"?t(`庫錢 ${+p.bundles||0} 捆`,`${+p.bundles||0} bundles`):t("待擲杯","Not yet cast")}</b></span>`}${birthLine(p)}</li>`; }).join("")}</ul></div>`;
     if(F) lines.push([t(`${kuWord((curEvent()||{}).id)} × ${S.ku.length} 位`,`× ${S.ku.length}`), S.ku.length*P.each]);
     else { lines.push([t(`蓮花燈 × ${S.ku.length} 位`,`Lotus Lamp × ${S.ku.length}`), T.lotus]); if(T.bundles) lines.push([t(`庫錢 ${T.bundles} 捆 × $${P.bundle}`,`Treasury money: ${T.bundles} bundles × $${P.bundle}`), T.bundleAmt]); } }
@@ -1464,13 +1465,13 @@ function formHTML(r){
   const itemsTitle = (r.mods&&r.mods.items&&r.mods.items.title) || t("品項","Items");
   const isKuR = r.form==="huanku", isDouR = r.form==="lidou", pend = kuPending(r);
   const dous = (r.dou||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
-      <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t(`${ganzhi(L.y)}年生`,`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
+      <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t("",`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
       ${(l=>l.length?`<div class="f-sub">${l.map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join("　")}</div>`:"")(recDateLines(p.birth,true))}
       ${p.address?`<div class="f-sub">${t("住址：","Address: ")}${esc(p.address)}</div>`:""}
       <div class="f-pl">${(p.dou||[]).map(n=>`<span>${esc(n)}</span>`).join("")}</div>
     </div>`; }).join("");
   const kus = (r.ku||[]).map(p=>{ const L=recLunar(p.birth); return `<div class="f-person">
-      <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t(`${ganzhi(L.y)}年生`,`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
+      <div class="f-pn"><b>${esc(p.name)}</b>　<span class="f-sub">${[gText(p.gender), p.zodiac?t(`生肖${p.zodiac}`,zText(p.zodiac)):"", L?t("",`${ganzhi(L.y)} year`):""].filter(Boolean).join("・")}</span></div>
       ${(l=>l.length?`<div class="f-sub">${l.map(x=>`<span style="white-space:nowrap">${esc(x)}</span>`).join("　")}</div>`:"")(recDateLines(p.birth,true))}
       ${p.address?`<div class="f-sub">${t("住址：","Address: ")}${esc(p.address)}</div>`:""}
       ${kuFixed(r.kuPrice)?"":`<div class="f-pl"><span>${p.bundles==null?`<span class="wait">${t("待擲杯","Not yet cast")}</span>`:t(`庫錢 <b>${p.bundles}</b> 捆`,`<b>${p.bundles}</b> bundles`)}</span><span>${t("蓮花燈","Lotus Lamp")}</span></div>`}
