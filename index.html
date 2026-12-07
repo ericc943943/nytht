@@ -459,7 +459,7 @@ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/
     <section class="hero">
       <div class="eyebrow" data-en="New York Hua Lian Tsu Hui Temple">紐約花蓮慈惠堂</div>
       <h1 id="heroTitle">線上點燈和法會報名</h1>
-      <p data-en="Please choose a form. One form per family; family members who live elsewhere can enter their own address.">請選擇要報名的表單。一家人填一張；住在別處的家人可以另外填住址。</p>
+      <p data-en="Please choose a form.<br>One contact person represents each family; family members who live elsewhere can enter a different address.">請選擇要報名的表單。<br>一家人以一位聯絡人為代表，住在別處的家人可另外填寫不同住址。</p>
     </section>
 
     <section class="myslips" id="mySlips" hidden></section>
@@ -725,7 +725,7 @@ const formKey = r => r.form==="lamp" ? "lamp" : (FORMS_EV.includes(r.form) ? r.f
 // 報名項目狀態：open 開放報名／paused 顯示但不能報名／hidden 不顯示（法會場次）
 let SETTINGS = { lamp:{status:"open"}, events: CONFIG.events.map(e=>({id:e.id, name:e.name, date:e.date||"", status:e.open?"open":"hidden"})) };
 // 網頁版本號：每次推網頁就改這裡（日期＋當天第幾版）；NEED_BACKEND＝這版網頁需要的後端版本（舊的會提醒更新 Code.gs）
-const WEB_VERSION = "20261206v4", NEED_BACKEND = "20261206v3";
+const WEB_VERSION = "20261206v5", NEED_BACKEND = "20261206v3";
 // 版本比大小：20261206v3 → 日期、第幾版分開比
 const verKey = v => { const m=String(v||"").match(/^(\d{8})v(\d+)$/); return m ? +m[1]*1000 + +m[2] : 0; };
 const verLine = () => { const b=(SETTINGS&&SETTINGS.backendVersion)||""; return t(`網頁 ${WEB_VERSION}｜後端 ${b||"未更新"}`,`Web ${WEB_VERSION} | Backend ${b||"not updated"}`); };
