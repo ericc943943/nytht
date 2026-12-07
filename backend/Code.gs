@@ -733,6 +733,41 @@ function profile_(phone, name) {
            unpaidList: unpaid.slice(0, 10).map(d => ({ ref: d.ref, title: title(d), due: r2_(d.balance != null ? d.balance : (d.totals && d.totals.all) || 0), canEdit: !(d.payments || []).length })) };
 }
 // 繳費前可以修改；修改後重新計算金額，原本的燈位盡量保留
+// 信眾修改：比對修改前後，寫成幾行字給處理紀錄看（例：「王小明：光明燈 → 太歲燈」）
+function editDiff_(a, b) {
+  const out = [], j = x => (x || []).join("、") || "（無）";
+  const ca = a.contact || {}, cb = b.contact || {};
+  [["name", "姓名"], ["phone", "電話"], ["address", "住址"], ["email", "Email"]].forEach(([k, nm]) => {
+    const x = String(ca[k] || "").trim(), y = String(cb[k] || "").trim();
+    if (x !== y) out.push("聯絡人" + nm + "：" + (x || "（空白）") + " → " + (y || "（空白）"));
+  });
+  const what = (c, p) => c === "dou" ? p.dou : c === "lamps" && a.form === "lamp" ? p.lampTypes : null;
+  const who = { lamps: a.form === "lamp" ? "" : "蓮花燈 ", dou: "", ku: "還祿庫 " };
+  ["lamps", "dou", "ku"].forEach(c => {
+    const A = a[c] || [], B = b[c] || [], used = {};
+    B.forEach(q => {
+      const p = A.find(x => x.pid && x.pid === q.pid) || A.find(x => !used[x.pid] && x.name === q.name);
+      if (!p) { const w = what(c, q); out.push("新增 " + who[c] + q.name + (w ? "（" + j(w) + "）" : "")); return; }
+      used[p.pid] = 1;
+      const ch = [], wa = what(c, p), wb = what(c, q);
+      if (p.name !== q.name) ch.push("姓名 " + p.name + " → " + q.name);
+      if (wa && j(wa) !== j(wb)) ch.push(j(wa) + " → " + j(wb));
+      if ((p.gender || "") !== (q.gender || "")) ch.push("性別 " + (p.gender || "—") + " → " + (q.gender || "—"));
+      if (birthText_(p.birth) !== birthText_(q.birth)) ch.push("生日 " + (birthText_(p.birth) || "—") + " → " + (birthText_(q.birth) || "—"));
+      if ((p.address || "") !== (q.address || "")) ch.push("住址 " + (p.address || "同聯絡人") + " → " + (q.address || "同聯絡人"));
+      if (c === "ku" && p.bundles !== q.bundles) ch.push("捆數 " + (p.bundles == null ? "待擲杯" : p.bundles) + " → " + (q.bundles == null ? "待擲杯" : q.bundles));
+      if (ch.length) out.push(who[c] + q.name + "：" + ch.join("；"));
+    });
+    A.forEach(p => { if (!used[p.pid] && !B.some(q => q.pid === p.pid)) out.push("刪除 " + who[c] + p.name); });
+  });
+  const cnt = (x, k) => JSON.stringify(x[k] || []);
+  if (cnt(a, "chaodu") !== cnt(b, "chaodu")) out.push("超渡牌位：" + (a.chaodu || []).length + " → " + (b.chaodu || []).length + " 筆（內容有改）");
+  if (cnt(a, "meals") !== cnt(b, "meals")) out.push("供齋有改");
+  if (cnt(a, "items") !== cnt(b, "items")) out.push("品項有改");
+  const ta = (a.totals || {}).all, tb = (b.totals || {}).all;
+  if (ta != null && ta !== tb) out.push("金額 $" + ta + " → $" + tb);
+  return out.slice(0, 30);
+}
 function update_(b) {
   const look = lookup_(b.ref, b.phone);
   if (!look.ok) return look;
@@ -751,7 +786,8 @@ function update_(b) {
   if (d.form === "lamp") { applyAges_(d, recYear_(d)); assignSeats_(d, usedSeats_(old.ref, recYear_(d)), old); }
   Object.assign(d, { paid: old.paid, paidAt: old.paidAt, paidBy: old.paidBy, payLog: old.payLog, cancelled: old.cancelled, payments: [], received: 0, due: r2_(d.totals.all - waiveAmt_(d)), balance: r2_(d.totals.all - waiveAmt_(d)) });
   writeData_(f, d);
-  addLog_(f, { action: "edit", by: "信眾", at: d.updatedAt, amount: d.totals.all });
+  const changes = editDiff_(old, d);
+  addLog_(f, { action: "edit", by: "信眾", at: d.updatedAt, amount: d.totals.all, changes: changes });
   d.payLog = f.rec.payLog;
   return { ok: true, record: publicRecord_(d) };
 }
@@ -1386,7 +1422,7 @@ function sheet_(name) {
 // 同一次呼叫裡帳號、設定只讀一次（MEMO_），也暫存在快取裡 5 分鐘（寫入時清掉）
 let T0_ = 0, MEMO_ = {};
 // 後端版本號：每次改 Code.gs 就改這裡（日期＋當天第幾版）。後台和報名頁最下面會顯示
-const BACKEND_VERSION = "20261206v4";
+const BACKEND_VERSION = "20261207v1";
 const FEATURES_ = ["payMethod", "roles", "handover", "partPay", "huanku", "lidou", "editContact", "waive", "editPerson", "hoTo"];
 const CACHE_TTL_ = 300;
 function cacheGet_(k) { try { const v = CacheService.getScriptCache().get(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
