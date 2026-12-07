@@ -420,6 +420,7 @@ a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;
 .sh-sub{font-size:.85rem;color:var(--muted)}
 .sh-sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.95rem;margin:0 0 12px}
 .sh-sum b{font-variant-numeric:tabular-nums}
+.sh-psum{margin-top:-4px}.sh-sum .sh-n{color:var(--muted)}
 .rsec{margin-top:18px}
 .rsec:first-of-type{margin-top:0}
 .rsec h3{font-size:1.15rem;margin-bottom:6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -2521,7 +2522,11 @@ function renderReport(){
   // 名冊選「全部」：已繳清的一段、未繳清的一段，分開列（各段照原本的排法）
   if(!isMon(R.kind) && !TS && !R.paidOnly && !R.unpaidOnly && rs.length){
     const part = (k, lbl) => { R[k]=true; const x=rRows(), sh=x.length?sheetOf(x):null; R[k]=false;
-      return `<h3 class="sh-part${k==="unpaidOnly"?" unp":""}">${lbl}${t(`（${x.length} 份）`,` (${x.length})`)}</h3>${sh?sh.body:`<p class="none">${t("沒有","None")}</p>`}`; };
+      // 小標下面列這一段有幾盞燈／幾位（跟上面總計一樣的寫法），報名份數放最後、字淡一點
+      let sm = sh ? (sh.sum||"") : "";
+      if(sh && !sm && R.kind==="lamp" && LAMP_TYPES.includes(R.type)) sm = `<span>${lampDisp(R.type)} <b>${itemUnits(x,R.type)}</b> ${t("盞","")}</span>`;
+      const cnt = `<span class="sh-n">${t(`${x.length} 份報名`,`${x.length} ${pl(x.length,"registration","registrations")}`)}</span>`;
+      return `<h3 class="sh-part${k==="unpaidOnly"?" unp":""}">${lbl}</h3>${sh?`<div class="sh-sum sh-psum">${sm}${cnt}</div>${sh.body}`:`<p class="none">${t("沒有","None")}</p>`}`; };
     s.body = part("paidOnly", t("已繳清","Paid in full")) + part("unpaidOnly", t("未繳清","Not paid in full"));
   }
   const now = new Date();
